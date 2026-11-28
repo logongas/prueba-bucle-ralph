@@ -42,6 +42,8 @@ Si el motivo de `siguiente-fase` apunta a otro, manda esta lista, y se dice en e
 | `diseno.md` | Los datos, las interfaces (el contrato de la API: rutas, cuerpos, códigos) y los flujos |
 | `tareas.md` | Pasos pequeños y ordenados `TAREA-nn`, cada uno con su línea `Tests:`. Una tarea cabe en una vuelta: si no, se parte |
 
+**En `tareas.md` ninguna tarea es escribir tests.** Los tests los escribe la fase Creando tests, después del código y sin leerlo, para no heredar sus errores. Se piden con la línea `Tests:` de la tarea que hace el código: la tarea del endpoint lleva `Tests: API`, no hay una tarea aparte para su test.
+
 Cada plan parte del anterior de la lista y del cuerpo del issue. Lo que ya dice el anterior no se copia: se enlaza. Las Decisiones, lo Descartado y lo Fuera de alcance de los anteriores siguen valiendo.
 
 ### Cómo se escribe
