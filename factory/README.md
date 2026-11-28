@@ -2,6 +2,83 @@
 
 Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vuelta, `do-factory-siguiente-fase` decide en el host en qué fase está el issue y, si es una fase de la lista, su skill hace una unidad de trabajo dentro del sandbox del issue (`sbx`).
 
+## Puesta en marcha
+
+Lo que hay que hacer una vez para que la fábrica pueda trabajar en un proyecto, en este orden. Las órdenes se lanzan desde la raíz del repositorio.
+
+### 1. La máquina
+
+- Linux con KVM: `lsmod | grep kvm` tiene que sacar `kvm_intel` o `kvm_amd`, y el usuario tiene que estar en el grupo `kvm` (`sudo usermod -aG kvm $USER` y volver a iniciar sesión). Si la máquina es virtual, necesita virtualización anidada.
+- Instalados: `git`, `gh`, `jq`, `node`, `claude`, `flock`, Docker Engine y `sbx`. Docker Engine y `sbx` se instalan juntos con `curl -fsSL https://get.docker.com | sudo SBX=1 sh`.
+- `sbx diagnose` tiene que pasar todo.
+
+### 2. Sesiones en el host
+
+- **Docker**: `sbx login`.
+- **GitHub**: `gh auth login`, con los permisos `repo`, `project` y `workflow` (`gh auth refresh -s project` si falta `project`). Esta sesión es la que usa el script del host para mover tarjetas, fusionar y cerrar issues.
+
+### 3. El repositorio
+
+- `agents.config.js` con las claves de `factory` (ver más abajo), salvo `tablero`, que la escribe el paso 4.
+- Los skills `do-factory-*` en `.claude/skills/`, con commit.
+- La rama de desarrollo creada y subida: `git branch developer master && git push -u origin developer` (con el nombre de `factory.rama`).
+- Trabajar en el host sobre esa rama (`git switch developer`): el sandbox clona la rama activa y solo ve lo que tiene commit.
+
+### 4. El tablero
+
+```bash
+factory/tablero.sh
+```
+
+Crea el tablero, lo enlaza al repositorio y escribe `factory.tablero` en `agents.config.js`. Después hay que hacer commit de `agents.config.js`. Ver [Tablero](#tablero).
+
+### 5. La plantilla del sandbox
+
+```bash
+factory/sandbox/construir.sh
+sbx template ls        # tiene que salir la de factory.plantilla
+```
+
+### 6. El login de Claude para los sandboxes
+
+Una sola vez por máquina. Se hace en un sandbox de usar y tirar sobre una carpeta vacía, no sobre el repositorio, porque sin `--clone` sbx monta la carpeta con escritura:
+
+```bash
+mkdir -p /tmp/sbx-login && cd /tmp/sbx-login
+sbx run claude --name login -t <factory.plantilla> --pull never --rm
+```
+
+Dentro, `/login` en Claude y salir. El token queda en el host (`sbx secret ls` muestra `anthropic` con `oauth configured`) y vale para todos los sandboxes. Un `sbx reset` lo borra.
+
+### 7. El token de GitHub para los sandboxes
+
+El agente del sandbox trabaja sin confirmaciones y lee un repositorio que puede ser público, así que lleva un token propio con lo mínimo: comentar en los issues de este repositorio. No necesita permiso de Projects (dentro del sandbox nada toca el tablero) ni de escritura en Contents (la rama se recoge desde el host). GitHub no tiene API para crear tokens: se hace en la web.
+
+1. https://github.com/settings/personal-access-tokens → **Generate new token**.
+2. Nombre (por ejemplo `factory-sandbox`) y caducidad.
+3. **Repository access** → *Only select repositories* → el repositorio del proyecto.
+4. **Repository permissions**: **Issues** → *Read and write*; **Contents** → *Read-only*. *Metadata* se pone solo.
+5. Generarlo, copiarlo y guardarlo en sbx, que lo pide sin mostrarlo:
+   ```bash
+   sbx secret set github
+   ```
+
+`sbx secret ls` tiene que mostrar `github` con `(stored)`. El token no entra en el sandbox: el proxy de sbx lo añade a cada petición. Cuando caduque, se repiten estos pasos.
+
+### 8. Comprobar que todo funciona
+
+```bash
+factory/tablero.sh --comprobar
+sbx --no-input create --clone --name prueba -t <factory.plantilla> --pull never claude .
+sbx exec prueba gh issue view 1 --json title          # lee issues con el token
+sbx exec prueba claude -p "Responde OK" --model haiku  # Claude tiene sesión
+sbx rm --force prueba
+```
+
+### 9. Los issues
+
+Cada issue lleva en su cuerpo una sección `## Planes` con los planes que necesita, en orden (por ejemplo `spec.md` y `tareas.md`). La persona pone **Agent-ready** en **Yes** en el tablero cuando el issue está listo para que lo coja la fábrica.
+
 ## Claves de `agents.config.js` que lee
 
 Todas van dentro de `factory`:
