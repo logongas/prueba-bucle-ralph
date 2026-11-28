@@ -78,7 +78,7 @@ La vuelta no ha terminado hasta hacer estos tres pasos, en este orden. Sin ellos
    git commit -m "[Planeando] <unidad de trabajo>: <resumen en una línea>"
    git log -1 --format=%h
    ```
-3. **El informe en el issue**: escribirlo en un fichero temporal con el formato de `factory/formatos.md`, «El informe de vuelta» (primera línea `<!-- factory -->`, con el SHA del paso 2), y publicarlo:
+3. **El informe en el issue**: escribirlo en un fichero temporal con el formato de `factory/formatos.md`, «El informe de vuelta» (primera línea `<!-- factory -->`, con el SHA del paso 2 sin comillas invertidas, para que GitHub lo enlace), y publicarlo:
    ```bash
    gh issue comment N --body-file /tmp/informe.md
    ```

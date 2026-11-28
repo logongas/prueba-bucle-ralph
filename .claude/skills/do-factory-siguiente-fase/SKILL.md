@@ -63,6 +63,8 @@ git add <carpeta>/dudas.md
 git commit -m "[Humano] <motivo en una línea>"
 ```
 
+El push lo hace el bucle.
+
 Si la carpeta no existe, créala con ese fichero. Es lo único que escribes.
 
 ## Qué devuelves

@@ -38,7 +38,7 @@ Cuando no quede ninguna duda `[ ]`:
    ```bash
    git commit -m "[Humano] Dudas resueltas: <resumen en una línea>"
    ```
-   Es lo que le dice a `do-factory-siguiente-fase` que las respuestas son de la persona.
+   Es lo que le dice a `do-factory-siguiente-fase` que las respuestas son de la persona. Después, `git push origin issue-N`, para que el commit se vea en GitHub.
 2. **Mover la tarjeta a Pendiente**: `factory/tablero.sh --mover N Pendiente`. Así el bucle vuelve a coger el issue.
 3. **Comentarlo en el issue**, con la marca:
    ```markdown
@@ -46,8 +46,9 @@ Cuando no quede ninguna duda `[ ]`:
    ### Dudas resueltas
    - D-01 · <pregunta> → <respuesta>
    - ...
-   - **Commit**: `a1b2c3d` [Humano] Dudas resueltas: ...
+   - **Commit**: a1b2c3d [Humano] Dudas resueltas: ...
    ```
+   El SHA, sin comillas invertidas, para que GitHub lo enlace.
 4. Decirle a la persona que vuelva a la rama de desarrollo (`git switch <factory.rama>`) si va a lanzar el bucle: el bucle necesita el checkout limpio.
 
 Si la persona para a medias, se hace el commit de lo resuelto, pero la tarjeta se queda en Humano y se dice qué dudas quedan.
