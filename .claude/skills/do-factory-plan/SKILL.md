@@ -60,8 +60,27 @@ Cada plan parte del anterior de la lista y del cuerpo del issue. Lo que ya dice 
 - Un plan desfasado se repasa contra su source: se cambia lo que ya no cuadra. **Siempre** se actualiza `revisado-contra`, aunque no cambie nada más.
 - Al aplicar un cambio, se marca `[x]` en `cambios-plan.md` con `· Aplicado`.
 - **`prd.md` solo se cambia si lo ha aprobado la persona**: un cambio que lo pide sin `Aprobado por la persona (D-nn)` no se aplica; se pasa a `dudas.md` y se deja `[ ]`.
+- **Al quitar una tarea no se renumeran las demás**: su número queda sin usar (`TAREA-01`, `TAREA-02`, `TAREA-04`...), porque los informes, los commits y `progreso.md` citan las tareas por su número. Una tarea nueva lleva el número siguiente al más alto que haya existido.
 - **Al cambiar `tareas.md`**: en `progreso.md`, las tareas nuevas o cambiadas quedan `[ ]` (se añade su línea o se desmarca), y las que se quitan se borran de la lista. Si no existía `progreso.md`, se crea con todas las tareas en `[ ]`.
 
 ### El informe
 
 La unidad de trabajo es el plan: `spec.md (nuevo)`, `tareas.md (C-02)`, `tareas.md (desfasado)`. **Compila** y **Tests**: «no se ha probado», salvo que se haya ejecutado algo.
+
+## Al terminar (obligatorio, aunque no se haya podido hacer nada)
+
+La vuelta no ha terminado hasta hacer estos tres pasos, en este orden. Sin ellos, la vuelta siguiente no sabe qué ha pasado y la da por perdida.
+
+1. **`notas.md`**: añadir al final de `<carpeta>/notas.md` qué se intentó, qué pasó y qué se probaría después (formato en `factory/formatos.md`).
+2. **El commit**, uno solo con todo:
+   ```bash
+   git add -A
+   git commit -m "[Planeando] <unidad de trabajo>: <resumen en una línea>"
+   git log -1 --format=%h
+   ```
+3. **El informe en el issue**: escribirlo en un fichero temporal con el formato de `factory/formatos.md`, «El informe de vuelta» (primera línea `<!-- factory -->`, con el SHA del paso 2), y publicarlo:
+   ```bash
+   gh issue comment N --body-file /tmp/informe.md
+   ```
+
+Escribir el informe solo en la respuesta no vale: lo que lee la fábrica es el comentario del issue.

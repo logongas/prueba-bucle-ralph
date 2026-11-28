@@ -38,3 +38,21 @@ Sigue `factory/contrato.md`: qué leer al empezar, cómo se trabaja y qué se ha
 ## El informe
 
 La unidad de trabajo es el fallo: `SaludApiTest.devuelveOk`, `compilación de los tests`, o `nada que hacer` si todo pasa. **Compila** y **Tests** son obligatorios, con la orden y el resultado de la última ejecución, la de después del arreglo.
+
+## Al terminar (obligatorio, aunque no se haya podido hacer nada)
+
+La vuelta no ha terminado hasta hacer estos tres pasos, en este orden. Sin ellos, la vuelta siguiente no sabe qué ha pasado y la da por perdida.
+
+1. **`notas.md`**: añadir al final de `<carpeta>/notas.md` qué se intentó, qué pasó y qué se probaría después (formato en `factory/formatos.md`).
+2. **El commit**, uno solo con todo:
+   ```bash
+   git add -A
+   git commit -m "[Depurando] <unidad de trabajo>: <resumen en una línea>"
+   git log -1 --format=%h
+   ```
+3. **El informe en el issue**: escribirlo en un fichero temporal con el formato de `factory/formatos.md`, «El informe de vuelta» (primera línea `<!-- factory -->`, con el SHA del paso 2), y publicarlo:
+   ```bash
+   gh issue comment N --body-file /tmp/informe.md
+   ```
+
+Escribir el informe solo en la respuesta no vale: lo que lee la fábrica es el comentario del issue.
