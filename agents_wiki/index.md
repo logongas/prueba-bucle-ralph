@@ -1,0 +1,21 @@
+---
+okf_version: "0.3"
+title: Lista de tareas
+description: "Qué hace la lista de tareas, cómo está construida y por qué"
+---
+
+# Lista de tareas
+
+Una lista de tareas: API REST en Java con Spring Boot y cliente en Angular, con los datos en memoria. Es el banco de pruebas de la fábrica de software del repositorio.
+
+La wiki responde qué hace el proyecto y con qué conceptos del dominio, cómo está construido, por qué (las decisiones, en los `ADR.md`) y cómo se compila, se prueba y se arranca. Cómo se lee está en [wiki-read.md](wiki-read.md) y cómo se escribe en [wiki-update.md](wiki-update.md).
+
+## Esquema
+- [Cómo se lee la wiki](wiki-read.md) — Cómo está organizada la wiki y cómo buscar en ella: tipos de página, temas, decisiones e índice
+- [Cómo se modifica la wiki](wiki-update.md) — Reglas para escribir en la wiki: qué se documenta, nombres, frontmatter, temas, decisiones e índice
+- [Lo que se usa de OKF](OKF.md) — Lo básico de OKF que sigue la wiki: bundle, frontmatter, sources, rutas e índice
+
+## Común
+- [Producto](comun/producto.md) — Para qué sirve la lista de tareas, para quién y qué se puede hacer con ella
+- [Decisiones comunes](comun/ADR.md) — Decisiones que afectan a todo el proyecto, empezando por cómo se usa OKF en la wiki
+- [Glosario](comun/glosario.md) — Las palabras del dominio de la lista de tareas y qué significan

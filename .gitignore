@@ -1,0 +1,13 @@
+# Java / Maven
+target/
+
+# Angular / Node
+node_modules/
+dist/
+.angular/
+
+# Editores y sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store

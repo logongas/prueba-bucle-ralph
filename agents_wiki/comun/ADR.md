@@ -1,0 +1,44 @@
+---
+type: decision
+description: "Decisiones que afectan a todo el proyecto, empezando por cómo se usa OKF en la wiki"
+tags: []
+---
+
+# Decisiones comunes
+
+Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas descartadas** y **Consecuencias**. Si una decisión cambia, se reescribe aquí; este documento no es un histórico.
+
+## ADR-01 · La wiki es el bundle de OKF y una ruta con `/` inicial parte de `agents_wiki/`
+
+**Contexto:** OKF trata como una unidad la carpeta que identifica su `index.md` con `okf_version`, y resuelve las rutas con `/` inicial desde esa raíz. La wiki tiene que poder copiarse o moverse sin que se rompan sus enlaces, y no tiene que ver como suya la documentación que no se mantiene.
+
+**Decisión:** el bundle es `agents_wiki/`, y lo identifica [index.md](../index.md). En un enlace o en un atributo del frontmatter, una ruta sin `/` inicial es relativa a la carpeta del fichero que la contiene, y una ruta con `/` inicial parte de `agents_wiki/` (`/comun/ADR.md`). Una ruta con esquema (`https:`) es una URL. La regla está en [OKF.md](../OKF.md#rutas).
+
+**Alternativas descartadas:**
+- `/` como raíz del repositorio: coincide con cómo se citan las rutas de código, pero se aparta de OKF, donde lo que está fuera del bundle es externo.
+- Un bundle más grande que incluya también los planes: mezcla lo que se mantiene, la wiki, con lo que no se mantiene, y la wiki no menciona los planes.
+
+**Consecuencias:** el código, `AGENTS.md`, los skills y los planes quedan fuera del bundle: se citan en el texto con su ruta desde la raíz del repositorio. Hay un solo `index.md` con frontmatter, el de la raíz, que es además la entrada que carga `AGENTS.md`.
+
+## ADR-02 · El `subtype` es opcional y abierto, y nada depende de él
+
+**Contexto:** dentro de un tipo hay clases de documento distintas, y OKF no tiene un atributo para decirlo. OKF tampoco quiere una taxonomía fija: los valores de `type` son libres y quien lee acepta los que no conoce.
+
+**Decisión:** cualquier página puede llevar un `subtype`, una clave de extensión de OKF, con la clase de documento que es dentro de su `type` (`tecnico` con `subtype: desarrollo`). Es opcional y su vocabulario es abierto: lo elige quien escribe la página, y la wiki no lleva ninguna lista de subtipos. Ningún skill ni script decide nada por él. La regla está en [wiki-update.md](../wiki-update.md#frontmatter).
+
+**Alternativas descartadas:**
+- Una lista de subtipos por tipo en la tabla de tipos de la wiki: obliga a tocar la wiki cada vez que aparece una clase de documento nueva.
+
+**Consecuencias:** una clase nueva de página no cambia la wiki ni los skills. Como `subtype` no lleva el prefijo `x-` que OKF recomienda para las claves propias, una versión futura de OKF podría definirlo con otro significado.
+
+## ADR-03 · Un tema se abre por su `TEMA.md`, no por un `index.md` de carpeta
+
+**Contexto:** un tema es una carpeta con todo lo de un asunto amplio. Sus páginas son internas: solo tienen sentido leídas después de la idea del tema, así que necesita una entrada que la explique y liste esas páginas. OKF resuelve las carpetas con un `index.md` que lista lo que hay en ellas.
+
+**Decisión:** la entrada de un tema es su `TEMA.md`, con `type: tema`: explica la idea del tema y lista sus páginas con una frase de cada una. Las demás páginas del tema llevan el tag `noindex` y el `type` que les corresponde, y desde fuera del tema solo se enlaza su `TEMA.md`. Las reglas están en [wiki-update.md](../wiki-update.md#temas).
+
+**Alternativas descartadas:**
+- Un `index.md` en la carpeta con la lista, y la idea del tema en una página normal: la lista queda separada de la idea y pone a la vista las páginas internas, que no se leen sin ella.
+- Renombrar `TEMA.md` a `index.md`: la idea del tema deja de ser un concepto, porque en OKF un `index.md` no lleva `type` ni `description`.
+
+**Consecuencias:** `TEMA.md`, `type: tema` y `noindex` son convenciones propias, válidas en OKF porque sus tipos y tags son libres. `noindex` no impide encontrar una página interna buscando en la wiki: solo dice que no se enlaza desde fuera ni aparece en `index.md`.
