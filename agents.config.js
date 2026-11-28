@@ -6,6 +6,8 @@ export default {
   // Lo lee la fábrica (factory/factory.sh). Ver factory/README.md.
   factory: {
     plantilla: "factory-prueba-bucle-ralph:v1",
+    rama: "developer",       // de aquí salen las ramas issue-N y aquí se fusionan (merge --squash)
+    tablero: 2,
     fases: [
       { nombre: "Planeando",     skill: "do-factory-plan" },
       { nombre: "Implementando", skill: "do-factory-implementar" },

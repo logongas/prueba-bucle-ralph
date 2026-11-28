@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# Crea o completa el tablero Kanban de la fábrica. Es idempotente.
+#
+#   factory/tablero.sh              crea lo que falte
+#   factory/tablero.sh --comprobar  no crea nada: sale con 0 si está todo bien
+#
+# Lee agents.config.js: factory.fases y factory.tablero. Si no hay tablero,
+# lo crea en la cuenta dueña del repositorio, lo enlaza al repositorio y
+# escribe su número en factory.tablero.
+#
+# Columnas: el campo Status de serie del proyecto, con las opciones
+# Pendiente, una por fase, Hecho y Humano. Las tarjetas las mueve siempre
+# la fábrica. Al cambiar las opciones se borran las de serie (Todo, In
+# Progress, Done), y GitHub desactiva las automatizaciones que las usaban. Se usa Status y no un campo
+# propio porque la API solo crea vistas de tablero agrupadas por Status.
+# Las opciones que sobran se borran solo si ninguna tarjeta las usa.
+set -euo pipefail
+
+comprobar=0
+case "${1:-}" in
+  --comprobar) comprobar=1 ;;
+  "") ;;
+  *) echo "Uso: $0 [--comprobar]" >&2; exit 2 ;;
+esac
+
+raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+cd "$raiz"
+
+config() {
+  node --input-type=module -e 'const c=(await import(process.cwd()+"/agents.config.js")).default; console.log(JSON.stringify(c))'
+}
+
+cfg="$(config)"
+dueno="$(gh repo view --json owner --jq .owner.login)"
+repo="$(gh repo view --json name --jq .name)"
+numero="$(jq -r '.factory.tablero // empty' <<<"$cfg")"
+VISTA="Kanban"
+
+# Opciones de Status en orden, con su color.
+mapfile -t fases < <(jq -r '.factory.fases[].nombre' <<<"$cfg")
+colores_fase=(BLUE YELLOW ORANGE PURPLE PINK)
+deseadas='[]'
+anade() { deseadas="$(jq -c --arg n "$1" --arg c "$2" '. + [{name:$n, color:$c}]' <<<"$deseadas")"; }
+anade "Pendiente" GRAY
+for i in "${!fases[@]}"; do anade "${fases[$i]}" "${colores_fase[$((i % ${#colores_fase[@]}))]}"; done
+anade "Hecho" GREEN
+anade "Humano" RED
+
+fallos=()
+falla() { fallos+=("$1"); }
+info() { echo "$*"; }
+
+gql() { gh api graphql "$@"; }
+
+datos_proyecto() {
+  gql -f query='query($o:String!,$n:Int!){ user(login:$o){ projectV2(number:$n){
+      id title
+      repositories(first:20){ nodes{ nameWithOwner } }
+      views(first:20){ nodes{ id name layout } }
+      fields(first:50){ nodes{
+        ... on ProjectV2SingleSelectField{ id name options{ id name color description } }
+        ... on ProjectV2FieldCommon{ id name } } } } } }' \
+    -f o="$dueno" -F n="$1" --jq '.data.user.projectV2'
+}
+
+# Borra la vista de tabla "View 1" que trae todo proyecto nuevo. No la llama
+# nadie: si algún día se quiere borrar, basta con llamarla después de cargar
+# el proyecto (necesita $proyecto con sus vistas).
+borrar_vista_por_defecto() {
+  local vid
+  vid="$(jq -r '.views.nodes[] | select(.name=="View 1") | .id' <<<"$proyecto")"
+  [[ -n "$vid" ]] || { info "No hay vista View 1"; return 0; }
+  gql -f query='mutation($v:ID!){ deleteProjectV2View(input:{viewId:$v}){ clientMutationId } }' -f v="$vid" >/dev/null
+  info "Borrada la vista View 1"
+}
+
+# --- Proyecto ---------------------------------------------------------------
+proyecto=""
+if [[ -n "$numero" ]]; then
+  proyecto="$(datos_proyecto "$numero" 2>/dev/null || true)"
+  [[ "$proyecto" == "null" ]] && proyecto=""
+fi
+
+if [[ -z "$proyecto" ]]; then
+  if (( comprobar )); then
+    if [[ -n "$numero" ]]; then falla "No existe el tablero $numero de $dueno"; else falla "agents.config.js no tiene factory.tablero"; fi
+    printf 'Mal: %s\n' "${fallos[@]}" >&2
+    exit 1
+  fi
+  numero="$(gh project create --owner "$dueno" --title "$repo" --format json --jq .number)"
+  info "Creado el tablero $numero: $repo"
+  if grep -q '^\s*tablero:' agents.config.js; then
+    sed -i -E "s/^(\s*)tablero:.*/\1tablero: $numero,/" agents.config.js
+  else
+    sed -i -E "0,/^(\s*)plantilla:.*/s//&\n\1tablero: $numero,/" agents.config.js
+  fi
+  [[ "$(config | jq -r .factory.tablero)" == "$numero" ]] || { echo "No se pudo escribir factory.tablero en agents.config.js" >&2; exit 1; }
+  info "Escrito factory.tablero: $numero en agents.config.js"
+  proyecto="$(datos_proyecto "$numero")"
+fi
+pid="$(jq -r .id <<<"$proyecto")"
+
+# --- Enlace con el repositorio ----------------------------------------------
+if ! jq -e --arg r "$dueno/$repo" '.repositories.nodes | map(.nameWithOwner) | index($r)' <<<"$proyecto" >/dev/null; then
+  if (( comprobar )); then falla "El tablero no está enlazado a $dueno/$repo"
+  else gh project link "$numero" --owner "$dueno" --repo "$dueno/$repo" >/dev/null; info "Enlazado a $dueno/$repo"; fi
+fi
+
+# --- Status: las columnas ---------------------------------------------------
+status="$(jq -c '.fields.nodes[] | select(.name=="Status")' <<<"$proyecto")"
+[[ -n "$status" ]] || { echo "El tablero no tiene el campo Status" >&2; exit 1; }
+actuales="$(jq -c '.options' <<<"$status")"
+
+# Opciones que sobran y que usa alguna tarjeta: se conservan, al final.
+usadas="$(gh project item-list "$numero" --owner "$dueno" --limit 1000 --format json --jq '[.items[].status // empty] | unique')"
+sobran_usadas="$(jq -c --argjson d "$deseadas" --argjson u "$usadas" \
+  '[.[] | select(.name as $n | ($d|map(.name)|index($n))==null and ($u|index($n))!=null)]' <<<"$actuales")"
+
+# Lista final: las deseadas, con el id de la actual si ya existe (así no se
+# pierden las tarjetas), y detrás las que sobran pero se usan.
+final="$(jq -c --argjson a "$actuales" --argjson s "$sobran_usadas" '
+  [ .[] as $o | ($a | map(select(.name==$o.name)) | first) as $e
+    | if $e then {id:$e.id, name:$e.name, color:$e.color, description:($e.description // "")}
+      else {name:$o.name, color:$o.color, description:""} end ]
+  + [ $s[] | {id, name, color, description:(.description // "")} ]' <<<"$deseadas")"
+
+if [[ "$(jq -c 'map(.name)' <<<"$final")" != "$(jq -c 'map(.name)' <<<"$actuales")" ]]; then
+  if (( comprobar )); then
+    falla "Las columnas (Status) son $(jq -r 'map(.name)|join(", ")' <<<"$actuales") y deberían ser $(jq -r 'map(.name)|join(", ")' <<<"$final")"
+  else
+    # Las opciones son una lista de objetos: solo se pueden pasar en JSON.
+    jq -n --arg f "$(jq -r .id <<<"$status")" --argjson o "$final" '{
+        query: "mutation($f:ID!,$o:[ProjectV2SingleSelectFieldOptionInput!]!){ updateProjectV2Field(input:{fieldId:$f, singleSelectOptions:$o}){ clientMutationId } }",
+        variables: {f:$f, o:$o} }' | gh api graphql --input - >/dev/null
+    info "Columnas: $(jq -r 'map(.name)|join(", ")' <<<"$final")"
+  fi
+fi
+
+# --- Agent-ready ------------------------------------------------------------
+ready="$(jq -c '.fields.nodes[] | select(.name=="Agent-ready")' <<<"$proyecto")"
+if [[ -z "$ready" ]]; then
+  if (( comprobar )); then falla "Falta el campo Agent-ready"
+  else
+    gh project field-create "$numero" --owner "$dueno" --name "Agent-ready" \
+      --data-type SINGLE_SELECT --single-select-options "Yes,No" >/dev/null
+    info "Creado el campo Agent-ready (Yes, No)"
+  fi
+else
+  for o in Yes No; do
+    jq -e --arg o "$o" '.options | map(.name) | index($o)' <<<"$ready" >/dev/null \
+      || falla "Al campo Agent-ready le falta la opción $o (añadirla en la web)"
+  done
+fi
+
+# --- Vista de tablero -------------------------------------------------------
+if ! jq -e --arg v "$VISTA" '.views.nodes[] | select(.name==$v and .layout=="BOARD_LAYOUT")' <<<"$proyecto" >/dev/null; then
+  if (( comprobar )); then falla "Falta la vista de tablero $VISTA"
+  else
+    gql -f query='mutation($p:ID!,$n:String!){ createProjectV2View(input:{projectId:$p, name:$n, layout:BOARD_LAYOUT}){ clientMutationId } }' \
+      -f p="$pid" -f n="$VISTA" >/dev/null
+    info "Creada la vista de tablero $VISTA"
+  fi
+fi
+
+# --- Resultado --------------------------------------------------------------
+url="https://github.com/users/$dueno/projects/$numero"
+if (( ${#fallos[@]} )); then
+  printf 'Mal: %s\n' "${fallos[@]}" >&2
+  echo "Lanzar factory/tablero.sh para arreglarlo." >&2
+  exit 1
+fi
+(( comprobar )) && echo "Tablero bien: $url" || echo "Tablero listo: $url"
