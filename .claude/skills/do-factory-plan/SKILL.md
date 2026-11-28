@@ -1,0 +1,65 @@
+---
+name: do-factory-plan
+description: Fase Planeando de la fábrica. Escribe o repasa un solo plan de la carpeta de un issue (prd.md, spec.md, diseno.md o tareas.md, los que pida el issue), sin preguntar, y termina con su commit y su informe de vuelta.
+argument-hint: "<carpeta-del-issue> \"<motivo>\""
+disable-model-invocation: true
+---
+
+# /do-factory-plan <carpeta> "<motivo>"
+
+Sigue `factory/contrato.md`: qué leer al empezar, cómo se trabaja y qué se hace al terminar. Los formatos están en `factory/formatos.md`.
+
+## Cuándo toca
+
+- Falta alguno de los planes que pide el issue en su sección `## Planes`.
+- Hay algún cambio `[ ]` en `cambios-plan.md`.
+- `factory/planes-desfasados.sh <carpeta>` da algún plan desfasado.
+
+## Terminada cuando
+
+- Existen todos los planes de la lista `## Planes` del issue, completos (con todas sus secciones) y coherentes entre sí y con el cuerpo del issue.
+- `cambios-plan.md` no tiene ningún cambio `[ ]`.
+- `factory/planes-desfasados.sh <carpeta>` da `desfasados: 0`.
+
+## Una vuelta: un plan
+
+### Qué plan toca
+
+El primero de esta lista, y solo ese:
+
+1. El que pide el **primer cambio `[ ]`** de `cambios-plan.md`.
+2. El **primer plan desfasado**, en el orden de la lista del issue.
+3. El **primer plan que falta**, en el orden de la lista del issue.
+
+Si el motivo de `siguiente-fase` apunta a otro, manda esta lista, y se dice en el informe.
+
+### Qué lleva cada plan
+
+| Plan | Qué cuenta |
+| --- | --- |
+| `prd.md` | El problema, los usuarios, el alcance y las prioridades. Sin detalles técnicos |
+| `spec.md` | El comportamiento, con criterios de aceptación numerados `ESC-nn`, cada uno comprobable |
+| `diseno.md` | Los datos, las interfaces (el contrato de la API: rutas, cuerpos, códigos) y los flujos |
+| `tareas.md` | Pasos pequeños y ordenados `TAREA-nn`, cada uno con su línea `Tests:`. Una tarea cabe en una vuelta: si no, se parte |
+
+Cada plan parte del anterior de la lista y del cuerpo del issue. Lo que ya dice el anterior no se copia: se enlaza. Las Decisiones, lo Descartado y lo Fuera de alcance de los anteriores siguen valiendo.
+
+### Cómo se escribe
+
+1. **Investigar antes**: el código (si lo hay) y la wiki. Si el plan va a cambiar código, mirar cómo se hacen ya cosas parecidas en el proyecto. Para buscar en mucho código, un subagente `Explore` con `model: "sonnet"`, diciéndole que no modifique nada y que devuelva ficheros y líneas.
+2. **Cada duda, a `do-factory-decidir`**, en modo diseño. Lo decidido va a la sección **Decisiones** del plan, en formato ADR (contexto, decisión, alternativas descartadas, consecuencias). Si es una regla que condiciona cambios futuros, se marca `Candidata a ADR: <fichero de la wiki>`: la pasará a la wiki `do-factory-implementar`. Si devuelve `A HUMANO`, va a `dudas.md` y el plan se deja como esté.
+3. **Escribirlo** con la cabecera y las secciones de `factory/formatos.md`, «Los planes». Con `sources` hacia el plan anterior de la lista y `revisado-contra` con el SHA de `git log -1 --format=%H -- <carpeta>/<source>`.
+4. **La wiki no se toca**: la actualiza quien cambia el código. El plan dice en **Documentación** qué páginas cambiarán.
+
+### Aplicar un cambio de plan o repasar uno desfasado
+
+- **Se corrige en el sitio**: se reescribe lo que estaba mal, sin dejar «antes decía». El histórico está en git.
+- **Corregir un plan no tira el código**: `diseno.md` y `tareas.md` dicen cómo debe quedar y se sigue desde lo que hay.
+- Un plan desfasado se repasa contra su source: se cambia lo que ya no cuadra. **Siempre** se actualiza `revisado-contra`, aunque no cambie nada más.
+- Al aplicar un cambio, se marca `[x]` en `cambios-plan.md` con `· Aplicado`.
+- **`prd.md` solo se cambia si lo ha aprobado la persona**: un cambio que lo pide sin `Aprobado por la persona (D-nn)` no se aplica; se pasa a `dudas.md` y se deja `[ ]`.
+- **Al cambiar `tareas.md`**: en `progreso.md`, las tareas nuevas o cambiadas quedan `[ ]` (se añade su línea o se desmarca), y las que se quitan se borran de la lista. Si no existía `progreso.md`, se crea con todas las tareas en `[ ]`.
+
+### El informe
+
+La unidad de trabajo es el plan: `spec.md (nuevo)`, `tareas.md (C-02)`, `tareas.md (desfasado)`. **Compila** y **Tests**: «no se ha probado», salvo que se haya ejecutado algo.

@@ -2,6 +2,18 @@
 
 Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vuelta, `do-factory-siguiente-fase` decide en el host en qué fase está el issue y, si es una fase de la lista, su skill hace una unidad de trabajo dentro del sandbox del issue (`sbx`).
 
+## Qué hay aquí
+
+| Fichero | Para qué |
+| --- | --- |
+| `contrato.md` | Lo que comparten los skills de fase: qué leen al empezar, cómo trabajan y qué hacen al terminar |
+| `formatos.md` | Los formatos fijos: carpeta del issue, planes, `progreso.md`, `cambios-plan.md`, `dudas.md`, `notas.md`, commit e informe de vuelta |
+| `planes-desfasados.sh <carpeta>` | Qué planes de un issue están desfasados respecto a su source (`revisado-contra`) |
+| `tablero.sh` | Crea, comprueba y mueve tarjetas del tablero (ver [Tablero](#tablero)) |
+| `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
+
+Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`plan`, `implementar`, `tests`, `depurar`) y `dudas` (lo lanza la persona en la fase Humano).
+
 ## Puesta en marcha
 
 Lo que hay que hacer una vez para que la fábrica pueda trabajar en un proyecto, en este orden. Las órdenes se lanzan desde la raíz del repositorio.
@@ -99,8 +111,10 @@ La fábrica no toca la rama principal del repositorio (`master`): trabaja solo c
 ## Tablero
 
 ```bash
-factory/tablero.sh              # crea o completa el tablero
-factory/tablero.sh --comprobar  # no crea nada: dice si está bien (lo usa factory.sh al arrancar)
+factory/tablero.sh                    # crea o completa el tablero
+factory/tablero.sh --comprobar        # no crea nada: dice si está bien (lo usa factory.sh al arrancar)
+factory/tablero.sh --columna N        # la columna del issue N ("" si no está en el tablero)
+factory/tablero.sh --mover N COLUMNA  # pone el issue N en esa columna (lo añade si no está)
 ```
 
 Crea el tablero en la cuenta dueña del repositorio, con el nombre del repositorio, lo enlaza a él y guarda su número en `factory.tablero`. Es idempotente: hay que relanzarlo cuando cambian las fases.

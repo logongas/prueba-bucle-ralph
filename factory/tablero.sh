@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Crea o completa el tablero Kanban de la fábrica. Es idempotente.
 #
-#   factory/tablero.sh              crea lo que falte
-#   factory/tablero.sh --comprobar  no crea nada: sale con 0 si está todo bien
+#   factory/tablero.sh                    crea lo que falte
+#   factory/tablero.sh --comprobar        no crea nada: sale con 0 si está todo bien
+#   factory/tablero.sh --columna N        escribe la columna del issue N ("" si no está)
+#   factory/tablero.sh --mover N COLUMNA  pone el issue N en esa columna (lo añade
+#                                         al tablero si no está)
 #
 # Lee agents.config.js: factory.fases y factory.tablero. Si no hay tablero,
 # lo crea en la cuenta dueña del repositorio, lo enlaza al repositorio y
@@ -11,16 +14,20 @@
 # Columnas: el campo Status de serie del proyecto, con las opciones
 # Pendiente, una por fase, Hecho y Humano. Las tarjetas las mueve siempre
 # la fábrica. Al cambiar las opciones se borran las de serie (Todo, In
-# Progress, Done), y GitHub desactiva las automatizaciones que las usaban. Se usa Status y no un campo
-# propio porque la API solo crea vistas de tablero agrupadas por Status.
+# Progress, Done), y GitHub desactiva las automatizaciones que las usaban.
+# Se usa Status y no un campo propio porque la API solo crea vistas de
+# tablero agrupadas por Status.
 # Las opciones que sobran se borran solo si ninguna tarjeta las usa.
 set -euo pipefail
 
-comprobar=0
+uso() { echo "Uso: $0 [--comprobar | --columna N | --mover N COLUMNA]" >&2; exit 2; }
+comprobar=0; modo=""
 case "${1:-}" in
   --comprobar) comprobar=1 ;;
+  --columna) [[ $# -eq 2 ]] || uso; modo=columna; issue="$2" ;;
+  --mover) [[ $# -eq 3 ]] || uso; modo=mover; issue="$2"; columna="$3" ;;
   "") ;;
-  *) echo "Uso: $0 [--comprobar]" >&2; exit 2 ;;
+  *) uso ;;
 esac
 
 raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -79,6 +86,29 @@ proyecto=""
 if [[ -n "$numero" ]]; then
   proyecto="$(datos_proyecto "$numero" 2>/dev/null || true)"
   [[ "$proyecto" == "null" ]] && proyecto=""
+fi
+
+if [[ -z "$proyecto" && -n "$modo" ]]; then
+  echo "No hay tablero: lanzar factory/tablero.sh" >&2; exit 1
+fi
+
+# --- Columna de un issue, o moverlo -------------------------------------------
+if [[ "$modo" == "columna" ]]; then
+  gh project item-list "$numero" --owner "$dueno" --limit 1000 --format json \
+    --jq ".items[] | select(.content.number == $issue and .content.type == \"Issue\") | .status // \"\"" | head -1
+  exit 0
+fi
+if [[ "$modo" == "mover" ]]; then
+  status="$(jq -c '.fields.nodes[] | select(.name=="Status")' <<<"$proyecto")"
+  opcion="$(jq -r --arg c "$columna" '.options[] | select(.name==$c) | .id' <<<"$status")"
+  [[ -n "$opcion" ]] || { echo "El tablero no tiene la columna $columna" >&2; exit 1; }
+  # item-add devuelve la tarjeta que ya existe si el issue ya está en el tablero.
+  item="$(gh project item-add "$numero" --owner "$dueno" \
+    --url "https://github.com/$dueno/$repo/issues/$issue" --format json --jq .id)"
+  gh project item-edit --id "$item" --project-id "$(jq -r .id <<<"$proyecto")" \
+    --field-id "$(jq -r .id <<<"$status")" --single-select-option-id "$opcion" >/dev/null
+  echo "Issue $issue en $columna"
+  exit 0
 fi
 
 if [[ -z "$proyecto" ]]; then
