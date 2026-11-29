@@ -261,6 +261,7 @@ Sin comentarios posteriores, la sección dice `Ninguno.`
 ```
 
 - No preguntan nada: las respuestas salen del fichero. Hacen lo mismo que en modo interactivo (los mismos ficheros, commit, push, tarjeta y comentario).
+- Corren en el host con una lista cerrada de permisos: las órdenes se lanzan **sueltas y tal cual** (`git push origin issue-N`, `gh issue comment N --body-file <fichero>`, `factory/tablero.sh --mover N Pendiente`...), sin `cd ... &&`, tuberías ni heredocs, y los ficheros se escriben con Edit o Write, no con la shell. Lo que no casa con la lista se deniega.
 - Sin `--respuestas` son interactivos y solo aceptan el issue con la tarjeta en Humano.
 - **Falta algo** cuando una pregunta tiene cero casillas o más de una, cuando está marcada «Otra» sin su comentario `D-nn:`, o en el cierre, con cero casillas, las dos, o «Que la fábrica siga» sin un comentario que lo explique. Entonces el skill no aplica nada, comenta **solo lo que falta**, mueve la tarjeta a Humano y termina. La ronda sigue siendo la misma: la persona corrige ahí sus casillas, sin perder lo marcado, y vuelve a mover la tarjeta.
 

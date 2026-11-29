@@ -392,7 +392,8 @@ aplicar_respuestas() {
     --permission-mode default --strict-mcp-config --tools "Read,Grep,Glob,Bash,Edit,Write" \
     --allowedTools "Read" "Grep" "Glob" "Edit(/agents_plans/**)" "Edit(/.factory/**)" \
       "Bash(git log:*)" "Bash(git show:*)" "Bash(git diff:*)" "Bash(git status:*)" "Bash(git rev-parse:*)" \
-      "Bash(git branch --show-current)" "Bash(git add:*)" "Bash(git commit:*)" "Bash(git push origin issue-$N)" \
+      "Bash(git branch --show-current)" "Bash(git add:*)" "Bash(git commit:*)" \
+      "Bash(git push origin issue-$N)" "Bash(git push -q origin issue-$N)" \
       "Bash(gh issue view $N:*)" "Bash(gh issue comment $N --body-file:*)" "Bash(gh repo view:*)" \
       "Bash(gh api repos/{owner}/{repo}/issues/$N/comments:*)" \
       "Bash(factory/tablero.sh --columna $N)" "Bash(factory/tablero.sh --mover $N Pendiente)" \
