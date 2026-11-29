@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # El tablero Kanban de la fábrica: lo crea o lo completa, y mueve tarjetas.
-# Es idempotente. El trabajo con GitHub lo hace util/kanban.sh; aquí está lo
+# Es idempotente. El trabajo con GitHub lo hace factory/util/kanban.sh; aquí está lo
 # propio de la fábrica: qué columnas hay, el campo Agent-ready y la vista Kanban.
 #
 #   factory/tablero.sh                    crea lo que falte
@@ -151,7 +151,7 @@ asegurar_vista() {
 }
 
 # La vista de tabla "View 1" que trae todo proyecto se deja. Para borrarla:
-#   KANBAN_OWNER=<dueño> KANBAN_NUMBER=<n> util/kanban.sh view rm "View 1"
+#   KANBAN_OWNER=<dueño> KANBAN_NUMBER=<n> factory/util/kanban.sh view rm "View 1"
 
 # --- Bajo nivel ---------------------------------------------------------------
 leer_argumentos() {
@@ -172,7 +172,7 @@ uso() { ayuda >&2; exit 2; }
 preparar() {
   local raiz; raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
   cd "$raiz"
-  U="$raiz/util"
+  U="$raiz/factory/util"
   VISTA="Kanban"
   cfg="$(config)"
   dueno="$("$U/github.sh" repo owner)"

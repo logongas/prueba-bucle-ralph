@@ -463,7 +463,7 @@ preparar_rutas() {
   local raiz; raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
   R="$(git -C "$raiz" worktree list --porcelain | awk 'NR==1 {print $2}')"   # carpeta principal
   cd "$R"
-  U="$R/util"
+  U="$R/factory/util"
   ESTADO="$HOME/.local/state/factory"; SES="$ESTADO/sesiones"; mkdir -p "$SES"
   LOG="$ESTADO/factory.log"
   N=""; skill_en_marcha=""

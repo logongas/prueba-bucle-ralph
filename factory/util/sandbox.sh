@@ -2,9 +2,9 @@
 # Low-level actions on Docker Sandboxes (sbx) that hold a clone of a git
 # repository. Knows nothing about the project that uses it.
 #
-#   util/sandbox.sh <entity> <action> [args]
-#   util/sandbox.sh                 list the entities
-#   util/sandbox.sh <entity>        list the actions of an entity
+#   factory/util/sandbox.sh <entity> <action> [args]
+#   factory/util/sandbox.sh                 list the entities
+#   factory/util/sandbox.sh <entity>        list the actions of an entity
 #
 # Things learned the hard way, and handled here:
 # - A timeout on the host does not kill what runs inside the sandbox: the
@@ -19,7 +19,7 @@
 # of the command, and 124 if the time ran out). Data goes to stdout, errors to stderr.
 set -euo pipefail
 
-prog="util/sandbox.sh"
+prog="factory/util/sandbox.sh"
 SOURCE=/run/sandbox/source   # the host repository, inside a sandbox created with --clone
 MARGIN=300                   # seconds the host waits beyond --timeout before giving up
 
@@ -149,7 +149,7 @@ repo() {
 # =============================================================================
 help_main() {
   cat <<'EOF'
-Usage: util/sandbox.sh <entity> <action> [args]
+Usage: factory/util/sandbox.sh <entity> <action> [args]
 
 Entities:
   template   the images sandboxes are created from
@@ -159,22 +159,22 @@ EOF
 }
 help_template() {
   cat <<'EOF'
-util/sandbox.sh template ls               the loaded templates, one per line
-util/sandbox.sh template exists NAME      0 if loaded (NAME with or without registry, e.g. my-tpl:v1)
-util/sandbox.sh template build DIR NAME   docker build of DIR as NAME, and load it into sbx
+factory/util/sandbox.sh template ls               the loaded templates, one per line
+factory/util/sandbox.sh template exists NAME      0 if loaded (NAME with or without registry, e.g. my-tpl:v1)
+factory/util/sandbox.sh template build DIR NAME   docker build of DIR as NAME, and load it into sbx
 EOF
 }
 help_sandbox() {
   cat <<'EOF'
-util/sandbox.sh sandbox ls [PREFIX]                     the sandboxes (whose name starts with PREFIX), one per line
-util/sandbox.sh sandbox exists NAME                     0 if it exists
-util/sandbox.sh sandbox create [--agent AGENT] NAME TEMPLATE [DIR]
+factory/util/sandbox.sh sandbox ls [PREFIX]                     the sandboxes (whose name starts with PREFIX), one per line
+factory/util/sandbox.sh sandbox exists NAME                     0 if it exists
+factory/util/sandbox.sh sandbox create [--agent AGENT] NAME TEMPLATE [DIR]
                                                         create it with its own clone of the git repository
                                                         in DIR (default: the current directory); idempotent.
                                                         AGENT defaults to claude
-util/sandbox.sh sandbox rm NAME                         remove it (nothing if it does not exist)
-util/sandbox.sh sandbox stop NAME                       stop it (nothing if it does not exist)
-util/sandbox.sh sandbox exec [--timeout SECONDS] NAME CMD [ARG...]
+factory/util/sandbox.sh sandbox rm NAME                         remove it (nothing if it does not exist)
+factory/util/sandbox.sh sandbox stop NAME                       stop it (nothing if it does not exist)
+factory/util/sandbox.sh sandbox exec [--timeout SECONDS] NAME CMD [ARG...]
                                                         run CMD in the clone's folder, with the sandbox's
                                                         stdin, stdout and stderr. With --timeout, the
                                                         limit is applied inside the sandbox; if it runs
@@ -183,14 +183,14 @@ EOF
 }
 help_repo() {
   cat <<'EOF'
-util/sandbox.sh repo identity NAME USER EMAIL            git user.name and user.email (global) in the sandbox
-util/sandbox.sh repo pull-branch NAME BRANCH             bring the host's local BRANCH: switch to it (creating it
+factory/util/sandbox.sh repo identity NAME USER EMAIL            git user.name and user.email (global) in the sandbox
+factory/util/sandbox.sh repo pull-branch NAME BRANCH             bring the host's local BRANCH: switch to it (creating it
                                                          if needed) and fast-forward
-util/sandbox.sh repo checkout-branch NAME BRANCH LOCAL   bring the host's local BRANCH as LOCAL, discarding
+factory/util/sandbox.sh repo checkout-branch NAME BRANCH LOCAL   bring the host's local BRANCH as LOCAL, discarding
                                                          whatever LOCAL had (for a fresh copy)
-util/sandbox.sh repo push NAME BRANCH                    git push origin BRANCH from the sandbox (never --force);
+factory/util/sandbox.sh repo push NAME BRANCH                    git push origin BRANCH from the sandbox (never --force);
                                                          the "remote:" lines are left out
-util/sandbox.sh repo is-clean NAME                       0 if the clone has no uncommitted changes
+factory/util/sandbox.sh repo is-clean NAME                       0 if the clone has no uncommitted changes
 EOF
 }
 

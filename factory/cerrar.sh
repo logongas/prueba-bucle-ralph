@@ -144,7 +144,7 @@ preparar() {
   raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
   principal="$(git -C "$raiz" worktree list --porcelain | awk 'NR==1 {print $2}')"
   cd "$principal"
-  U="$principal/util"
+  U="$principal/factory/util"
   cfg="$(node --input-type=module -e 'const c=(await import(process.cwd()+"/agents.config.js")).default; console.log(JSON.stringify(c))')"
   rama="$(jq -r '.factory.rama' <<<"$cfg")"
   wt="$(dirname "$principal")/$(basename "$principal")-wt-issue-$N"

@@ -24,7 +24,7 @@ preparar() {
   raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
   principal="$(git -C "$raiz" worktree list --porcelain | awk 'NR==1 {print $2}')"
   cd "$principal"
-  U="$principal/util"
+  U="$principal/factory/util"
   local cfg; cfg="$(node --input-type=module -e 'const c=(await import(process.cwd()+"/agents.config.js")).default; console.log(JSON.stringify(c))')"
   plantilla="$(jq -r '.factory.plantilla' <<<"$cfg")"
   mapfile -t verificar < <(jq -r '.factory.verificar[]?' <<<"$cfg")

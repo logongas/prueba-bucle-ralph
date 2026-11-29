@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Low-level actions on the issues of a GitHub repository (not Projects: that is
-# util/kanban.sh). Knows nothing about the project that uses it.
+# factory/util/kanban.sh). Knows nothing about the project that uses it.
 #
-#   util/github.sh <entity> <action> [args]
-#   util/github.sh                  list the entities
-#   util/github.sh <entity>         list the actions of an entity
+#   factory/util/github.sh <entity> <action> [args]
+#   factory/util/github.sh                  list the entities
+#   factory/util/github.sh <entity>         list the actions of an entity
 #
 # The repository is the one of the current directory, or GH_REPO=owner/name
 # (gh reads it). Uses the gh session.
@@ -13,7 +13,7 @@
 # usage, any other value an error. Data goes to stdout, errors to stderr.
 set -euo pipefail
 
-prog="util/github.sh"
+prog="factory/util/github.sh"
 
 main() {
   local entity="${1:-}"; shift || true
@@ -128,7 +128,7 @@ user() {
 # =============================================================================
 help_main() {
   cat <<'EOF'
-Usage: util/github.sh <entity> <action> [args]
+Usage: factory/util/github.sh <entity> <action> [args]
 
 Entities:
   repo      the repository
@@ -142,38 +142,38 @@ EOF
 }
 help_repo() {
   cat <<'EOF'
-util/github.sh repo owner      the login of the owner
-util/github.sh repo name       the name, without the owner
+factory/util/github.sh repo owner      the login of the owner
+factory/util/github.sh repo name       the name, without the owner
 EOF
 }
 help_issue() {
   cat <<'EOF'
-util/github.sh issue ls [--state open|closed|all] [--label LABEL]
+factory/util/github.sh issue ls [--state open|closed|all] [--label LABEL]
                                      "NUMBER AUTHOR" per line, from oldest to newest (open by default)
-util/github.sh issue title N         the title
-util/github.sh issue state N         OPEN or CLOSED
-util/github.sh issue blockers N      how many open issues block it (GitHub dependencies)
-util/github.sh issue close N [COMMENT]   close it as completed, with an optional comment
+factory/util/github.sh issue title N         the title
+factory/util/github.sh issue state N         OPEN or CLOSED
+factory/util/github.sh issue blockers N      how many open issues block it (GitHub dependencies)
+factory/util/github.sh issue close N [COMMENT]   close it as completed, with an optional comment
 EOF
 }
 help_comment() {
   cat <<'EOF'
-util/github.sh comment add N                     add a comment; the body is read from stdin
-util/github.sh comment ls N [--author LOGIN] [--prefix TEXT]
+factory/util/github.sh comment add N                     add a comment; the body is read from stdin
+factory/util/github.sh comment ls N [--author LOGIN] [--prefix TEXT]
                                                  one JSON line per comment, oldest first:
                                                  {"date":"...","author":"...","body":"..."}
 EOF
 }
 help_label() {
   cat <<'EOF'
-util/github.sh label create NAME COLOR DESCRIPTION   create it, or update it if it exists
-util/github.sh label add N NAME                      put the label on issue N
-util/github.sh label rm N NAME                       take it off (nothing if it does not have it)
+factory/util/github.sh label create NAME COLOR DESCRIPTION   create it, or update it if it exists
+factory/util/github.sh label add N NAME                      put the label on issue N
+factory/util/github.sh label rm N NAME                       take it off (nothing if it does not have it)
 EOF
 }
 help_user() {
   cat <<'EOF'
-util/github.sh user can-write LOGIN    0 if LOGIN has write or admin permission on the repository
+factory/util/github.sh user can-write LOGIN    0 if LOGIN has write or admin permission on the repository
 EOF
 }
 

@@ -2,9 +2,9 @@
 # Low-level actions on a GitHub Projects (v2) board. Knows nothing about the
 # project that uses it.
 #
-#   util/kanban.sh <entity> <action> [args]
-#   util/kanban.sh                  list the entities
-#   util/kanban.sh <entity>         list the actions of an entity
+#   factory/util/kanban.sh <entity> <action> [args]
+#   factory/util/kanban.sh                  list the entities
+#   factory/util/kanban.sh <entity>         list the actions of an entity
 #
 # The board is the one in KANBAN_OWNER (user or organization login) and
 # KANBAN_NUMBER (the project number). "board create" only needs KANBAN_OWNER.
@@ -17,7 +17,7 @@
 # for what it needs (a few points); "gh project item-list" costs hundreds.
 set -euo pipefail
 
-prog="util/kanban.sh"
+prog="factory/util/kanban.sh"
 
 main() {
   local entity="${1:-}"; shift || true
@@ -255,7 +255,7 @@ item() {
 # =============================================================================
 help_main() {
   cat <<'EOF'
-Usage: util/kanban.sh <entity> <action> [args]
+Usage: factory/util/kanban.sh <entity> <action> [args]
 
 Entities:
   board   the project itself
@@ -268,20 +268,20 @@ EOF
 }
 help_board() {
   cat <<'EOF'
-util/kanban.sh board create TITLE      create a project for KANBAN_OWNER; prints its number
-util/kanban.sh board exists            0 if KANBAN_NUMBER exists
-util/kanban.sh board url               the web address of the board
-util/kanban.sh board link REPO         link the board to REPO (owner/name)
-util/kanban.sh board is-linked REPO    0 if the board is linked to REPO
+factory/util/kanban.sh board create TITLE      create a project for KANBAN_OWNER; prints its number
+factory/util/kanban.sh board exists            0 if KANBAN_NUMBER exists
+factory/util/kanban.sh board url               the web address of the board
+factory/util/kanban.sh board link REPO         link the board to REPO (owner/name)
+factory/util/kanban.sh board is-linked REPO    0 if the board is linked to REPO
 EOF
 }
 help_field() {
   cat <<'EOF'
-util/kanban.sh field ls                          the fields, "NAME<TAB>TYPE" per line
-util/kanban.sh field exists NAME                 0 if the field exists
-util/kanban.sh field create NAME OPTION...       create a single-select field
-util/kanban.sh field options NAME                the options of a single-select field, one per line
-util/kanban.sh field set-options NAME OPTION...  leave exactly these options, in this order
+factory/util/kanban.sh field ls                          the fields, "NAME<TAB>TYPE" per line
+factory/util/kanban.sh field exists NAME                 0 if the field exists
+factory/util/kanban.sh field create NAME OPTION...       create a single-select field
+factory/util/kanban.sh field options NAME                the options of a single-select field, one per line
+factory/util/kanban.sh field set-options NAME OPTION...  leave exactly these options, in this order
     OPTION is NAME or NAME:COLOR (GRAY BLUE GREEN YELLOW ORANGE RED PINK PURPLE).
     Options that already exist keep their id and description, so cards keep
     their value; they keep their color too unless a COLOR is given. New options
@@ -291,21 +291,21 @@ EOF
 }
 help_view() {
   cat <<'EOF'
-util/kanban.sh view ls                                    "NAME<TAB>LAYOUT" per line
-util/kanban.sh view exists NAME [--layout board|table|roadmap]   0 if it exists (with that layout)
-util/kanban.sh view create NAME [--layout board|table|roadmap]   create a view (board by default)
-util/kanban.sh view rm NAME                               delete the view with that name
+factory/util/kanban.sh view ls                                    "NAME<TAB>LAYOUT" per line
+factory/util/kanban.sh view exists NAME [--layout board|table|roadmap]   0 if it exists (with that layout)
+factory/util/kanban.sh view create NAME [--layout board|table|roadmap]   create a view (board by default)
+factory/util/kanban.sh view rm NAME                               delete the view with that name
 EOF
 }
 help_item() {
   cat <<'EOF'
-util/kanban.sh item ls REPO [FIELD...]        one JSON line per issue of REPO on the board:
+factory/util/kanban.sh item ls REPO [FIELD...]        one JSON line per issue of REPO on the board:
                                               {"number":3,"id":"PVTI_...","fields":{"Status":"Done"}}
                                               (FIELD defaults to Status; a missing value is "")
-util/kanban.sh item exists REPO ISSUE         0 if the issue is on the board
-util/kanban.sh item add REPO ISSUE            add the issue (idempotent); prints the card id
-util/kanban.sh item get REPO ISSUE FIELD      the value of a field ("" if not set or not on the board)
-util/kanban.sh item set REPO ISSUE FIELD OPTION   set a single-select field (adds the issue if needed)
+factory/util/kanban.sh item exists REPO ISSUE         0 if the issue is on the board
+factory/util/kanban.sh item add REPO ISSUE            add the issue (idempotent); prints the card id
+factory/util/kanban.sh item get REPO ISSUE FIELD      the value of a field ("" if not set or not on the board)
+factory/util/kanban.sh item set REPO ISSUE FIELD OPTION   set a single-select field (adds the issue if needed)
 EOF
 }
 

@@ -13,7 +13,7 @@ main() {
   raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
   cd "$raiz"
   plantilla="$(node --input-type=module -e 'const c=(await import(process.cwd()+"/agents.config.js")).default; console.log(c.factory.plantilla)')"
-  util/sandbox.sh template build factory/sandbox "$plantilla"
+  factory/util/sandbox.sh template build factory/sandbox "$plantilla"
   echo "Plantilla cargada: $plantilla"
 }
 
