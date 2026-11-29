@@ -38,7 +38,7 @@ for t in gh jq git node claude sbx flock timeout iconv; do
   command -v "$t" >/dev/null || parar "falta la herramienta $t"
 done
 gh auth status >/dev/null 2>&1 || parar "gh no tiene sesión (gh auth login)"
-gh auth status 2>&1 | grep -q "'project'" || parar "la sesión de gh no tiene permiso de proyectos (gh auth refresh -s project)"
+gh auth status 2>&1 | grep -c "'project'" >/dev/null || parar "la sesión de gh no tiene permiso de proyectos (gh auth refresh -s project)"
 cfg="$(config)" || parar "no se puede leer agents.config.js"
 rama="$(jq -r '.factory.rama // empty' <<<"$cfg")"; [[ -n "$rama" ]] || parar "falta factory.rama en agents.config.js"
 plantilla="$(jq -r '.factory.plantilla // empty' <<<"$cfg")"; [[ -n "$plantilla" ]] || parar "falta factory.plantilla"
@@ -51,9 +51,9 @@ done
 [[ -z "$(git status --porcelain)" ]] || parar "la carpeta principal tiene cambios sin commit"
 git fetch -q --prune origin || parar "git fetch falla"
 git show-ref -q --verify "refs/remotes/origin/$rama" || parar "no existe origin/$rama"
-lsmod | grep -q '^kvm' || parar "KVM no está cargado"
-id -nG | grep -qw kvm || parar "el usuario no está en el grupo kvm"
-sbx template ls 2>/dev/null | awk '{print $1":"$2}' | grep -q "/${plantilla}$\|^${plantilla}$" \
+[[ -e /dev/kvm ]] || parar "KVM no está cargado (no existe /dev/kvm)"
+[[ -r /dev/kvm && -w /dev/kvm ]] || parar "el usuario no puede usar /dev/kvm (grupo kvm)"
+sbx template ls 2>/dev/null | awk '{print $1":"$2}' | grep -c "/${plantilla}$\|^${plantilla}$" >/dev/null \
   || parar "no está cargada la plantilla $plantilla (factory/sandbox/construir.sh)"
 factory/tablero.sh --comprobar >/dev/null || parar "el tablero no está bien: lanzar factory/tablero.sh"
 dueno="$(gh repo view --json owner --jq .owner.login)"
@@ -79,7 +79,7 @@ fi
 comentar() { (( seco )) || gh issue comment "$N" --body "$1" >/dev/null; }
 mover() { (( seco )) || factory/tablero.sh --mover "$N" "$1" >/dev/null; }
 en_sb() { sbx exec "$sb" bash -c "cd '$R' && $1"; }
-destruir_sb() { sbx ls | awk '{print $1}' | grep -qx "$sb" && sbx rm --force "$sb" >/dev/null 2>&1 || true; }
+destruir_sb() { sbx ls | awk '{print $1}' | grep -cx "$sb" >/dev/null && sbx rm --force "$sb" >/dev/null 2>&1 || true; }
 quitar_etiqueta() { [[ -n "$N" ]] && (( ! seco )) && gh issue edit "$N" --remove-label "$ETIQUETA" >/dev/null 2>&1 || true; }
 trap quitar_etiqueta EXIT
 
@@ -139,7 +139,7 @@ vuelta() {
     git -C "$WT" merge -q --ff-only "origin/issue-$N" 2>/dev/null || true
 
     # 2. Sandbox del issue, con la rama al día
-    if ! sbx ls | awk '{print $1}' | grep -qx "$sb"; then
+    if ! sbx ls | awk '{print $1}' | grep -cx "$sb" >/dev/null; then
       sbx --no-input create --clone --name "$sb" -t "$plantilla" --pull never --no-progress claude . >/dev/null \
         || parar "no se puede crear el sandbox $sb"
       sbx exec "$sb" git config --global user.name factory

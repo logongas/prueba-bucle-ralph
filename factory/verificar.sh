@@ -24,7 +24,7 @@ git show-ref -q --verify "refs/heads/$ref" || { echo "No existe la rama local $r
 
 sb="verificar-$(tr -c 'a-zA-Z0-9' '-' <<<"$ref" | sed 's/-*$//')"
 mkdir -p "$(dirname "$log")"; : > "$log"
-sbx ls | awk '{print $1}' | grep -qx "$sb" && sbx rm --force "$sb" >/dev/null
+sbx ls | awk '{print $1}' | grep -cx "$sb" >/dev/null && sbx rm --force "$sb" >/dev/null
 sbx --no-input create --clone --name "$sb" -t "$plantilla" --pull never --no-progress claude . >/dev/null
 trap 'sbx rm --force "$sb" >/dev/null 2>&1 || true' EXIT
 
