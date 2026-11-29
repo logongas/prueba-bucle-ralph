@@ -19,3 +19,7 @@ La wiki responde qué hace el proyecto y con qué conceptos del dominio, cómo e
 - [Producto](comun/producto.md) — Para qué sirve la lista de tareas, para quién y qué se puede hacer con ella
 - [Decisiones comunes](comun/ADR.md) — Decisiones que afectan a todo el proyecto, empezando por cómo se usa OKF en la wiki
 - [Glosario](comun/glosario.md) — Las palabras del dominio de la lista de tareas y qué significan
+- [Desarrollo](comun/desarrollo.md) — Órdenes para compilar, probar y arrancar el servidor y el cliente
+
+## Servidor
+- [Decisiones del servidor](servidor/ADR.md) — Decisiones del servidor Spring Boot: endpoint de vida y configuración
