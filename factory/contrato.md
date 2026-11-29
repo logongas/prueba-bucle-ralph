@@ -36,7 +36,7 @@ Normalmente los lanza el bucle dentro del sandbox del issue, sin nadie delante. 
 Aunque no se haya podido hacer nada:
 
 1. **`notas.md`**: añadir al final qué se intentó, qué pasó y qué se probaría después.
-2. **Un solo commit** con todo el trabajo de la vuelta: `git add -A` y `git commit` con el mensaje de `factory/formatos.md`, «El commit de la vuelta». Sin más commits en la vuelta.
-3. **El informe de vuelta** en `.factory/informe.md`, con el formato de `factory/formatos.md`, «El informe de vuelta», y el SHA corto de ese commit. Lo publica el bucle en el issue después de subir la rama. Tiene que bastar para que `do-factory-siguiente-fase` decida bien la vuelta siguiente: lo que no se dice en el informe no ha pasado.
+2. **Los commits** de la vuelta (uno o varios) con el mensaje de `factory/formatos.md`, «Los commits de la vuelta», y **push** de la rama: `git push origin issue-N`.
+3. **El informe de vuelta** en el issue, después del push, con el formato de `factory/formatos.md`, «Los comentarios en el issue», y los SHA de los commits. Tiene que bastar para que `do-factory-siguiente-fase` decida bien la vuelta siguiente: lo que no se dice en el informe no ha pasado.
 
-Las órdenes se lanzan en la raíz del repositorio y en la rama en la que se está. No se cambia de rama, no se hace push ni se comenta en el issue: la rama la recoge y la sube el bucle, y el bucle publica el informe.
+Las órdenes se lanzan en la raíz del repositorio y en la rama en la que se está. No se cambia de rama. El push, solo de la rama del issue (`git push origin issue-N`), nunca a otra rama ni con `--force`.

@@ -64,18 +64,18 @@ Dentro, `/login` en Claude y salir. El token queda en el host (`sbx secret ls` m
 
 ### 7. El token de GitHub para los sandboxes
 
-El agente del sandbox trabaja sin confirmaciones y lee un repositorio que puede ser público, así que lleva un token propio con lo mínimo: comentar en los issues de este repositorio. No necesita permiso de Projects (dentro del sandbox nada toca el tablero) ni de escritura en Contents (la rama se recoge desde el host). GitHub no tiene API para crear tokens: se hace en la web.
+El agente del sandbox lleva un token propio, limitado a este repositorio: con él sube la rama del issue (`git push origin issue-N`) y comenta en el issue. No necesita permiso de Projects: dentro del sandbox nada toca el tablero. GitHub no tiene API para crear tokens: se hace en la web.
 
 1. https://github.com/settings/personal-access-tokens → **Generate new token**.
 2. Nombre (por ejemplo `factory-sandbox`) y caducidad.
 3. **Repository access** → *Only select repositories* → el repositorio del proyecto.
-4. **Repository permissions**: **Issues** → *Read and write*; **Contents** → *Read-only*. *Metadata* se pone solo.
+4. **Repository permissions**: **Contents** → *Read and write* (el push de la rama del issue); **Issues** → *Read and write* (los comentarios). *Metadata* se pone solo.
 5. Generarlo, copiarlo y guardarlo en sbx, que lo pide sin mostrarlo:
    ```bash
    sbx secret set github
    ```
 
-`sbx secret ls` tiene que mostrar `github` con `(stored)`. El token no entra en el sandbox: el proxy de sbx lo añade a cada petición. Cuando caduque, se repiten estos pasos.
+`sbx secret ls` tiene que mostrar `github` con `(stored)`. El token no entra en el sandbox: el proxy de sbx lo añade a cada petición. Para cambiar sus permisos no hace falta crear otro: se edita en la misma página y el valor no cambia. Cuando caduque, se repiten estos pasos.
 
 ### 8. Comprobar que todo funciona
 

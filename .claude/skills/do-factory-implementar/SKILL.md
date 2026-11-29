@@ -53,15 +53,19 @@ La unidad de trabajo es la tarea: `TAREA-03 · Proyecto Angular`, `TODO · spec.
 
 ## Al terminar (obligatorio, aunque no se haya podido hacer nada)
 
-La vuelta no ha terminado hasta hacer estos tres pasos, en este orden. Sin ellos, la vuelta siguiente no sabe qué ha pasado y la da por perdida.
+La vuelta no ha terminado hasta hacer estos pasos, en este orden. Sin ellos, la vuelta siguiente no sabe qué ha pasado y la da por perdida.
 
 1. **`notas.md`**: añadir al final de `<carpeta>/notas.md` qué se intentó, qué pasó y qué se probaría después (formato en `factory/formatos.md`).
-2. **El commit**, uno solo con todo:
+2. **Commit y push**, de todo lo que quede (si ya se hicieron commits durante la vuelta, este recoge el resto):
    ```bash
    git add -A
    git commit -m "[Implementando] <unidad de trabajo>: <resumen en una línea>"
-   git log -1 --format=%h
+   git push origin issue-N
+   git log --format='%h %s' <primer commit de la vuelta>^..HEAD
    ```
-3. **El informe**: escribirlo en `.factory/informe.md` (crear la carpeta si no existe) con el formato de `factory/formatos.md`, «El informe de vuelta»: primera línea `<!-- factory -->` y el SHA del paso 2 sin comillas invertidas, para que GitHub lo enlace. **No se publica en el issue**: lo publica el bucle después de subir la rama, para que el enlace al commit funcione.
+3. **El informe en el issue**, después del push: escribirlo en un fichero temporal con el formato de `factory/formatos.md`, «Los comentarios en el issue» (primera línea `<!-- factory -->`, y los SHA de los commits de la vuelta sin comillas invertidas, para que GitHub los enlace), y publicarlo:
+   ```bash
+   gh issue comment N --body-file /tmp/informe.md
+   ```
 
-Escribir el informe solo en la respuesta no vale: lo que llega al issue es `.factory/informe.md`.
+Escribir el informe solo en la respuesta no vale: lo que lee la fábrica es el comentario del issue.

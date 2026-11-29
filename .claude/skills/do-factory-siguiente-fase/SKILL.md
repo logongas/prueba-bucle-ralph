@@ -25,7 +25,7 @@ Decide en qué fase está el issue **ahora**. Es la pieza central de la fábrica
 2. `agents.config.js`: la lista `factory.fases`. Las fases posibles son esas, más **Humano**, y el resultado **Terminado**.
 3. Por cada fase de la lista, el `SKILL.md` de su skill (`.claude/skills/<skill>/SKILL.md`), solo sus secciones **«Cuándo toca»** y **«Terminada cuando»**. Son las que dicen cuándo está terminada cada fase: no las supongas.
 4. El issue: `gh issue view N --json title,body` y los comentarios de la fábrica (orden en `factory/formatos.md`, «Leer el issue»). El último informe de vuelta es el último comentario con `### Informe de vuelta`.
-5. La rama: `git log --oneline -20`, `git show --stat HEAD` (cada vuelta deja exactamente un commit; el último es el de la vuelta anterior) y lo que haga falta del código.
+5. La rama: `git log --oneline -20` y, con `git show --stat`, los commits de la vuelta anterior (los que hay desde el informe anterior; una vuelta puede dejar varios), y lo que haga falta del código.
 6. La carpeta del issue, si existe: los planes, `progreso.md`, `cambios-plan.md`, `dudas.md` y `notas.md`, y `factory/planes-desfasados.sh <carpeta>`.
 7. La wiki: su `index.md` y la página de desarrollo (cómo se compila y se prueba), si existe.
 
@@ -38,7 +38,7 @@ En este orden. La primera que se cumple decide:
 3. **Dudas sin resolver.** `dudas.md` tiene alguna con `Estado: [ ]` → **Humano**.
 4. **Rebotes.** Los tres últimos informes son de la misma fase y la misma unidad de trabajo, sin avance entre ellos → **Humano**.
 5. **Planes.** Falta algún plan de la lista del issue, hay algún cambio `[ ]` en `cambios-plan.md` o `planes-desfasados.sh` da alguno → **Planeando**.
-6. **Informes que no cuadran.** Si el último commit toca código que su informe no menciona, si falta el informe de la última vuelta, o si el commit es `sin informe`: no des nada por bueno. Elige la fase que lo vuelva a comprobar: **Implementando** si lo que no se sabe es si compila la aplicación, **Depurando** si hay tests.
+6. **Informes que no cuadran.** Si los commits de la última vuelta tocan código que su informe no menciona, si falta el informe de la última vuelta, o si hay un commit `restos sin commit`: no des nada por bueno. Elige la fase que lo vuelva a comprobar: **Implementando** si lo que no se sabe es si compila la aplicación, **Depurando** si hay tests.
 7. **Fases sin terminar.** La primera fase de `factory.fases`, en su orden, cuya «Terminada cuando» no se cumpla, mirando su «Cuándo toca». Un test que no compila es de Depurando, no de Implementando.
 8. **Todo terminado** → **Terminado**, pero solo después de la comprobación de abajo.
 
