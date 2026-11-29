@@ -98,10 +98,32 @@ if [[ -z "$proyecto" && -n "$modo" ]]; then
   echo "No hay tablero: lanzar factory/tablero.sh" >&2; exit 1
 fi
 
+# Las tarjetas de issues de este repositorio, una por línea, con la forma
+# {id, content:{number,type,repository}, status, "agent-ready"}.
+# Consulta propia en vez de `gh project item-list`: esa pide todos los campos
+# de cada tarjeta y gasta decenas de puntos de GraphQL por llamada (agotó el
+# cupo de 5000 por hora con el bucle). Esta pide solo lo que se usa.
+tarjetas() {
+  local cursor="" pagina
+  while :; do
+    pagina="$(gql -f query='query($o:String!,$n:Int!,$c:String){ user(login:$o){ projectV2(number:$n){
+        items(first:100, after:$c){ pageInfo{ hasNextPage endCursor } nodes{ id
+          content{ __typename ... on Issue{ number repository{ nameWithOwner } } }
+          status: fieldValueByName(name:"Status"){ ... on ProjectV2ItemFieldSingleSelectValue{ name } }
+          ready: fieldValueByName(name:"Agent-ready"){ ... on ProjectV2ItemFieldSingleSelectValue{ name } } } } } } }' \
+      -f o="$dueno" -F n="$numero" ${cursor:+-f c="$cursor"} --jq '.data.user.projectV2.items')"
+    jq -c --arg r "$dueno/$repo" '.nodes[]
+      | select(.content.__typename == "Issue" and .content.repository.nameWithOwner == $r)
+      | {id, content: {number: .content.number, type: "Issue", repository: $r},
+         status: (.status.name // null), "agent-ready": (.ready.name // null)}' <<<"$pagina"
+    [[ "$(jq -r .pageInfo.hasNextPage <<<"$pagina")" == "true" ]] || break
+    cursor="$(jq -r .pageInfo.endCursor <<<"$pagina")"
+  done
+}
+
 # --- Columna de un issue, o moverlo -------------------------------------------
 if [[ "$modo" == "columna" ]]; then
-  gh project item-list "$numero" --owner "$dueno" --limit 1000 --format json \
-    --jq ".items[] | select(.content.number == $issue and .content.type == \"Issue\") | .status // \"\"" | head -1
+  tarjetas | jq -r --argjson n "$issue" 'select(.content.number == $n) | .status // ""' | head -1
   exit 0
 fi
 # Pone la opción OPCION del campo CAMPO (de selección única) en la tarjeta ITEM.
@@ -113,10 +135,7 @@ poner() {
   gh project item-edit --id "$item" --project-id "$(jq -r .id <<<"$proyecto")" \
     --field-id "$(jq -r .id <<<"$f")" --single-select-option-id "$oid" >/dev/null
 }
-tarjetas() {
-  gh project item-list "$numero" --owner "$dueno" --limit 1000 --format json \
-    --jq ".items[] | select(.content.type == \"Issue\" and .content.repository == \"$dueno/$repo\")"
-}
+
 if [[ "$modo" == "listar" ]]; then
   tarjetas | jq -c '{numero: .content.number, columna: (.status // ""), agent_ready: (.["agent-ready"] // "")}'
   exit 0
@@ -169,7 +188,7 @@ status="$(jq -c '.fields.nodes[] | select(.name=="Status")' <<<"$proyecto")"
 actuales="$(jq -c '.options' <<<"$status")"
 
 # Opciones que sobran y que usa alguna tarjeta: se conservan, al final.
-usadas="$(gh project item-list "$numero" --owner "$dueno" --limit 1000 --format json --jq '[.items[].status // empty] | unique')"
+usadas="$(tarjetas | jq -s -c '[.[].status // empty] | unique')"
 sobran_usadas="$(jq -c --argjson d "$deseadas" --argjson u "$usadas" \
   '[.[] | select(.name as $n | ($d|map(.name)|index($n))==null and ($u|index($n))!=null)]' <<<"$actuales")"
 
