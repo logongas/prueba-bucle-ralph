@@ -61,8 +61,10 @@ issue() {
     blockers) need_number "${1:-}"
       gh api "repos/{owner}/{repo}/issues/$1" --jq '.issue_dependencies_summary.blocked_by // 0' ;;
     close) need_number "${1:-}"
-      if [[ -n "${2:-}" ]]; then gh issue close "$1" -r completed -c "$2" >/dev/null
-      else gh issue close "$1" -r completed >/dev/null; fi ;;
+      local n="$1" reason=completed; shift
+      if [[ "${1:-}" == --not-planned ]]; then reason="not planned"; shift; fi
+      if [[ -n "${1:-}" ]]; then gh issue close "$n" -r "$reason" -c "$1" >/dev/null
+      else gh issue close "$n" -r "$reason" >/dev/null; fi ;;
     "") help_issue ;;
     *) usage "unknown action: issue $a" ;;
   esac
@@ -88,7 +90,14 @@ comment() {
       gh api "repos/{owner}/{repo}/issues/$n/comments" --paginate --jq '.[]' \
         | jq -c --arg a "$author" --arg p "$prefix" \
             'select(($a == "" or .user.login == $a) and (.body | startswith($p)))
-             | {date: .created_at, author: .user.login, body}' ;;
+             | {id: .node_id, url: .html_url, date: .created_at, author: .user.login, body}' ;;
+    editors) [[ -n "${1:-}" ]] || usage "missing the comment id"
+      # Every saved version of the comment (the original one too, once it has
+      # been edited). A deleted account has no login: it comes out as "ghost".
+      # shellcheck disable=SC2016  # los $ de las comillas simples son variables de GraphQL, no de bash
+      gh api graphql -f id="$1" -f query='query($id: ID!) { node(id: $id) {
+          ... on IssueComment { userContentEdits(first: 100) { nodes { editor { login } } } } } }' \
+        --jq '.data.node.userContentEdits.nodes[] | .editor.login // "ghost"' | sort -u ;;
     "") help_comment ;;
     *) usage "unknown action: comment $a" ;;
   esac
@@ -151,7 +160,9 @@ factory/util/github.sh issue ls [--state open|closed|all] [--label LABEL]
 factory/util/github.sh issue title N         the title
 factory/util/github.sh issue state N         OPEN or CLOSED
 factory/util/github.sh issue blockers N      how many open issues block it (GitHub dependencies)
-factory/util/github.sh issue close N [COMMENT]   close it as completed, with an optional comment
+factory/util/github.sh issue close N [--not-planned] [COMMENT]
+                                             close it as completed (or not planned), with an
+                                             optional comment
 EOF
 }
 help_comment() {
@@ -159,7 +170,10 @@ help_comment() {
 factory/util/github.sh comment add N                     add a comment; the body is read from stdin
 factory/util/github.sh comment ls N [--author LOGIN] [--prefix TEXT]
                                                  one JSON line per comment, oldest first:
-                                                 {"date":"...","author":"...","body":"..."}
+                                                 {"id":"...","url":"...","date":"...","author":"...","body":"..."}
+factory/util/github.sh comment editors ID                the logins that have edited the comment with
+                                                 node id ID (the "id" of comment ls), one per
+                                                 line; nothing if it has never been edited
 EOF
 }
 help_label() {

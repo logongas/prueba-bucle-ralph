@@ -64,9 +64,14 @@ Si no:
 
 ```
 A HUMANO: <la duda en una línea>
-Respuesta recomendada: <la que más se sostiene, si hay alguna>
+Opciones:
+- <la recomendada, en una línea> (recomendada)
+- <otra opción razonable que sigue en pie, en una línea>
+Respuesta recomendada: <cuál y por qué, si hay alguna que se sostenga más>
 Descartado: <cada opción o causa tumbada, con su prueba>
 Abierto: <lo que no se ha podido decidir y por qué hace falta la persona>
 ```
 
-No escribes en ningún fichero: lo apunta quien te llama, donde le toque (ver su `SKILL.md`). Con `A HUMANO`, quien llama lo pasa a `dudas.md` con el formato de `factory/formatos.md`.
+`Opciones` son las que has considerado y siguen en pie, dos o tres, cada una en una línea que se entienda sola: la persona elegirá una marcando una casilla. La recomendada va la primera; si ninguna se sostiene más que otra, se dice en `Respuesta recomendada` y se pone primera la más fácil de deshacer. «Otra» no la pones tú: la añade quien escribe la duda.
+
+No escribes en ningún fichero: lo apunta quien te llama, donde le toque (ver su `SKILL.md`). Con `A HUMANO`, quien llama lo pasa a `dudas.md` con el formato de `factory/formatos.md`, con sus `Opciones`.

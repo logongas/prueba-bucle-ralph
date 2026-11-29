@@ -1,22 +1,25 @@
 ---
 name: do-factory-conflictos
-description: Ayuda a la persona a traer la rama de desarrollo a la rama de un issue cuando hay conflictos que la fábrica no ha sabido resolver, en el worktree del issue. Si la persona ya lo ha resuelto a mano, lo comprueba. Al acabar, sube la rama y devuelve el issue a la fábrica (o deja seguir con /do-factory-cerrar). Lo lanza la persona en el host.
-argument-hint: "<número del issue>"
+description: Ayuda a la persona a traer la rama de desarrollo a la rama de un issue cuando hay conflictos que la fábrica no ha sabido resolver, en el worktree del issue. Si la persona ya lo ha resuelto a mano, lo comprueba. Al acabar, sube la rama y devuelve el issue a la fábrica (o deja seguir con /do-factory-cerrar). Lo lanza la persona en el host. Con --respuestas (lo lanza el bucle cuando la persona mueve la tarjeta a Respondido) solo contesta que un conflicto se resuelve con Claude.
+argument-hint: "<número del issue> | --respuestas <fichero>"
 disable-model-invocation: true
 ---
 
-# /do-factory-conflictos <N>
+# /do-factory-conflictos <N> | --respuestas <fichero>
 
 Un issue llega aquí cuando traer la rama de desarrollo (`factory.rama`) a su rama `issue-N` da conflictos:
 
 - **en el bucle**: `do-factory-fusionar` no ha sabido resolverlos, ha cancelado el merge y el issue está en Humano;
 - **al cerrar**: `factory/cerrar.sh` ha parado en el paso 1.
 
+Los comentarios de Humano de un conflicto llevan marca de ronda de tipo `conflictos` (`factory/formatos.md`, «Los comentarios de Humano»), pero no tienen casillas: un conflicto **no se resuelve desde GitHub**. Si la persona mueve la tarjeta a Respondido, el bucle lanza este skill con `--respuestas` (ver «Modo respuestas», al final).
+
 Aquí sí hay alguien delante. Se trabaja en el **worktree del issue**, `../<repositorio>-wt-issue-N` (al lado de la carpeta principal): la carpeta principal no sale nunca de la rama de desarrollo. Los formatos están en `factory/formatos.md`.
 
 ## 1. Preparar
 
 - Crear el worktree si no existe: `git worktree add ../<repositorio>-wt-issue-N issue-N` (desde la carpeta principal, después de `git fetch --prune origin`). Si existe, trabajar en él.
+- La tarjeta del issue tiene que estar en **Humano** (`factory/tablero.sh --columna N`) y el issue sin la etiqueta `agente trabajando`. **Si no, decirlo y no seguir**: el issue está en el bucle.
 - El worktree no tiene que tener cambios sin commit. Si los tiene, decirlo y preguntar qué hacer con ellos.
 - Traer lo último: `git merge --ff-only origin/issue-N` en el worktree.
 - Leer el cuerpo del issue, sus planes, `notas.md` (ahí `do-factory-fusionar` dejó qué chocaba y por qué no lo resolvió) y los comentarios de la fábrica.
@@ -45,3 +48,21 @@ Si algo falla, decir qué y seguir con el punto 3. Si todo está bien, saltar al
 3. Según de dónde venía:
    - **Del bucle**: `factory/tablero.sh --mover N Pendiente`. La vuelta siguiente lo verá: el merge trae código que nadie ha probado en esta rama, así que irá a Depurando.
    - **Del cierre**: decir que ya se puede volver a lanzar `/do-factory-cerrar N`.
+
+## Modo respuestas
+
+`/do-factory-conflictos --respuestas <fichero>`, en el worktree del issue, sin nadie delante: **no se pregunta nada ni se toca la rama**.
+
+1. Leer la cabecera del fichero (`tipo`, `issue`, `url` del comentario de la ronda). Si el tipo no es `conflictos`, no tocar nada y terminar sin la línea `HUMANO:` (el bucle se para).
+2. Comentar en el issue, sin marca de ronda (la ronda sigue siendo la misma). El cuerpo, en un fichero de `.factory/issue-N/` del worktree (está en `.gitignore`), y `gh issue comment N --body-file <fichero>`:
+   ~~~markdown
+   <!-- factory -->
+   ### Conflicto: se resuelve con Claude
+   @<dueño>, un conflicto no se puede resolver desde GitHub: hace falta alguien delante. En el worktree del issue:
+
+   ```
+   cd <worktree>
+   claude      # y dentro: /do-factory-conflictos N
+   ```
+   ~~~
+3. Mover la tarjeta a Humano (`factory/tablero.sh --mover N Humano`) y terminar con la última línea `HUMANO: Humano`.

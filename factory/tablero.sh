@@ -9,8 +9,9 @@
 # escribe su número en factory.tablero.
 #
 # Columnas: el campo Status de serie del proyecto, con las opciones
-# Pendiente, una por fase, Hecho y Humano. Las tarjetas las mueve siempre
-# la fábrica. Al cambiar las opciones se borran las de serie (Todo, In
+# Pendiente, una por fase, Hecho, Humano y Respondido. Las tarjetas las mueve
+# la fábrica, salvo de Humano a Respondido, que lo hace la persona cuando ha
+# respondido en el issue. Al cambiar las opciones se borran las de serie (Todo, In
 # Progress, Done), y GitHub desactiva las automatizaciones que las usaban.
 # Se usa Status y no un campo propio porque la API solo crea vistas de
 # tablero agrupadas por Status.
@@ -107,8 +108,8 @@ asegurar_enlace() {
   if (( COMPROBAR )); then apuntar_fallo "El tablero no está enlazado a $REPO"
   else kanban board link "$REPO"; echo "Enlazado a $REPO"; fi
 }
-# Las columnas que tiene que haber: Pendiente, una por fase, Hecho y Humano, con
-# su color. Las que ya existen conservan el suyo.
+# Las columnas que tiene que haber: Pendiente, una por fase, Hecho, Humano y
+# Respondido, con su color. Las que ya existen conservan el suyo.
 asegurar_columnas() {
   local actuales usadas esperadas fases f i
   mapfile -t actuales < <(kanban field options Status)
@@ -116,7 +117,7 @@ asegurar_columnas() {
   local colores_fase=(BLUE YELLOW ORANGE PURPLE PINK) nombres=() colores=()
   nombres+=(Pendiente); colores+=(GRAY)
   for i in "${!fases[@]}"; do nombres+=("${fases[$i]}"); colores+=("${colores_fase[$((i % ${#colores_fase[@]}))]}"); done
-  nombres+=(Hecho Humano); colores+=(GREEN RED)
+  nombres+=(Hecho Humano Respondido); colores+=(GREEN RED PINK)
 
   # Lo que quedará: las deseadas y, detrás, las que sobran pero usa alguna tarjeta.
   usadas="$(kanban item ls "$REPO" Status | jq -r '.fields.Status | select(. != "")' | sort -u)"

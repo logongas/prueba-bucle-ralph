@@ -57,7 +57,7 @@ Fusionar es lo único irreversible del bucle. Antes de devolver Terminado:
 
 ## El caso Humano
 
-Cuando la decisión es **Humano** por los puntos 1 o 4 (en el 3 las dudas ya están escritas), apunta el motivo en `<carpeta>/dudas.md`, con el formato de `factory/formatos.md` y una respuesta recomendada, y haz un commit en la rama actual con solo ese fichero:
+Cuando la decisión es **Humano** por los puntos 1 o 4 (en el 3 las dudas ya están escritas), apunta el motivo en `<carpeta>/dudas.md`, con el formato de `factory/formatos.md`: sus `Opciones` (la recomendada la primera y «Otra» la última) y una respuesta recomendada, y haz un commit en la rama actual con solo ese fichero:
 
 ```bash
 git add <carpeta>/dudas.md

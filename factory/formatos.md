@@ -7,7 +7,7 @@ En los ejemplos, `N` es el número del issue y `<carpeta>` la carpeta del issue 
 ## Dónde se trabaja en el host
 
 - La **carpeta principal** del repositorio está siempre en la rama de desarrollo (`factory.rama`). De ahí se lanzan el bucle, `factory/tablero.sh` y `/do-factory-cerrar`.
-- Cada issue tiene su **worktree**, `../<repositorio>-wt-issue-N`, al lado de la carpeta principal, con la rama `issue-N`. Ahí lanza el bucle `do-factory-siguiente-fase`, y ahí trabaja la persona cuando el issue está en Humano (`do-factory-dudas`, `do-factory-conflictos`, la revisión). Git no deja tener la misma rama en dos worktrees, así que el bucle y la persona se turnan: el bucle solo coge el issue cuando no está en Humano.
+- Cada issue tiene su **worktree**, `../<repositorio>-wt-issue-N`, al lado de la carpeta principal, con la rama `issue-N`. Ahí lanza el bucle `do-factory-siguiente-fase`, y ahí trabaja la persona cuando el issue está en Humano (`do-factory-dudas`, `do-factory-conflictos`, la revisión). Git no deja tener la misma rama en dos worktrees, así que el bucle y la persona se turnan: el bucle no coge el issue mientras está en Humano. Cuando la persona responde desde GitHub y mueve la tarjeta a Respondido, la vuelta de respuesta trabaja también en este worktree (ver «Responder desde GitHub»).
 - `factory/cerrar.sh` borra el worktree al cerrar el issue.
 
 ## La carpeta del issue
@@ -97,14 +97,22 @@ Un número no se reutiliza: si una tarea se quita, su número no vuelve a usarse
 ## D-01 · ¿El cliente se sirve desde el propio Spring Boot o aparte?
 - Estado: [ ]
 - Contexto: por qué ha surgido y en qué fase.
-- Respuesta recomendada: aparte, con `npx ng serve` en desarrollo, porque...
-- Descartado: servirlo desde Spring Boot, porque...
+- Opciones:
+  - [ ] Aparte, con `npx ng serve` en desarrollo (recomendada)
+  - [ ] Desde Spring Boot, copiando el build de Angular a `static/`
+  - [ ] Otra: la escribo en un comentario `D-01: ...`
+- Respuesta recomendada: aparte, porque...
+- Descartado: servirlo con un nginx propio, porque...
 - Abierto: lo que no se pudo decidir y por qué hace falta la persona.
 - Respuesta:
 ```
 
 - `Estado: [ ]` sin resolver; `Estado: [x]` resuelta, con la respuesta de la persona en `Respuesta:`.
-- Las escriben los skills de fase cuando `do-factory-decidir` no puede decidir, `do-factory-siguiente-fase` cuando pasa el issue a Humano, y el script del bucle cuando agota las vueltas o falla la fusión.
+- **`Opciones`**: las respuestas posibles, como casillas, para que la persona pueda elegir una desde GitHub (ver «Responder desde GitHub»). Dos o tres opciones reales: la recomendada **la primera**, terminada en «(recomendada)», y las demás razonables (las que `do-factory-decidir` ha considerado y no ha podido descartar). La última es **siempre** «Otra: la escribo en un comentario `D-nn: ...`», con el número de la duda. Cada opción, en una línea y que se entienda sola.
+- `Respuesta recomendada` sigue diciendo cuál y **por qué**; `Descartado`, lo que ya no es una opción.
+- **Al resolverla**, desde GitHub o desde Claude: `Estado: [x]`, la respuesta en `Respuesta:` y la casilla elegida marcada en `Opciones` (`[x]`). Si la respuesta no es ninguna de las opciones, se marca «Otra».
+- Una duda sin `Opciones` (de antes de que existiera el campo) vale igual: al publicarla en GitHub se le ponen dos casillas, «Respuesta recomendada» y «Otra».
+- Las escriben los skills de fase cuando `do-factory-decidir` no puede decidir, `do-factory-siguiente-fase` cuando pasa el issue a Humano, y el script del bucle cuando agota las vueltas.
 
 ## notas.md
 
@@ -176,6 +184,105 @@ Si falla, el issue no pasa a Humano: la vuelta siguiente irá a Depurando con es
 - Dentro del sandbox, cada uno tiene su propio clon, así que la carpeta es suya.
 - En el host, lo que llegue de un sandbox va a `.factory/issue-N/`: una carpeta por issue, para que dos bucles con issues distintos no se pisen.
 - No viaja con git: se copia con `sbx exec issue-N cat <ruta>`.
+
+## Los comentarios de Humano
+
+Cuando el bucle pasa un issue a Humano, comenta con dos marcas, el título y la mención a la persona:
+
+```markdown
+<!-- factory -->
+<!-- factory:humano:<tipo>:N:<SHA> -->
+### <título>
+@<dueño>, <texto>
+```
+
+- La primera línea es la marca de siempre: así `do-factory-siguiente-fase` lo reconoce como de la fábrica.
+- La segunda es la **marca de ronda**. Cada comentario de Humano abre una ronda: lo que la persona responda vale para esa ronda y solo para ella.
+  - `<tipo>`: el sufijo del skill que aplica las respuestas, `do-factory-<tipo>` (como las fases, sin asociarlo en ningún sitio).
+  - `N`: el número del issue.
+  - `<SHA>`: el SHA completo de HEAD de `issue-N` al comentar, ya subido. La ronda solo vale mientras HEAD siga siendo ese: si alguien hace un commit después (por ejemplo, la persona responde desde Claude), la ronda ya no vale.
+
+| Tipo | Cuándo | Título | Qué lleva |
+| --- | --- | --- | --- |
+| `dudas` | Dudas sin resolver | `Dudas: falta tu respuesta` | Cómo responder, las dudas con `Estado: [ ]` copiadas de `dudas.md` sin sus líneas `Estado:` ni `Respuesta:`, y la alternativa con Claude (`/do-factory-dudas <carpeta>` en el worktree) |
+| `dudas` | Tope de vueltas | `Tope de vueltas` | Lo mismo: la duda que ha apuntado el bucle, con sus opciones fijas |
+| `cerrar` | Terminado, con la verificación bien | `Terminado: falta tu revisión` | El enlace a la comparación (`https://github.com/<dueño>/<repo>/compare/<rama>...issue-N`), los commits (`origin/<rama>..issue-N`), el `git diff --stat origin/<rama>...issue-N`, el mensaje de la fusión (`feat(#N): <título>`), las casillas `- [ ] Acepto cerrar` y `- [ ] Que la fábrica siga (lo explico en un comentario)`, cómo responder y la alternativa con Claude (`/do-factory-cerrar N`) |
+| `conflictos` | Conflicto que `do-factory-fusionar` no ha resuelto | `Conflicto: falta tu ayuda` | Sin casillas: se resuelve con Claude, `/do-factory-conflictos N` en el worktree |
+
+«Cómo responder» es siempre lo mismo: marca **una casilla por pregunta**; si eliges «Otra» (o «Que la fábrica siga»), escribe un comentario tuyo con lo que quieres (una línea `D-nn: ...` por duda); cuando acabes, **mueve la tarjeta a Respondido**.
+
+## Responder desde GitHub
+
+La persona puede resolver Humano sin abrir Claude, en la web o en el móvil:
+
+1. Marca las casillas en el comentario de la ronda y, si hace falta, escribe sus comentarios `D-nn: ...`.
+2. Mueve la tarjeta de **Humano a Respondido**. Esa es la señal: mientras no la mueve, el bucle no mira el issue.
+
+El bucle coge antes los issues de Respondido que los demás (con los mismos filtros) y hace con ellos una **vuelta de respuesta**: junta las respuestas en un fichero, sin interpretarlas, y lanza en el worktree del issue el skill del tipo de la ronda con `--respuestas`. Ese skill deja el issue igual que si la persona lo hubiera hecho con Claude delante.
+
+### Lo que se lee
+
+- **El comentario de la ronda**: el **último** comentario de la cuenta dueña que empieza por `<!-- factory -->` y lleva la marca de ronda. Solo vale si su `N` es el del issue, su SHA es **exactamente** HEAD de `issue-N`, existe el skill `do-factory-<tipo>` y **todas** las ediciones del comentario (`userContentEdits`) son de cuentas con permiso `write` o `admin`.
+- **Los comentarios posteriores** a la ronda, solo de cuentas con `write` o `admin`. Los demás se ignoran.
+
+Si algo de lo primero no cuadra, no se lanza ningún skill: el issue vuelve a Humano con un comentario sin marca de ronda que dice qué ha fallado:
+
+```markdown
+<!-- factory -->
+### Respuesta no recogida
+@<dueño>, <qué ha fallado: no hay ronda, la rama ha cambiado desde la ronda, una edición de una cuenta sin permiso...>. <Qué hacer>.
+```
+
+### `.factory/issue-N/respuestas.md`
+
+Lo escribe el bucle (`recoger_respuestas`) y es lo único que lee el skill:
+
+```markdown
+- tipo: dudas
+- issue: N
+- carpeta: agents_plans/N-slug
+- sha: <SHA completo de la ronda>
+- comentario: <URL del comentario de la ronda>
+
+## Comentario de la ronda
+<el cuerpo tal como está ahora, con las casillas marcadas>
+
+## Comentarios posteriores
+### <fecha> · <login>
+<cuerpo>
+```
+
+Sin comentarios posteriores, la sección dice `Ninguno.`
+
+### Los skills con `--respuestas`
+
+```
+/do-factory-<tipo> --respuestas .factory/issue-N/respuestas.md
+```
+
+- No preguntan nada: las respuestas salen del fichero. Hacen lo mismo que en modo interactivo (los mismos ficheros, commit, push, tarjeta y comentario).
+- Sin `--respuestas` son interactivos y solo aceptan el issue con la tarjeta en Humano.
+- **Falta algo** cuando una pregunta tiene cero casillas o más de una, cuando está marcada «Otra» sin su comentario `D-nn:`, o en el cierre, con cero casillas, las dos, o «Que la fábrica siga» sin un comentario que lo explique. Entonces el skill no aplica nada, comenta **solo lo que falta**, mueve la tarjeta a Humano y termina. La ronda sigue siendo la misma: la persona corrige ahí sus casillas, sin perder lo marcado, y vuelve a mover la tarjeta.
+
+  ```markdown
+  <!-- factory -->
+  ### Falta algo en tu respuesta
+  @<dueño>, en <URL del comentario de la ronda>:
+  - D-02: no hay ninguna casilla marcada.
+  - D-03: has marcado «Otra», pero no hay ningún comentario `D-03: ...`.
+
+  Corrígelo allí y vuelve a mover la tarjeta a **Respondido**.
+  ```
+
+- **La última línea** de su salida es una de estas, y el bucle la apunta en el log:
+
+  ```
+  HUMANO: Pendiente      el issue vuelve al bucle
+  HUMANO: Humano         sigue esperando a la persona
+  HUMANO: Cerrado        fusionado y cerrado
+  ```
+
+  Si no está, o la sesión falla o se corta, el bucle se para.
 
 ## Leer el issue
 

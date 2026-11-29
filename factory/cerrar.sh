@@ -20,7 +20,12 @@
 # Si falla algo antes del 6, el issue y su rama se quedan como están, y la
 # rama de desarrollo, como en el remoto.
 #
-# Códigos de salida: 0 bien, 1 falla, 2 uso incorrecto.
+# Con --descartar no se fusiona nada: se cierra el issue como «not planned» y
+# se limpia como en el 6, pero la rama remota issue-N se conserva.
+#
+# Códigos de salida: 0 bien, 1 falla, 2 uso incorrecto, 3 conflicto al traer
+# la rama de desarrollo (paso 1), 4 la red de seguridad falla (paso 3, o --verificar).
+# Los distingue /do-factory-cerrar --respuestas, sin leer el texto.
 set -euo pipefail
 shopt -s inherit_errexit
 
@@ -30,7 +35,7 @@ source "$(dirname "$0")/lib/comun.sh"
 readonly INTENTOS=3
 
 # Globales (las deja leer_argumentos y preparar; no cambian después):
-#   N, SOLO_VERIFICAR   los argumentos
+#   N, MODO             los argumentos (MODO: cerrar, verificar o descartar)
 #   WT                  el worktree de issue-N
 #   LOGS                la carpeta de logs del issue
 #   MENSAJE             el mensaje del squash: "feat(#N): <título>"
@@ -39,18 +44,19 @@ readonly INTENTOS=3
 main() {
   leer_argumentos "$@"
   preparar
+  if [[ "$MODO" == descartar ]]; then descartar; exit 0; fi
   local intento
   for intento in $(seq 1 "$INTENTOS"); do
     paso "1. issue-$N al día y con $RAMA (intento $intento)"
     issue_al_dia_con_desarrollo
-    if (( SOLO_VERIFICAR )); then solo_red_de_seguridad; exit 0; fi
+    if [[ "$MODO" == verificar ]]; then solo_red_de_seguridad; exit 0; fi
 
     paso "2. git merge --squash issue-$N en $RAMA: $MENSAJE"
     squash
 
     paso "3. Red de seguridad sobre $RAMA con el squash, antes del push"
     factory/verificar.sh "$RAMA" "$LOGS/verificar.log" \
-      || { deshacer; falla "la red de seguridad falla (salida en $LOGS/verificar.log). No se ha subido nada"; }
+      || { deshacer; parar "$E_VERIFICAR" "la red de seguridad falla (salida en $LOGS/verificar.log). No se ha subido nada"; }
 
     paso "4. Push de $RAMA"
     subir_desarrollo && break
@@ -92,7 +98,7 @@ issue_al_dia_con_desarrollo() {
     || falla "issue-$N y origin/issue-$N se han separado: resolverlo a mano en $WT"
   if ! git -C "$WT" merge -q --no-edit "origin/$RAMA" >/dev/null 2>&1; then
     git -C "$WT" merge --abort
-    falla "conflicto al traer $RAMA a issue-$N. Resolverlo con /do-factory-conflictos $N y volver a lanzar"
+    parar "$E_CONFLICTO" "conflicto al traer $RAMA a issue-$N. Resolverlo con /do-factory-conflictos $N y volver a lanzar"
   fi
   empujar "$WT" "issue-$N"
 }
@@ -100,7 +106,7 @@ issue_al_dia_con_desarrollo() {
 # --verificar: la red de seguridad sobre issue-N, sin fusionar nada.
 solo_red_de_seguridad() {
   paso "Red de seguridad sobre issue-$N"
-  factory/verificar.sh "issue-$N" "$LOGS/verificar.log" || falla "la red de seguridad falla (salida en $LOGS/verificar.log)"
+  factory/verificar.sh "issue-$N" "$LOGS/verificar.log" || parar "$E_VERIFICAR" "la red de seguridad falla (salida en $LOGS/verificar.log)"
   echo "Red de seguridad bien. No se ha fusionado nada (--verificar)."
 }
 
@@ -135,11 +141,27 @@ cerrar_y_limpiar() {
 ### Cerrado
 - **Fusionado en \`$RAMA\`**: $SHA $MENSAJE
 - **Red de seguridad** (\`factory.verificar\`, en un clon limpio, antes del push): bien."
+  limpiar
+  empujar . --delete "issue-$N"
+}
+
+# --descartar: cerrar sin fusionar. La rama remota se conserva, por si se reabre.
+descartar() {
+  paso "Cerrar el issue $N sin fusionar"
+  [[ ! -d "$WT" || -z "$(git -C "$WT" status --porcelain)" ]] || falla "el worktree $WT tiene cambios sin commit"
+  github issue close "$N" --not-planned "<!-- factory -->
+### Cerrado sin fusionar
+- La persona ha pedido cerrarlo sin fusionar. La rama \`issue-$N\` se conserva en GitHub."
+  limpiar
+  echo "Issue $N cerrado sin fusionar; origin/issue-$N se conserva"
+}
+
+# Tarjeta a Hecho y fuera el worktree, la rama local y el sandbox.
+limpiar() {
   factory/tablero.sh --mover "$N" Hecho >/dev/null
   if [[ -d "$WT" ]]; then git worktree remove "$WT"; fi
   git worktree prune
-  git branch -q -D "issue-$N"
-  empujar . --delete "issue-$N"
+  if existe_ref "refs/heads/issue-$N"; then git branch -q -D "issue-$N"; fi
   sandbox sandbox rm "issue-$N" >/dev/null 2>&1 || true
 }
 
@@ -150,14 +172,19 @@ leer_argumentos() {
   case "${1:-}" in -h|--help|help) ayuda; exit 0 ;; esac
   [[ "${1:-}" =~ ^[0-9]+$ ]] || uso
   case "${2:-}" in
-    "") SOLO_VERIFICAR=0 ;;
-    --verificar) SOLO_VERIFICAR=1 ;;
+    "") MODO=cerrar ;;
+    --verificar) MODO=verificar ;;
+    --descartar) MODO=descartar ;;
     *) uso ;;
   esac
   N="$1"
-  readonly N SOLO_VERIFICAR
+  readonly N MODO
 }
 uso() { ayuda >&2; exit 2; }
+
+readonly E_CONFLICTO=3 E_VERIFICAR=4
+# parar CÓDIGO MENSAJE: como falla, pero con un código de salida propio.
+parar() { local c="$1"; shift; echo "ERROR: $*" >&2; exit "$c"; }
 
 # Deja la rama de desarrollo local como en el remoto (deshace el squash).
 deshacer() { git reset -q --hard "origin/$RAMA"; }
@@ -168,13 +195,18 @@ paso() { echo "== $*"; }
 # =====================================================================================
 ayuda() {
   cat <<'FIN'
-Uso: factory/cerrar.sh N [--verificar]
+Uso: factory/cerrar.sh N [--verificar | --descartar]
 
 Cierra el issue N después de que la persona lo haya revisado: trae la rama de
 desarrollo a issue-N, hace git merge --squash, pasa la red de seguridad antes
 del push, sube, cierra el issue y borra su rama, su worktree y su sandbox.
 
   --verificar   solo trae la rama de desarrollo y pasa las pruebas; no fusiona nada
+  --descartar   cierra el issue sin fusionar («not planned»): tarjeta a Hecho y fuera
+                el worktree, la rama local y el sandbox; la rama remota se conserva
+
+Salida: 0 bien, 1 falla, 2 uso, 3 conflicto al traer la rama de desarrollo,
+4 la red de seguridad falla.
 
 Se lanza desde la carpeta principal, en la rama de desarrollo. Lo lanza
 /do-factory-cerrar.
