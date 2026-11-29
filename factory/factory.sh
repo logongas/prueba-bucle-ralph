@@ -25,7 +25,7 @@ cd "$R"
 ESTADO="$HOME/.local/state/factory"; SES="$ESTADO/sesiones"; mkdir -p "$SES"
 LOG="$ESTADO/factory.log"
 ETIQUETA="agente trabajando"
-TOPE=10
+TOPE=30
 N=""
 
 log() { local quien="factory"; [[ -n "$N" ]] && quien="issue-$N"; echo "$(date '+%F %T') [$quien] $*" | tee -a "$LOG"; }
