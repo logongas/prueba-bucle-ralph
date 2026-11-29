@@ -1,11 +1,11 @@
 ---
-name: do-factory-depurar
+name: do-factory-fase-depurando
 description: Fase Depurando de la fábrica. Compila todo y pasa los tests; si algo falla, arregla un solo fallo por vuelta después de encontrar su causa con do-factory-decidir en modo causa (el código, el test o un plan), y termina con su commit y su informe de vuelta.
 argument-hint: "<carpeta-del-issue> \"<motivo>\""
 disable-model-invocation: true
 ---
 
-# /do-factory-depurar <carpeta> "<motivo>"
+# /do-factory-fase-depurando <carpeta> "<motivo>"
 
 Sigue `factory/contrato.md`: qué leer al empezar, cómo se trabaja y qué se hace al terminar. Los formatos están en `factory/formatos.md`.
 

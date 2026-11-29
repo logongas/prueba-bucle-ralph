@@ -14,11 +14,8 @@ export default {
       "cd servidor && ./mvnw -q verify",
       "cd cliente && npm ci && npm run build",
     ],
-    fases: [
-      { nombre: "Planeando",     skill: "do-factory-plan" },
-      { nombre: "Implementando", skill: "do-factory-implementar" },
-      { nombre: "Creando tests", skill: "do-factory-tests" },
-      { nombre: "Depurando",     skill: "do-factory-depurar" },
-    ],
+    // El skill de cada fase es do-factory-fase-<fase sin acentos, en minúsculas y con
+    // guiones>: «Creando tests» → do-factory-fase-creando-tests.
+    fases: ["Planeando", "Implementando", "Creando tests", "Depurando"],
   },
 };

@@ -25,7 +25,7 @@ Por cada duda con `Estado: [ ]`, en orden:
 2. Preguntar con `AskUserQuestion`, con la **respuesta recomendada** como primera opción, marcada «(Recomendado)», y las alternativas razonables. Si la respuesta es abierta, preguntar en texto diciendo qué respondería yo y por qué.
 3. Si la respuesta abre dudas nuevas, preguntarlas también.
 4. Apuntar en `dudas.md` la respuesta en `Respuesta:` y poner `Estado: [x]`.
-5. Si la respuesta cambia un plan, apuntarlo en `cambios-plan.md` como un cambio `[ ]`, con `· Prueba: D-nn` y, si es `prd.md`, con `· Aprobado por la persona (D-nn)`. Los planes no se cambian aquí: los cambia `do-factory-plan` en la vuelta siguiente.
+5. Si la respuesta cambia un plan, apuntarlo en `cambios-plan.md` como un cambio `[ ]`, con `· Prueba: D-nn` y, si es `prd.md`, con `· Aprobado por la persona (D-nn)`. Los planes no se cambian aquí: los cambia `do-factory-fase-planeando` en la vuelta siguiente.
 6. Si la duda pide un arreglo que no es una respuesta (por ejemplo, un conflicto al traer la rama de desarrollo, o una fusión que falló), ayudar a la persona a hacerlo en esta sesión y apuntar en `Respuesta:` qué se hizo.
 
 No se pregunta lo que se puede comprobar leyendo: eso se mira.

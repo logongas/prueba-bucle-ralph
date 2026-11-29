@@ -1,11 +1,11 @@
 ---
-name: do-factory-plan
+name: do-factory-fase-planeando
 description: Fase Planeando de la fábrica. Escribe o repasa un solo plan de la carpeta de un issue (prd.md, spec.md, diseno.md o tareas.md, los que pida el issue), sin preguntar, y termina con su commit y su informe de vuelta.
 argument-hint: "<carpeta-del-issue> \"<motivo>\""
 disable-model-invocation: true
 ---
 
-# /do-factory-plan <carpeta> "<motivo>"
+# /do-factory-fase-planeando <carpeta> "<motivo>"
 
 Sigue `factory/contrato.md`: qué leer al empezar, cómo se trabaja y qué se hace al terminar. Los formatos están en `factory/formatos.md`.
 
@@ -50,7 +50,7 @@ Cada plan parte del anterior de la lista y del cuerpo del issue. Lo que ya dice 
 
 1. **Investigar antes**: el código (si lo hay) y la wiki. Si el plan va a cambiar código, mirar cómo se hacen ya cosas parecidas en el proyecto. Para buscar en mucho código, un subagente `Explore` con `model: "sonnet"`, diciéndole que no modifique nada y que devuelva ficheros y líneas.
 2. **Lo que el issue no dice no se esquiva.** Si algo cambia el comportamiento que verá quien use la aplicación (qué pasa con una entrada vacía o mal formada, límites, errores, permisos) y el issue no lo dice, no se manda a «Fuera de alcance»: es una duda. «Fuera de alcance» es solo para lo que el issue excluye o lo que es claramente de otro issue. Si el issue dice que algo lo decide la persona, va directo a `dudas.md`.
-3. **Cada duda, a `do-factory-decidir`**, en modo diseño. Lo decidido va a la sección **Decisiones** del plan, en formato ADR (contexto, decisión, alternativas descartadas, consecuencias). Si es una regla que condiciona cambios futuros, se marca `Candidata a ADR: <fichero de la wiki>`: la pasará a la wiki `do-factory-implementar`. Si devuelve `A HUMANO`, va a `dudas.md` y el plan se deja como esté.
+3. **Cada duda, a `do-factory-decidir`**, en modo diseño. Lo decidido va a la sección **Decisiones** del plan, en formato ADR (contexto, decisión, alternativas descartadas, consecuencias). Si es una regla que condiciona cambios futuros, se marca `Candidata a ADR: <fichero de la wiki>`: la pasará a la wiki `do-factory-fase-implementando`. Si devuelve `A HUMANO`, va a `dudas.md` y el plan se deja como esté.
 4. **Escribirlo** con la cabecera y las secciones de `factory/formatos.md`, «Los planes». Con `sources` hacia el plan anterior de la lista y `revisado-contra` con el SHA de `git log -1 --format=%H -- <carpeta>/<source>`.
 5. **La wiki no se toca**: la actualiza quien cambia el código. El plan dice en **Documentación** qué páginas cambiarán.
 

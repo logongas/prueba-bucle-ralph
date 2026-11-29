@@ -1,11 +1,11 @@
 ---
-name: do-factory-implementar
+name: do-factory-fase-implementando
 description: Fase Implementando de la fábrica. Hace una tarea de tareas.md (o, si el issue no tiene tareas.md, todo su último plan), comprueba que compila, actualiza la wiki y termina con su commit y su informe de vuelta.
 argument-hint: "<carpeta-del-issue> \"<motivo>\""
 disable-model-invocation: true
 ---
 
-# /do-factory-implementar <carpeta> "<motivo>"
+# /do-factory-fase-implementando <carpeta> "<motivo>"
 
 Sigue `factory/contrato.md`: qué leer al empezar, cómo se trabaja y qué se hace al terminar. Los formatos están en `factory/formatos.md`.
 

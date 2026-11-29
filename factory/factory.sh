@@ -103,15 +103,17 @@ vuelta() {
 
 # --- Arranque --------------------------------------------------------------------
 comprobar_entorno() {
-  local t sk
+  local t sk f
   for t in gh jq git node claude sbx flock timeout iconv; do
     command -v "$t" >/dev/null || falla "falta la herramienta $t"
   done
   gh auth status >/dev/null 2>&1 || falla "gh no tiene sesión (gh auth login)"
   gh auth status 2>&1 | grep -c "'project'" >/dev/null || falla "la sesión de gh no tiene permiso de proyectos (gh auth refresh -s project)"
   cargar_config_factory
-  for sk in $(config_de '.factory.fases[].skill') do-factory-siguiente-fase do-factory-decidir \
-            do-factory-dudas do-factory-cerrar do-factory-fusionar do-factory-conflictos; do
+  local skills=(do-factory-siguiente-fase do-factory-decidir do-factory-dudas do-factory-cerrar
+                do-factory-fusionar do-factory-conflictos)
+  while IFS= read -r f; do skills+=("$(skill_de "$f")"); done < <(config_de '.factory.fases[]')
+  for sk in "${skills[@]}"; do
     [[ -f ".claude/skills/$sk/SKILL.md" ]] || falla "no existe el skill $sk"
   done
   exigir_principal_limpia
@@ -479,7 +481,15 @@ cargar_config_factory() {
   [[ -n "$(config_de '.factory.verificar[]?')" ]] || falla "falta factory.verificar en agents.config.js"
 }
 
-skill_de() { jq -r --arg f "$1" '.factory.fases[] | select(.nombre==$f) | .skill' <<<"$CONFIG"; }
+# El skill de una fase de factory.fases: do-factory-fase-<fase en slug>
+# («Creando tests» → do-factory-fase-creando-tests). Vacío si la fase no está en la lista.
+skill_de() {
+  jq -e --arg f "$1" '.factory.fases | index($f) != null' <<<"$CONFIG" >/dev/null || return 0
+  echo "do-factory-fase-$(slug "$1")"
+}
+
+# Sin acentos, en minúsculas y con guiones.
+slug() { iconv -f utf8 -t ascii//TRANSLIT <<<"$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g'; }
 
 # Las variables de la vuelta del issue N.
 preparar_vuelta() {
@@ -493,7 +503,7 @@ carpeta_issue() {
   for d in "$wt"/agents_plans/"$N"-*/; do
     [[ -d "$d" ]] && { d="${d%/}"; echo "agents_plans/${d##*/}"; return 0; }
   done
-  echo "agents_plans/$N-$(github issue title "$N" | iconv -f utf8 -t ascii//TRANSLIT | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')"
+  echo "agents_plans/$N-$(slug "$(github issue title "$N")")"
 }
 
 # --- Log y parada ----------------------------------------------------------------

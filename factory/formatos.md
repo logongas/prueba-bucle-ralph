@@ -74,7 +74,7 @@ Un número no se reutiliza: si una tarea se quita, su número no vuelve a usarse
 
 - **Unidades**: una línea por tarea de `tareas.md`, en su orden. Si el issue no tiene `tareas.md`, una sola unidad: `- [ ] TODO · <último plan de la lista>`.
 - `[x]` lo pone solo quien hizo el trabajo, en la misma vuelta. Qué commit lo hizo se ve en `git log`, por el mensaje (`[Implementando] TAREA-02: ...`).
-- Cuando `do-factory-plan` cambia o añade una tarea en `tareas.md`, su línea vuelve a `[ ]`.
+- Cuando `do-factory-fase-planeando` cambia o añade una tarea en `tareas.md`, su línea vuelve a `[ ]`.
 - **Tests**: una línea por clase de tests, con la unidad que cubre (`TAREA-nn`, o `ESC-nn` si no hay `tareas.md`), su clase (unitarios o API) y la ruta.
 
 ## cambios-plan.md
@@ -86,8 +86,8 @@ Un número no se reutiliza: si una tarea se quita, su número no vuelve a usarse
 - [x] C-02 · tareas.md · Sobra la tarea del endpoint /ping · Prueba: ... · Lo apuntó Implementando · Aplicado
 ```
 
-- Lo escribe cualquier fase que vea que un plan está mal. Solo lo marca `[x]` `do-factory-plan`, al aplicarlo.
-- Un cambio de `prd.md` solo lo puede pedir la persona: si otra fase lo necesita, va a `dudas.md`. `do-factory-dudas` lo pasa aquí con `· Aprobado por la persona (D-nn)`, y solo así lo aplica `do-factory-plan`.
+- Lo escribe cualquier fase que vea que un plan está mal. Solo lo marca `[x]` `do-factory-fase-planeando`, al aplicarlo.
+- Un cambio de `prd.md` solo lo puede pedir la persona: si otra fase lo necesita, va a `dudas.md`. `do-factory-dudas` lo pasa aquí con `· Aprobado por la persona (D-nn)`, y solo así lo aplica `do-factory-fase-planeando`.
 
 ## dudas.md
 

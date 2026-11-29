@@ -112,7 +112,7 @@ asegurar_enlace() {
 asegurar_columnas() {
   local actuales usadas esperadas fases f i
   mapfile -t actuales < <(kanban field options Status)
-  mapfile -t fases < <(config_de '.factory.fases[].nombre')
+  mapfile -t fases < <(config_de '.factory.fases[]')
   local colores_fase=(BLUE YELLOW ORANGE PURPLE PINK) nombres=() colores=()
   nombres+=(Pendiente); colores+=(GRAY)
   for i in "${!fases[@]}"; do nombres+=("${fases[$i]}"); colores+=("${colores_fase[$((i % ${#colores_fase[@]}))]}"); done

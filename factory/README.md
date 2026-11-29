@@ -16,7 +16,7 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 
 Lo que hablan con GitHub y con sbx lo hacen a través de las herramientas de [`util/`](#herramientas-de-util), y lo que comparten entre ellos está en [`lib/`](#funciones-comunes-de-lib). Todos tienen la misma forma: ver [Cómo están escritos los scripts](#cómo-están-escritos-los-scripts).
 
-Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`plan`, `implementar`, `tests`, `depurar`) y `fusionar` (resuelve los conflictos de traer la rama de desarrollo, o los deja para la persona). La persona lanza, en la fase Humano: `dudas` (responder lo que la fábrica no puede decidir), `conflictos` (resolver los conflictos que la fábrica no ha sabido resolver) y `cerrar` (fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo).
+Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`fase-planeando`, `fase-implementando`, `fase-creando-tests`, `fase-depurando`) y `fusionar` (resuelve los conflictos de traer la rama de desarrollo, o los deja para la persona). La persona lanza, en la fase Humano: `dudas` (responder lo que la fábrica no puede decidir), `conflictos` (resolver los conflictos que la fábrica no ha sabido resolver) y `cerrar` (fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo).
 
 ## Puesta en marcha
 
@@ -100,9 +100,7 @@ Cada issue lleva en su cuerpo una sección `## Planes` con los planes que necesi
 Todas van dentro de `factory`:
 
 - `plantilla`: nombre de la plantilla de sbx con la que se crea el sandbox de cada issue (`issue-1`, `issue-2`...). Se construye con `factory/sandbox/construir.sh`.
-- `fases`: las fases que tienen skill. Humano y Hecho existen siempre y no van en la lista.
-  - `nombre`: nombre de la fase y de su columna en el tablero.
-  - `skill`: skill que se lanza en esa fase, con la carpeta del issue y el motivo de `do-factory-siguiente-fase` como argumentos.
+- `fases`: los nombres de las fases que tienen skill, que son también los de sus columnas en el tablero. Humano y Hecho existen siempre y no van en la lista. El skill de cada fase se llama `do-factory-fase-<fase>`, con el nombre sin acentos, en minúsculas y con guiones (`Creando tests` → `do-factory-fase-creando-tests`), y se lanza con la carpeta del issue y el motivo de `do-factory-siguiente-fase` como argumentos.
 - `rama`: rama de desarrollo. De ella salen las ramas de los issues (`issue-N`) y en ella se fusionan, con `git merge --squash`. No es la rama principal del repositorio.
 - `tablero`: número del tablero Kanban. Lo escribe `factory/tablero.sh` al crearlo.
 - `verificar`: todas las pruebas que tienen que pasar (unitarios, API y e2e cuando los haya), en un clon limpio y desde la raíz. Es la red de seguridad: se pasa antes de dejar un issue terminado en Humano y, al cerrarlo, antes del push. Por ejemplo `cd servidor && ./mvnw -q verify` y `cd cliente && npm ci && npm run build`.

@@ -24,7 +24,7 @@ Decide en qué fase está el issue **ahora**. Es la pieza central de la fábrica
 
 1. `factory/formatos.md`: los formatos de los informes y de los ficheros de la carpeta.
 2. `agents.config.js`: la lista `factory.fases`. Las fases posibles son esas, más **Humano**, y el resultado **Terminado**.
-3. Por cada fase de la lista, el `SKILL.md` de su skill (`.claude/skills/<skill>/SKILL.md`), solo sus secciones **«Cuándo toca»** y **«Terminada cuando»**. Son las que dicen cuándo está terminada cada fase: no las supongas.
+3. Por cada fase de la lista, el `SKILL.md` de su skill (`.claude/skills/do-factory-fase-<fase>/SKILL.md`, con el nombre de la fase sin acentos, en minúsculas y con guiones: `Creando tests` → `do-factory-fase-creando-tests`), solo sus secciones **«Cuándo toca»** y **«Terminada cuando»**. Son las que dicen cuándo está terminada cada fase: no las supongas.
 4. El issue: `gh issue view N --json title,body` y los comentarios de la fábrica (orden en `factory/formatos.md`, «Leer el issue»). El último informe de vuelta es el último comentario con `### Informe de vuelta`.
 5. La rama: `git log --oneline -20` y, con `git show --stat`, los commits de la vuelta anterior (los que hay desde el informe anterior; una vuelta puede dejar varios), y lo que haga falta del código.
 6. La carpeta del issue, si existe: los planes, `progreso.md`, `cambios-plan.md`, `dudas.md` y `notas.md`, y `factory/planes-desfasados.sh <carpeta>`.
