@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Service
@@ -21,5 +22,15 @@ public class TareasService {
 
     public List<Tarea> listarTareas() {
         return List.copyOf(tareas);
+    }
+
+    public Optional<Tarea> completarTarea(Long id, boolean completada) {
+        return tareas.stream()
+            .filter(t -> t.getId().equals(id))
+            .findFirst()
+            .map(t -> {
+                t.setCompletada(completada);
+                return t;
+            });
     }
 }

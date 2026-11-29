@@ -30,6 +30,20 @@ export class AppComponent implements OnInit {
     });
   }
 
+  cambiarCompletada(tarea: Tarea, event: Event) {
+    const input = event.target as HTMLInputElement;
+    const nuevoValor = input.checked;
+    this.http.patch<Tarea>(`http://localhost:8080/tareas/${tarea.id}`, {completada: nuevoValor})
+      .subscribe({
+        next: (actualizada) => {
+          tarea.completada = actualizada.completada;
+        },
+        error: () => {
+          input.checked = tarea.completada;
+        }
+      });
+  }
+
   anadirTarea() {
     this.http.post<{id: number, texto: string, completada: boolean}>(
       'http://localhost:8080/tareas',

@@ -77,3 +77,13 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 **Alternativas descartadas:** 422 Unprocessable Entity: semánticamente más preciso para fallos de reglas de negocio, pero la persona eligió 400 en D-01.
 
 **Consecuencias:** los tests y el cliente deben esperar 400, no 422. Los mensajes de error son «El texto no puede estar vacío» y «El texto no puede tener más de 200 caracteres».
+
+## ADR-08 · PATCH /tareas/{id} devuelve 200 con la tarea actualizada, no 204
+
+**Contexto:** `PATCH /tareas/{id}` modifica el campo `completada` de una tarea. El código de respuesta puede ser 204 No Content (sin cuerpo) o 200 OK con la tarea actualizada.
+
+**Decisión:** devolver 200 con la tarea completa como cuerpo (`id`, `texto`, `completada`). Así el cliente confirma el estado guardado en el servidor sin necesidad de un `GET` adicional.
+
+**Alternativas descartadas:** 204 No Content: semánticamente válido, pero obliga al cliente a mantener el estado por su cuenta sin confirmación del servidor.
+
+**Consecuencias:** `TareasController`, los tests de API y el cliente Angular esperan 200 con cuerpo `Tarea` en la respuesta al `PATCH`. Si la tarea no existe, responde 404 con `ResponseEntity.notFound().build()`.

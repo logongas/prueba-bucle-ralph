@@ -1,3 +1,7 @@
+.completada {
+  text-decoration: line-through;
+}
+
 .tarea-texto {
   font-weight: 500;
 }

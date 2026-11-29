@@ -6,6 +6,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,5 +33,12 @@ public class TareasController {
     public ResponseEntity<Tarea> crearTarea(@Valid @RequestBody NuevaTareaRequest request) {
         Tarea tarea = tareasService.crearTarea(request.getTexto());
         return ResponseEntity.status(HttpStatus.CREATED).body(tarea);
+    }
+
+    @PatchMapping("/tareas/{id}")
+    public ResponseEntity<Tarea> completarTarea(@PathVariable Long id, @RequestBody CompletarTareaRequest request) {
+        return tareasService.completarTarea(id, request.getCompletada())
+            .map(ResponseEntity::ok)
+            .orElse(ResponseEntity.notFound().build());
     }
 }
