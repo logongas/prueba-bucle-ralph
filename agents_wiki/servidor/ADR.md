@@ -68,15 +68,15 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 
 **Consecuencias:** `Tarea.java`, `NuevaTareaRequest.java`, el cliente Angular y todos los tests usan `texto` y `completada`.
 
-## ADR-07 · Validación del texto: 400 Bad Request, no 422; límite de 200 caracteres
+## ADR-07 · Validación del texto: 400 Bad Request, no 422; límite de 255 caracteres
 
-**Contexto:** el servidor rechaza textos vacíos, de solo espacios o de más de 200 caracteres. Los dos códigos candidatos son 400 Bad Request y 422 Unprocessable Entity. La persona decidió 400 (D-01).
+**Contexto:** el servidor rechaza textos vacíos, de solo espacios o de más de 255 caracteres. Los dos códigos candidatos son 400 Bad Request y 422 Unprocessable Entity. La persona decidió 400 (D-01).
 
-**Decisión:** `NuevaTareaRequest` lleva `@NotBlank(message = "El texto no puede estar vacío")` y `@Size(max = 200, message = "El texto no puede tener más de 200 caracteres")`; `@Valid` en el `@RequestBody` de `TareasController` activa la validación. Cuando falla, `ValidacionAdvice` (ADR-04) devuelve 400 con Problem Details y el `detail` en castellano.
+**Decisión:** `NuevaTareaRequest` lleva `@NotBlank(message = "El texto no puede estar vacío")` y `@Size(max = 255, message = "El texto no puede tener más de 255 caracteres")`; `@Valid` en el `@RequestBody` de `TareasController` activa la validación. Cuando falla, `ValidacionAdvice` (ADR-04) devuelve 400 con Problem Details y el `detail` en castellano.
 
 **Alternativas descartadas:** 422 Unprocessable Entity: semánticamente más preciso para fallos de reglas de negocio, pero la persona eligió 400 en D-01.
 
-**Consecuencias:** los tests y el cliente deben esperar 400, no 422. Los mensajes de error son «El texto no puede estar vacío» y «El texto no puede tener más de 200 caracteres».
+**Consecuencias:** los tests y el cliente deben esperar 400, no 422. Los mensajes de error son «El texto no puede estar vacío» y «El texto no puede tener más de 255 caracteres».
 
 ## ADR-08 · PATCH /tareas/{id} devuelve 200 con la tarea actualizada, no 204
 

@@ -13,7 +13,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// ESC-06, ESC-07, ESC-09 — TAREA-03
+// ESC-06, ESC-07, ESC-09 — TAREA-03 (issue 7); el límite del texto lo cubre TAREA-01 (issue 8)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class TareasValidacionApiTest {
 
@@ -50,8 +50,20 @@ class TareasValidacionApiTest {
     }
 
     @Test
-    void texto201CaracteresDa400ConProblemDetail() { // ESC-07, ESC-09
-        Map<String, String> peticion = Map.of("texto", "a".repeat(201));
+    void texto255CaracteresSeAcepta() { // TAREA-01 (issue 8): el límite del texto es 255
+        Map<String, String> peticion = Map.of("texto", "a".repeat(255));
+
+        ResponseEntity<Map> respuesta = restTemplate.postForEntity(
+                "http://localhost:" + port + "/tareas", peticion, Map.class);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(respuesta.getBody()).isNotNull();
+        assertThat(respuesta.getBody().get("texto")).isEqualTo("a".repeat(255));
+    }
+
+    @Test
+    void texto256CaracteresDa400ConProblemDetail() { // TAREA-01 (issue 8): 256 supera el límite de 255
+        Map<String, String> peticion = Map.of("texto", "a".repeat(256));
 
         ResponseEntity<Map> respuesta = restTemplate.postForEntity(
                 "http://localhost:" + port + "/tareas", peticion, Map.class);
@@ -59,6 +71,6 @@ class TareasValidacionApiTest {
         assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(respuesta.getHeaders().getFirst("Content-Type")).contains("application/problem+json");
         assertThat(respuesta.getBody()).isNotNull();
-        assertThat(respuesta.getBody().get("detail")).isNotNull();
+        assertThat(respuesta.getBody().get("detail")).isEqualTo("El texto no puede tener más de 255 caracteres");
     }
 }
