@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # Low-level actions on the issues of a GitHub repository (not Projects: that is
 # factory/util/kanban.sh). Knows nothing about the project that uses it.
-#
-#   factory/util/github.sh <entity> <action> [args]
-#   factory/util/github.sh                  list the entities
-#   factory/util/github.sh <entity>         list the actions of an entity
+# Usage: <entity> <action> [args]. Run it without arguments for help.
 #
 # The repository is the one of the current directory, or GH_REPO=owner/name
 # (gh reads it). Uses the gh session.
@@ -12,6 +9,7 @@
 # Exit codes: 0 ok (or "yes" for can-write), 1 "no" for can-write, 2 wrong
 # usage, any other value an error. Data goes to stdout, errors to stderr.
 set -euo pipefail
+shopt -s inherit_errexit
 
 prog="factory/util/github.sh"
 
@@ -177,4 +175,6 @@ factory/util/github.sh user can-write LOGIN    0 if LOGIN has write or admin per
 EOF
 }
 
+# All on one line: bash reads the script while running it; this way it has
+# read up to the end before starting.
 main "$@"; exit

@@ -14,7 +14,7 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 | `tablero.sh` | Crea, comprueba y mueve tarjetas del tablero (ver [Tablero](#tablero)) |
 | `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
 
-Lo que hablan con GitHub y con sbx lo hacen a través de las herramientas de [`util/`](#herramientas-de-util).
+Lo que hablan con GitHub y con sbx lo hacen a través de las herramientas de [`util/`](#herramientas-de-util), y lo que comparten entre ellos está en [`lib/`](#funciones-comunes-de-lib). Todos tienen la misma forma: ver [Cómo están escritos los scripts](#cómo-están-escritos-los-scripts).
 
 Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`plan`, `implementar`, `tests`, `depurar`) y `fusionar` (resuelve los conflictos de traer la rama de desarrollo, o los deja para la persona). La persona lanza, en la fase Humano: `dudas` (responder lo que la fábrica no puede decidir), `conflictos` (resolver los conflictos que la fábrica no ha sabido resolver) y `cerrar` (fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo).
 
@@ -148,3 +148,31 @@ Acciones de bajo nivel que no saben nada de la fábrica (ni fases, ni Humano, ni
 | `factory/util/sandbox.sh` | `template`, `sandbox`, `repo` | Sandboxes de sbx con un clon del repositorio: crear, ejecutar con límite de tiempo **dentro** del sandbox, traer una rama del host y subirla |
 
 Todas siguen las mismas reglas: los datos van a stdout y los errores a stderr; las preguntas (`exists`, `is-clean`, `can-write`...) salen con 0 (sí) o 1 (no); 2 es un error de uso y cualquier otro valor, un fallo. Crear y borrar son idempotentes.
+
+## Funciones comunes de `lib/`
+
+`lib/comun.sh` tiene lo que comparten los scripts de la fábrica y que, a diferencia de `util/`, sí sabe de la fábrica: ir a la carpeta principal (aunque se lance desde un worktree), leer `agents.config.js`, la ruta del worktree de un issue, el push sin las líneas `remote:`, los envoltorios de las herramientas de `util/` y las tarjetas del tablero. Se carga con `source` y al cargarse no hace nada: solo define funciones.
+
+Para decidir dónde va una función: si te la llevarías a otro proyecto, va a `util/` como herramienta ejecutable; si sabe de la fábrica y la usan dos scripts o más, va a `lib/`; si solo la usa un script, se queda en él.
+
+## Cómo están escritos los scripts
+
+Todos tienen las mismas partes, en este orden:
+
+1. **Cabecera**: qué hace y por qué está diseñado así, y los códigos de salida. El uso no: está solo en la ayuda, para que no haya dos copias que se desincronicen.
+2. `set -euo pipefail` y `shopt -s inherit_errexit`, y el `source` de `lib/comun.sh`.
+3. **Constantes**, con `readonly`, y un comentario con las **globales** que usa el script.
+4. **`main`**: el algoritmo, legible de un vistazo.
+5. **Las acciones** o pasos, en el orden en que los llama `main`. En las herramientas de `util/`, una función por entidad con un `case` de sus acciones.
+6. **Bajo nivel**: lo que solo usa ese script.
+7. **Ayuda**: solo textos.
+8. `main "$@"; exit` en la última línea, todo en una: bash lee el script mientras lo ejecuta, y así se puede editar con el bucle en marcha.
+
+Reglas:
+
+- Globales en MAYÚSCULAS si no cambian después de cargarlas (se marcan `readonly`); en minúsculas, el estado que cambia.
+- `local x; x="$(orden)"`, nunca `local x="$(orden)"`: con `local` delante se pierde el fallo de la orden.
+- Una función que se llama dentro de `if`, `!`, `&&` o `||` corre sin `set -e`: tiene que comprobar ella cada orden.
+- `falla` (o `die` en `util/`) dentro de `"$(...)"` solo sale del subshell, no del script.
+- Códigos de salida: 0 bien, 1 falla (o "no" en las preguntas), 2 uso incorrecto. En las herramientas de `util/`, cualquier otro valor es un error (`die` sale con 3).
+- Pasarlos por [shellcheck](https://www.shellcheck.net/) antes de subir: `shellcheck -x factory/*.sh factory/*/*.sh`.

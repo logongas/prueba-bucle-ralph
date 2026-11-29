@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # Low-level actions on Docker Sandboxes (sbx) that hold a clone of a git
 # repository. Knows nothing about the project that uses it.
-#
-#   factory/util/sandbox.sh <entity> <action> [args]
-#   factory/util/sandbox.sh                 list the entities
-#   factory/util/sandbox.sh <entity>        list the actions of an entity
+# Usage: <entity> <action> [args]. Run it without arguments for help.
 #
 # Things learned the hard way, and handled here:
 # - A timeout on the host does not kill what runs inside the sandbox: the
@@ -18,6 +15,7 @@
 # 2 wrong usage, any other value an error ("sandbox exec" returns the exit code
 # of the command, and 124 if the time ran out). Data goes to stdout, errors to stderr.
 set -euo pipefail
+shopt -s inherit_errexit
 
 prog="factory/util/sandbox.sh"
 SOURCE=/run/sandbox/source   # the host repository, inside a sandbox created with --clone
@@ -194,4 +192,6 @@ factory/util/sandbox.sh repo is-clean NAME                       0 if the clone 
 EOF
 }
 
+# All on one line: bash reads the script while running it; this way it has
+# read up to the end before starting.
 main "$@"; exit

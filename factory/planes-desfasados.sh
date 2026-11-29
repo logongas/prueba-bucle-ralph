@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Dice qué planes de la carpeta de un issue están desfasados.
-#
-#   factory/planes-desfasados.sh <carpeta-del-issue>
+# El uso, en ayuda() (al final) o con --help.
 #
 # Un plan está desfasado si su source ha cambiado después de que se escribiera
 # o repasara: su `revisado-contra` no es el último commit del source
@@ -10,15 +9,24 @@
 # Escribe una línea por plan con source:
 #   al día      spec.md (source prd.md)
 #   desfasado   tareas.md (source spec.md: revisado-contra 3f2a9c1, último commit 8b11d04)
-# y al final "desfasados: N". Sale con 0 aunque haya desfasados; con 2 si
-# falta la carpeta. Se lanza desde la raíz del repositorio.
+# y al final "desfasados: N".
+#
+# Se lanza desde la raíz del worktree del issue (lo usan los skills, también
+# dentro del sandbox), así que no carga lib/comun.sh: no va a la carpeta principal.
+#
+# Códigos de salida: 0 bien (aunque haya desfasados), 2 uso incorrecto o falta la carpeta.
 set -euo pipefail
+shopt -s inherit_errexit
+
+# Globales:
+#   CARPETA      el argumento (leer_argumentos)
+#   desfasados   cuántos van (revisar_plan los suma)
 
 main() {
   leer_argumentos "$@"
   desfasados=0
   local plan
-  for plan in "$carpeta"/*.md; do
+  for plan in "$CARPETA"/*.md; do
     [[ -e "$plan" ]] || continue
     [[ "$(cabecera "$plan" type)" == "plan" ]] || continue
     revisar_plan "$plan"
@@ -34,7 +42,7 @@ revisar_plan() {
   revisado="$(cabecera "$plan" revisado-contra)"
   while IFS= read -r src; do
     [[ -n "$src" ]] || continue
-    ultimo="$(git log -1 --format=%H -- "$carpeta/$src" 2>/dev/null || true)"
+    ultimo="$(git log -1 --format=%H -- "$CARPETA/$src" 2>/dev/null || true)"
     if [[ -z "$ultimo" ]]; then
       echo "desfasado   $nombre (source $src: no tiene ningún commit)"; desfasados=$((desfasados+1))
     elif [[ -z "$revisado" ]]; then
@@ -47,12 +55,14 @@ revisar_plan() {
   done < <(sources "$plan")
 }
 
-# --- Bajo nivel ----------------------------------------------------------------------
+# =====================================================================================
+# Bajo nivel
+# =====================================================================================
 leer_argumentos() {
   case "${1:-}" in -h|--help|help) ayuda; exit 0 ;; esac
   [[ $# -eq 1 && -n "$1" ]] || { ayuda >&2; exit 2; }
-  carpeta="${1%/}"
-  [[ -d "$carpeta" ]] || { echo "No existe la carpeta $carpeta" >&2; exit 2; }
+  CARPETA="${1%/}"; readonly CARPETA
+  [[ -d "$CARPETA" ]] || { echo "No existe la carpeta $CARPETA" >&2; exit 2; }
 }
 
 # Valor de una clave de la cabecera YAML (entre las dos primeras líneas ---).
@@ -83,4 +93,6 @@ source y, al final, "desfasados: N". Se lanza desde la raíz del repositorio.
 FIN
 }
 
+# Todo en una línea: bash lee el script mientras lo ejecuta; así ya ha leído
+# hasta el final antes de empezar.
 main "$@"; exit

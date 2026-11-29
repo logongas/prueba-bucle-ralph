@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # Construye la plantilla del sandbox (el Dockerfile de esta carpeta) y la carga
 # en sbx. El nombre sale de factory.plantilla en agents.config.js.
+# El uso, en ayuda() (al final) o con --help.
+#
+# Códigos de salida: 0 bien, 1 falla, 2 uso incorrecto.
 set -euo pipefail
+shopt -s inherit_errexit
+
+# shellcheck source=../lib/comun.sh
+source "$(dirname "$0")/../lib/comun.sh"
 
 main() {
   case "${1:-}" in
@@ -9,12 +16,10 @@ main() {
     -h|--help|help) ayuda; exit 0 ;;
     *) ayuda >&2; exit 2 ;;
   esac
-  local raiz plantilla
-  raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-  cd "$raiz"
-  plantilla="$(node --input-type=module -e 'const c=(await import(process.cwd()+"/agents.config.js")).default; console.log(c.factory.plantilla)')"
-  factory/util/sandbox.sh template build factory/sandbox "$plantilla"
-  echo "Plantilla cargada: $plantilla"
+  ir_a_principal
+  cargar_config
+  sandbox template build factory/sandbox "$PLANTILLA"
+  echo "Plantilla cargada: $PLANTILLA"
 }
 
 # =====================================================================================
@@ -30,4 +35,6 @@ el Dockerfile.
 FIN
 }
 
+# Todo en una línea: bash lee el script mientras lo ejecuta; así ya ha leído
+# hasta el final antes de empezar.
 main "$@"; exit

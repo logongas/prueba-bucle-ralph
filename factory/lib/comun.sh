@@ -1,0 +1,103 @@
+# shellcheck shell=bash
+# Lo común a los scripts de la fábrica. A diferencia de las herramientas de util/,
+# esto sí sabe de la fábrica: la carpeta principal, agents.config.js, la ruta de
+# los worktrees y el tablero. Se carga con source:
+#
+#   source "$(dirname "$0")/lib/comun.sh"
+#
+# Al cargarse no hace nada: solo define funciones. No cambia las opciones de bash
+# (set, shopt): las pone el script que lo carga.
+#
+# Las globales que dejan las funciones de aquí están en MAYÚSCULAS y no cambian
+# después de cargarlas:
+#   PRINCIPAL, UTIL             ir_a_principal
+#   CONFIG, RAMA, PLANTILLA     cargar_config (CONFIG es agents.config.js en JSON)
+#   TABLERO                     cargar_config (puede estar vacío: lo crea tablero.sh)
+#   DUENO, REPO                 cargar_repo (REPO es "dueño/nombre")
+
+# --- Parar ---------------------------------------------------------------------
+# Escribe el error y sale con 1. Un script puede redefinirla después del source
+# (factory.sh lo hace para que quede en su log). Ojo: dentro de "$(...)" solo
+# sale del subshell, no del script.
+falla() { echo "ERROR: $*" >&2; exit 1; }
+
+# --- Rutas ---------------------------------------------------------------------
+# Va a la carpeta principal del repositorio (la del primer worktree), aunque el
+# script se lance desde el worktree de un issue: la configuración, los logs y el
+# tablero son siempre los de la carpeta principal.
+ir_a_principal() {
+  local raiz
+  raiz="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)" \
+    || falla "el script no está dentro de un repositorio git"
+  PRINCIPAL="$(git -C "$raiz" worktree list --porcelain | awk 'NR==1 {print $2}')"
+  UTIL="$PRINCIPAL/factory/util"
+  readonly PRINCIPAL UTIL
+  cd "$PRINCIPAL"
+}
+
+# ruta_worktree N: la carpeta del worktree del issue N, junto a la principal.
+ruta_worktree() { echo "$(dirname "$PRINCIPAL")/$(basename "$PRINCIPAL")-wt-issue-$1"; }
+
+# --- Configuración ---------------------------------------------------------------
+# agents.config.js de la carpeta actual, en JSON.
+config_json() {
+  node --input-type=module -e 'const c=(await import(process.cwd()+"/agents.config.js")).default; console.log(JSON.stringify(c))'
+}
+
+# Carga agents.config.js. Para si no se puede leer o le falta factory.rama o
+# factory.plantilla.
+cargar_config() {
+  CONFIG="$(config_json)" || falla "no se puede leer agents.config.js"
+  RAMA="$(config_de .factory.rama)"
+  PLANTILLA="$(config_de .factory.plantilla)"
+  TABLERO="$(config_de .factory.tablero)"
+  [[ -n "$RAMA" ]] || falla "falta factory.rama en agents.config.js"
+  [[ -n "$PLANTILLA" ]] || falla "falta factory.plantilla en agents.config.js"
+  readonly CONFIG RAMA PLANTILLA
+}
+
+# config_de FILTRO: lo que da jq -r con FILTRO sobre la configuración ("" si no está).
+config_de() { jq -r "$1 // empty" <<<"$CONFIG"; }
+
+# El dueño y el repositorio de GitHub de la carpeta actual.
+cargar_repo() {
+  DUENO="$(github repo owner)" || falla "no se puede leer el repositorio de GitHub"
+  REPO="$DUENO/$(github repo name)" || falla "no se puede leer el repositorio de GitHub"
+  readonly DUENO REPO
+}
+
+# --- Git ------------------------------------------------------------------------
+existe_ref() { git show-ref -q --verify "$1"; }
+
+# empujar DIR ARG...: git push -q origin ARG... desde DIR, sin las líneas
+# «remote:» que añade GitHub. Si falla no para: el error se ve en la salida.
+empujar() {
+  local dir="$1"; shift
+  git -C "$dir" push -q origin "$@" 2>&1 | grep -v '^remote:' || true
+}
+
+# La carpeta actual en RAMA y sin cambios sin commit, o para.
+exigir_principal_limpia() {
+  [[ "$(git branch --show-current)" == "$RAMA" ]] || falla "la carpeta principal tiene que estar en $RAMA"
+  [[ -z "$(git status --porcelain)" ]] || falla "la carpeta principal tiene cambios sin commit"
+}
+
+# --- Las herramientas de util/ ----------------------------------------------------
+github() { "$UTIL/github.sh" "$@"; }
+sandbox() { "$UTIL/sandbox.sh" "$@"; }
+kanban() { KANBAN_OWNER="$DUENO" KANBAN_NUMBER="$TABLERO" "$UTIL/kanban.sh" "$@"; }
+
+# --- El tablero -------------------------------------------------------------------
+# Una línea JSON por issue del tablero: {"numero":N,"columna":"...","agent_ready":"..."}
+tarjetas() {
+  kanban item ls "$REPO" Status Agent-ready \
+    | jq -c '{numero: .number, columna: .fields.Status, agent_ready: .fields["Agent-ready"]}'
+}
+
+# anadir_tarjeta N: pone el issue N en el tablero, en Pendiente y con Agent-ready
+# a No (lo pone en Yes la persona). No mira si ya estaba.
+anadir_tarjeta() {
+  kanban item add "$REPO" "$1" >/dev/null
+  kanban item set "$REPO" "$1" Status Pendiente
+  kanban item set "$REPO" "$1" Agent-ready No
+}

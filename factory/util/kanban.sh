@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # Low-level actions on a GitHub Projects (v2) board. Knows nothing about the
 # project that uses it.
-#
-#   factory/util/kanban.sh <entity> <action> [args]
-#   factory/util/kanban.sh                  list the entities
-#   factory/util/kanban.sh <entity>         list the actions of an entity
+# Usage: <entity> <action> [args]. Run it without arguments for help.
 #
 # The board is the one in KANBAN_OWNER (user or organization login) and
 # KANBAN_NUMBER (the project number). "board create" only needs KANBAN_OWNER.
@@ -16,6 +13,7 @@
 # Cost: GitHub GraphQL allows 5000 points per hour. Every action here asks only
 # for what it needs (a few points); "gh project item-list" costs hundreds.
 set -euo pipefail
+shopt -s inherit_errexit
 
 prog="factory/util/kanban.sh"
 
@@ -309,4 +307,6 @@ factory/util/kanban.sh item set REPO ISSUE FIELD OPTION   set a single-select fi
 EOF
 }
 
+# All on one line: bash reads the script while running it; this way it has
+# read up to the end before starting.
 main "$@"; exit
