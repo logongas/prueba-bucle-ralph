@@ -7,16 +7,16 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 | Fichero | Para qué |
 | --- | --- |
 | `contrato.md` | Lo que comparten los skills de fase: qué leen al empezar, cómo trabajan y qué hacen al terminar |
-| `formatos.md` | Los formatos fijos: carpeta del issue, planes, `progreso.md`, `cambios-plan.md`, `dudas.md`, `notas.md`, commit e informe de vuelta |
+| `formatos.md` | Los formatos fijos: carpeta del issue, planes, `progreso.md`, `cambios-plan.md`, `dudas.md`, `notas.md`, commit, informe de vuelta, comentarios de Humano y respuestas desde GitHub |
 | `verificar.sh <rama> <log>` | Red de seguridad: todas las pruebas de `factory.verificar` sobre una rama local, en un sandbox nuevo (un clon limpio) |
-| `cerrar.sh N [--verificar]` | Cierra un issue revisado: trae la rama de desarrollo, hace el `git merge --squash`, pasa la red de seguridad **antes del push**, sube, cierra el issue y borra su rama y su worktree. Lo lanza `/do-factory-cerrar` |
+| `cerrar.sh N [--verificar \| --descartar]` | Cierra un issue revisado: trae la rama de desarrollo, hace el `git merge --squash`, pasa la red de seguridad **antes del push**, sube, cierra el issue y borra su rama y su worktree. Sale con 3 si hay conflicto y con 4 si falla la red de seguridad. Con `--descartar`, lo cierra sin fusionar («not planned») y conserva la rama remota. Lo lanzan `/do-factory-cerrar` y `/do-factory-dudas` |
 | `planes-desfasados.sh <carpeta>` | Qué planes de un issue están desfasados respecto a su source (`revisado-contra`) |
 | `tablero.sh` | Crea, comprueba y mueve tarjetas del tablero (ver [Tablero](#tablero)) |
 | `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
 
 Lo que hablan con GitHub y con sbx lo hacen a través de las herramientas de [`util/`](#herramientas-de-util), y lo que comparten entre ellos está en [`lib/`](#funciones-comunes-de-lib). Todos tienen la misma forma: ver [Cómo están escritos los scripts](#cómo-están-escritos-los-scripts).
 
-Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`fase-planeando`, `fase-implementando`, `fase-creando-tests`, `fase-depurando`) y `fusionar` (resuelve los conflictos de traer la rama de desarrollo, o los deja para la persona). La persona lanza, en la fase Humano: `dudas` (responder lo que la fábrica no puede decidir), `conflictos` (resolver los conflictos que la fábrica no ha sabido resolver) y `cerrar` (fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo).
+Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`fase-planeando`, `fase-implementando`, `fase-creando-tests`, `fase-depurando`) y `fusionar` (resuelve los conflictos de traer la rama de desarrollo, o los deja para la persona). La persona lanza, en la fase Humano: `dudas` (responder lo que la fábrica no puede decidir), `conflictos` (resolver los conflictos que la fábrica no ha sabido resolver) y `cerrar` (fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo). Los tres los lanza también el bucle con `--respuestas`, cuando la persona ha respondido desde GitHub (ver [Humano: responder desde GitHub](#humano-responder-desde-github)).
 
 ## Puesta en marcha
 
@@ -100,7 +100,7 @@ Cada issue lleva en su cuerpo una sección `## Planes` con los planes que necesi
 Todas van dentro de `factory`:
 
 - `plantilla`: nombre de la plantilla de sbx con la que se crea el sandbox de cada issue (`issue-1`, `issue-2`...). Se construye con `factory/sandbox/construir.sh`.
-- `fases`: los nombres de las fases que tienen skill, que son también los de sus columnas en el tablero. Humano y Hecho existen siempre y no van en la lista. El skill de cada fase se llama `do-factory-fase-<fase>`, con el nombre sin acentos, en minúsculas y con guiones (`Creando tests` → `do-factory-fase-creando-tests`), y se lanza con la carpeta del issue y el motivo de `do-factory-siguiente-fase` como argumentos.
+- `fases`: los nombres de las fases que tienen skill, que son también los de sus columnas en el tablero. Pendiente, Hecho, Humano y Respondido existen siempre y no van en la lista. El skill de cada fase se llama `do-factory-fase-<fase>`, con el nombre sin acentos, en minúsculas y con guiones (`Creando tests` → `do-factory-fase-creando-tests`), y se lanza con la carpeta del issue y el motivo de `do-factory-siguiente-fase` como argumentos.
 - `rama`: rama de desarrollo. De ella salen las ramas de los issues (`issue-N`) y en ella se fusionan, con `git merge --squash`. No es la rama principal del repositorio.
 - `tablero`: número del tablero Kanban. Lo escribe `factory/tablero.sh` al crearlo.
 - `verificar`: todas las pruebas que tienen que pasar (unitarios, API y e2e cuando los haya), en un clon limpio y desde la raíz. Es la red de seguridad: se pasa antes de dejar un issue terminado en Humano y, al cerrarlo, antes del push. Por ejemplo `cd servidor && ./mvnw -q verify` y `cd cliente && npm ci && npm run build`.
@@ -122,10 +122,48 @@ factory/tablero.sh --mover N COLUMNA  # pone el issue N en esa columna (lo añad
 
 Crea el tablero en la cuenta dueña del repositorio, con el nombre del repositorio, lo enlaza a él y guarda su número en `factory.tablero`. Es idempotente: hay que relanzarlo cuando cambian las fases.
 
-- **Columnas**: las opciones del campo `Status` de serie del proyecto, que son Pendiente, una por fase, Hecho y Humano. Las tarjetas las mueve siempre la fábrica. Al cambiar las opciones se borran las de serie (Todo, In Progress, Done), y GitHub desactiva las automatizaciones que las usaban. No es un campo `Fase` propio porque la API de GitHub solo crea vistas de tablero agrupadas por `Status`, y `Status` no se puede renombrar.
+- **Columnas**: las opciones del campo `Status` de serie del proyecto, que son Pendiente, una por fase, Hecho, Humano y Respondido. Las tarjetas las mueve la fábrica, salvo de Humano a **Respondido**, que lo hace la persona cuando ha respondido en el issue. `--comprobar` exige todas. Al cambiar las opciones se borran las de serie (Todo, In Progress, Done), y GitHub desactiva las automatizaciones que las usaban. No es un campo `Fase` propio porque la API de GitHub solo crea vistas de tablero agrupadas por `Status`, y `Status` no se puede renombrar.
 - **Opciones que sobran** (una fase quitada de la configuración): se borran solo si ninguna tarjeta las usa; si no, se quedan al final. Las que siguen conservan su id, así que las tarjetas no pierden la columna.
 - **Agent-ready**: campo de selección única con Yes y No. Lo cambia solo la persona.
 - **Vista `Kanban`**: de tablero, agrupada por `Status`. La vista de tabla "View 1" que trae todo proyecto se deja; para borrarla está la función `borrar_vista_por_defecto` del script, que no llama nadie.
+
+## Humano: responder desde GitHub
+
+Cuando la fábrica necesita a la persona (dudas, tope de vueltas, un issue terminado o un conflicto), pasa el issue a **Humano** con un comentario que la menciona. Ese comentario abre una **ronda**: lleva la marca `<!-- factory:humano:<tipo>:N:<SHA> -->`, con el tipo de Humano y el SHA de HEAD de `issue-N` (formatos en `formatos.md`, «Los comentarios de Humano»).
+
+La persona responde de una de dos formas:
+
+- **Con Claude**, en el host: `/do-factory-dudas <carpeta>` en el worktree del issue, `/do-factory-cerrar N` en la carpeta principal o `/do-factory-conflictos N` en el worktree. Solo aceptan el issue con la tarjeta en Humano.
+- **Desde GitHub**, en la web o el móvil, sin abrir Claude:
+  1. Marca **una casilla por pregunta** en el comentario de la ronda: en las dudas, una de sus opciones; en el cierre, «Acepto cerrar» o «Que la fábrica siga».
+  2. Si elige «Otra» (o «Que la fábrica siga»), escribe un comentario suyo con lo que quiere: en las dudas, una línea `D-nn: ...` por duda.
+  3. **Mueve la tarjeta a Respondido.** Es la señal: mientras no la mueve, el bucle no mira el issue, así que nunca coge una respuesta a medias.
+
+  Un conflicto no se puede responder desde GitHub: su comentario no lleva casillas y, si se mueve a Respondido, la fábrica contesta que hace falta Claude.
+
+### La vuelta de respuesta
+
+El bucle coge antes los issues de **Respondido** que los demás, con los mismos filtros (Agent-ready, autor con permiso de escritura, sin bloqueos). Con ellos hace una vuelta propia, que no cuenta para el tope de vueltas, no crea sandbox y no trae la rama de desarrollo:
+
+1. **Recoge** las respuestas, en bash y sin interpretarlas (`recoger_respuestas`): coge el último comentario de ronda **del dueño del repositorio** y comprueba que es del issue, que su SHA es **exactamente** HEAD de `issue-N` (si alguien ha hecho commits después, la ronda ya no vale), que existe el skill `do-factory-<tipo>` y que todas las ediciones del comentario son de cuentas con `write` o `admin`. Lo escribe todo en `.factory/issue-N/respuestas.md`, con los comentarios posteriores a la ronda que son de cuentas con permiso y no son de la fábrica (los que empiezan por `<!-- factory -->` se descartan). Si algo no cuadra, el issue vuelve a Humano con un comentario que dice qué ha fallado.
+2. **Aplica** las respuestas con `claude -p "/do-factory-<tipo> --respuestas <fichero>"`, en el worktree del issue y con el modelo por defecto. El skill deja el issue igual que en modo interactivo (los mismos ficheros, commit, push, tarjeta y comentario) y termina con la línea `HUMANO: Pendiente`, `HUMANO: Humano` o `HUMANO: Cerrado`, que el bucle apunta en el log. Si falta algo (una pregunta sin casilla o con dos, «Otra» sin su comentario), comenta solo lo que falta y deja el issue en Humano con la misma ronda: la persona corrige sus casillas y vuelve a mover la tarjeta.
+
+Con «Acepto cerrar», `do-factory-cerrar` lanza `factory/cerrar.sh N`: si hay conflicto, abre una ronda de conflicto; si falla la red de seguridad, comenta la salida y devuelve el issue a Pendiente (irá a Depurando). Con «Cerrarlo sin fusionar» (una opción del tope de vueltas), `do-factory-dudas` lanza `factory/cerrar.sh N --descartar`.
+
+Con `--dry-run`, la vuelta de respuesta recoge las respuestas y escribe el fichero, pero no lanza el skill ni toca GitHub. Al acabar borra el worktree del issue, como cualquier vuelta en `--dry-run`.
+
+### Los permisos de la sesión
+
+La sesión que aplica las respuestas corre **en el host, sin sandbox**, así que lleva una lista cerrada de permisos (`--permission-mode default --strict-mcp-config` y `--allowedTools`), atada al número del issue:
+
+- `Read`, `Grep`, `Glob`, y editar ficheros solo en `agents_plans/` y `.factory/` del worktree: las reglas son `Edit(/agents_plans/**)` y `Edit(/.factory/**)`, que en Claude Code valen para todas las herramientas que editan ficheros, también `Write`.
+- `git log`, `show`, `diff`, `status`, `rev-parse`, `add`, `commit` y `branch --show-current`; `git push` solo de `origin issue-N` (con o sin `-q`).
+- `gh issue view N`, `gh issue comment N --body-file ...`, `gh repo view` y `gh api` de los comentarios del issue N.
+- `factory/tablero.sh --columna N`, `--mover N Pendiente` y `--mover N Humano`; `factory/cerrar.sh N` y `factory/cerrar.sh N --descartar`.
+
+Lo demás lo deniega Claude Code, no el bucle: con `--permission-mode default` y sin nadie delante, lo que no está en la lista no se ejecuta. Eso incluye las órdenes compuestas (`cd ... &&`), tuberías, heredocs o intérpretes. Por eso los skills lanzan las órdenes sueltas y tal cual, y escriben los ficheros con Edit o Write.
+
+Al cerrar, `cerrar.sh` borra el worktree en el que corre la sesión: Claude Code da entonces `Exit code 1` por su propio `pwd`, aunque el script haya ido bien. Lo que vale es la última línea del script.
 
 ## Plantilla
 
@@ -172,5 +210,5 @@ Reglas:
 - `local x; x="$(orden)"`, nunca `local x="$(orden)"`: con `local` delante se pierde el fallo de la orden.
 - Una función que se llama dentro de `if`, `!`, `&&` o `||` corre sin `set -e`: tiene que comprobar ella cada orden.
 - `falla` (o `die` en `util/`) dentro de `"$(...)"` solo sale del subshell, no del script.
-- Códigos de salida: 0 bien, 1 falla (o "no" en las preguntas), 2 uso incorrecto. En las herramientas de `util/`, cualquier otro valor es un error (`die` sale con 3).
+- Códigos de salida: 0 bien, 1 falla (o "no" en las preguntas), 2 uso incorrecto. En las herramientas de `util/`, cualquier otro valor es un error (`die` sale con 3). Un script de la fábrica puede tener códigos propios a partir de 3 cuando quien lo llama necesita distinguir fallos (`cerrar.sh`: 3 conflicto, 4 red de seguridad).
 - Pasarlos por [shellcheck](https://www.shellcheck.net/) antes de subir: `shellcheck factory/*.sh factory/*/*.sh` tiene que salir sin nada. La configuración está en `factory/.shellcheckrc`; un aviso que no aplica se silencia en su función con `# shellcheck disable=SCxxxx` y el porqué.
