@@ -91,7 +91,7 @@ sbx rm --force prueba
 
 ### 9. Los issues
 
-Cada issue lleva en su cuerpo una sección `## Planes` con los planes que necesita, en orden (por ejemplo `spec.md` y `tareas.md`). La persona pone **Agent-ready** en **Yes** en el tablero cuando el issue está listo para que lo coja la fábrica.
+Cada issue lleva en su cuerpo una sección `## Planes` con los planes que necesita, en orden (por ejemplo `spec.md` y `tareas.md`). La persona pone **Agent-ready** en **Yes** en el tablero cuando el issue está listo para que lo coja la fábrica. La fábrica solo coge issues cuyo **autor tiene permiso de escritura** en el repositorio (`write` o `admin`): en un repositorio público cualquiera puede abrir un issue y editar su cuerpo después de que se apruebe. Para trabajar la idea de alguien de fuera, la persona abre un issue propio con ese contenido.
 
 ## Claves de `agents.config.js` que lee
 

@@ -83,17 +83,36 @@ destruir_sb() { sbx ls | awk '{print $1}' | grep -cx "$sb" >/dev/null && sbx rm 
 quitar_etiqueta() { [[ -n "$N" ]] && (( ! seco )) && gh issue edit "$N" --remove-label "$ETIQUETA" >/dev/null 2>&1 || true; }
 trap quitar_etiqueta EXIT
 
-# El issue abierto más antiguo con Agent-ready en Yes, sin bloqueos abiertos y
-# que no esté en Humano ni en Hecho.
+# Si el autor del issue puede escribir en el repositorio. El repositorio es
+# público: cualquiera puede abrir un issue y editar su cuerpo cuando quiera,
+# también después de que la persona lo ponga en Agent-ready. Con permiso de
+# escritura solo editan el cuerpo el autor y otros con escritura.
+declare -A puede_escribir=()
+autor_de_confianza() {
+  local a="$1"
+  if [[ -z "${puede_escribir[$a]+x}" ]]; then
+    case "$(gh api "repos/{owner}/{repo}/collaborators/$a/permission" --jq .permission 2>/dev/null)" in
+      admin|write) puede_escribir[$a]=1 ;;
+      *) puede_escribir[$a]=0 ;;
+    esac
+  fi
+  (( puede_escribir[$a] ))
+}
+
+# El issue abierto más antiguo con Agent-ready en Yes, de un autor con permiso
+# de escritura, sin bloqueos abiertos y que no esté en Humano ni en Hecho.
 elegir() {
-  local tablero n
+  local tablero n autor
   tablero="$(factory/tablero.sh --listar)"
-  for n in $(gh issue list --state open --limit 500 --json number --jq '.[].number' | sort -n); do
+  while read -r n autor; do
     jq -e --argjson n "$n" 'select(.numero==$n and .agent_ready=="Yes" and .columna!="Humano" and .columna!="Hecho")' \
       <<<"$tablero" >/dev/null || continue
+    if ! autor_de_confianza "$autor"; then
+      log "Issue $n saltado: su autor ($autor) no tiene permiso de escritura en el repositorio" >&2; continue
+    fi
     (( $(gh api "repos/{owner}/{repo}/issues/$n" --jq '.issue_dependencies_summary.blocked_by // 0') == 0 )) || continue
     echo "$n"; return 0
-  done
+  done < <(gh issue list --state open --limit 500 --json number,author --jq '.[] | "\(.number) \(.author.login)"' | sort -n)
   return 1
 }
 
