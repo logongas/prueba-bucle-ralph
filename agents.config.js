@@ -8,6 +8,12 @@ export default {
     plantilla: "factory-prueba-bucle-ralph:v1",
     rama: "developer",       // de aquí salen las ramas issue-N y aquí se fusionan (merge --squash)
     tablero: 2,
+    // Órdenes que deben pasar antes de fusionar un issue, en un clon limpio
+    // (factory/cerrar.sh). Se lanzan en la raíz del repositorio.
+    verificar: [
+      "cd servidor && ./mvnw -q verify",
+      "cd cliente && npm ci && npm run build",
+    ],
     fases: [
       { nombre: "Planeando",     skill: "do-factory-plan" },
       { nombre: "Implementando", skill: "do-factory-implementar" },

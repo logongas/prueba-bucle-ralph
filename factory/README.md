@@ -8,11 +8,12 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 | --- | --- |
 | `contrato.md` | Lo que comparten los skills de fase: qué leen al empezar, cómo trabajan y qué hacen al terminar |
 | `formatos.md` | Los formatos fijos: carpeta del issue, planes, `progreso.md`, `cambios-plan.md`, `dudas.md`, `notas.md`, commit e informe de vuelta |
+| `cerrar.sh N [--verificar]` | Cierra un issue revisado: red de seguridad en un clon limpio, `git merge --squash` en la rama de desarrollo, cierre del issue y borrado de su rama. Lo lanza `/do-factory-cerrar` |
 | `planes-desfasados.sh <carpeta>` | Qué planes de un issue están desfasados respecto a su source (`revisado-contra`) |
 | `tablero.sh` | Crea, comprueba y mueve tarjetas del tablero (ver [Tablero](#tablero)) |
 | `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
 
-Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`plan`, `implementar`, `tests`, `depurar`) y `dudas` (lo lanza la persona en la fase Humano).
+Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`plan`, `implementar`, `tests`, `depurar`), `dudas` y `cerrar`. Los dos últimos los lanza la persona en la fase Humano: `dudas` para responder lo que la fábrica no puede decidir, y `cerrar` para fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo.
 
 ## Puesta en marcha
 
@@ -101,6 +102,7 @@ Todas van dentro de `factory`:
   - `skill`: skill que se lanza en esa fase, con la carpeta del issue y el motivo de `do-factory-siguiente-fase` como argumentos.
 - `rama`: rama de desarrollo. De ella salen las ramas de los issues (`issue-N`) y en ella se fusionan, con `git merge --squash`. No es la rama principal del repositorio.
 - `tablero`: número del tablero Kanban. Lo escribe `factory/tablero.sh` al crearlo.
+- `verificar`: las órdenes que tienen que pasar antes de fusionar un issue (la red de seguridad de `factory/cerrar.sh`), en un clon limpio y desde la raíz. Por ejemplo `cd servidor && ./mvnw -q verify` y `cd cliente && npm ci && npm run build`.
 
 El orden de `fases` no es un camino obligatorio: solo sirve para desempatar cuando hay varias fases sin terminar. Qué hace cada fase y cuándo está terminada lo dicen las secciones "Cuándo toca" y "Terminada cuando" del `SKILL.md` de su skill, que es lo que lee `do-factory-siguiente-fase`.
 

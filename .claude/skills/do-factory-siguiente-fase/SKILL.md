@@ -42,7 +42,7 @@ En este orden. La primera que se cumple decide:
 7. **Fases sin terminar.** La primera fase de `factory.fases`, en su orden, cuya «Terminada cuando» no se cumpla, mirando su «Cuándo toca». Un test que no compila es de Depurando, no de Implementando.
 8. **Todo terminado** → **Terminado**, pero solo después de la comprobación de abajo.
 
-Las respuestas de la persona son las de los commits `[Humano] Dudas resueltas: ...`: con ellas, una duda resuelta ya no cuenta.
+Los commits de la persona empiezan por `[Humano]`: `[Humano] Dudas resueltas: ...` (con ellos, una duda resuelta ya no cuenta) y `[Humano] Revisión: ...` (la persona revisó un issue terminado y pide que se siga: lo que pide está en `cambios-plan.md` o `notas.md`). Los commits sin prefijo de fase también pueden ser de la persona, hechos al revisar: cuentan como código que nadie ha compilado ni probado todavía.
 
 ### Antes de devolver Terminado
 
