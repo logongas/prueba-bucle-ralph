@@ -20,6 +20,11 @@
 # Si falla algo antes del 6, el issue y su rama se quedan como están, y la
 # rama de desarrollo, como en el remoto.
 #
+# Telemetría (formatos.md, «Telemetría»): cada red de seguridad deja su línea en
+# .factory/issue-N/telemetria.jsonl; el squash lleva una copia del jsonl a la
+# carpeta de planes del issue, y «Cerrado» lleva las tablas (factory/telemetria.sh).
+# Nada de esto para el cierre: si falla, lo dice con un AVISO y sigue.
+#
 # Con --descartar no se fusiona nada: se cierra el issue como «not planned» y
 # se limpia como en el 6, pero la rama remota issue-N se conserva.
 #
@@ -39,7 +44,11 @@ readonly INTENTOS=3
 #   WT                  el worktree de issue-N
 #   LOGS                la carpeta de logs del issue
 #   MENSAJE             el mensaje del squash: "feat(#N): <título>"
-# Las deja comprobar_fusion: SHA, el commit fusionado.
+#   VUELTA, DENTRO      para la telemetría: el número de vuelta (FACTORY_VUELTA, que
+#                       pone el bucle, o el siguiente del jsonl) y si corre dentro
+#                       de una sesión del bucle (true si FACTORY_VUELTA está definida)
+# La deja calcular_carpeta: CARPETA, la carpeta de planes ("" si no se ha podido
+# calcular). Las deja comprobar_fusion: SHA, el commit fusionado.
 
 main() {
   leer_argumentos "$@"
@@ -50,12 +59,13 @@ main() {
     paso "1. issue-$N al día y con $RAMA (intento $intento)"
     issue_al_dia_con_desarrollo
     if [[ "$MODO" == verificar ]]; then solo_red_de_seguridad; exit 0; fi
+    (( intento > 1 )) || calcular_carpeta             # con el worktree ya creado
 
     paso "2. git merge --squash issue-$N en $RAMA: $MENSAJE"
     squash
 
     paso "3. Red de seguridad sobre $RAMA con el squash, antes del push"
-    factory/verificar.sh "$RAMA" "$LOGS/verificar.log" \
+    red "$RAMA" \
       || { deshacer; parar "$E_VERIFICAR" "la red de seguridad falla (salida en $LOGS/verificar.log). No se ha subido nada"; }
 
     paso "4. Push de $RAMA"
@@ -83,7 +93,39 @@ preparar() {
   MENSAJE="feat(#$N): $(github issue title "$N")"
   WT="$(ruta_worktree "$N")"
   LOGS=".factory/issue-$N"; mkdir -p "$LOGS"
-  readonly MENSAJE WT LOGS
+  # Como cerrar.sh corre con set -u, FACTORY_VUELTA se lee siempre con :-
+  DENTRO=false; VUELTA=""
+  if [[ -n "${FACTORY_VUELTA:-}" ]]; then DENTRO=true; fi
+  if [[ "${FACTORY_VUELTA:-}" =~ ^[0-9]+$ ]]; then VUELTA="$FACTORY_VUELTA"; fi
+  if [[ -z "$VUELTA" ]]; then
+    VUELTA="$(siguiente_vuelta "$N")" || { VUELTA=1; aviso "telemetría: no se puede leer el jsonl del issue; vuelta 1"; }
+    [[ "$VUELTA" =~ ^[0-9]+$ ]] || VUELTA=1
+  fi
+  CARPETA=""
+  readonly MENSAJE WT LOGS VUELTA DENTRO
+}
+
+# La carpeta de planes del issue, una sola vez y con el worktree delante. Solo la
+# usa la telemetría: si no se puede calcular, se sigue sin ella.
+calcular_carpeta() {
+  CARPETA="$(carpeta_issue "$WT")" \
+    || { CARPETA=""; aviso "telemetría: no se puede calcular la carpeta de planes del issue; el jsonl no se copia"; }
+}
+
+# red RAMA: la red de seguridad sobre RAMA y su línea en la telemetría. Sale con
+# el código de verificar.sh. Se llama con ||: cada paso se comprueba a mano.
+red() {
+  local ini fin rc=0
+  ini="$(ahora_ms)" || ini=""
+  factory/verificar.sh "$1" "$LOGS/verificar.log" || rc=$?
+  fin="$(ahora_ms)" || fin=""
+  if [[ -n "$ini" && -n "$fin" ]]; then
+    apuntar_red "$N" "$VUELTA" Respondido "$ini" "$((fin - ini))" "$rc" "$DENTRO" \
+      || aviso "telemetría: no se ha podido apuntar la red de seguridad"
+  else
+    aviso "telemetría: no se ha podido medir la red de seguridad"
+  fi
+  return "$rc"
 }
 
 # Paso 1: issue-N al día con GitHub y con la rama de desarrollo, en su worktree.
@@ -106,7 +148,7 @@ issue_al_dia_con_desarrollo() {
 # --verificar: la red de seguridad sobre issue-N, sin fusionar nada.
 solo_red_de_seguridad() {
   paso "Red de seguridad sobre issue-$N"
-  factory/verificar.sh "issue-$N" "$LOGS/verificar.log" || parar "$E_VERIFICAR" "la red de seguridad falla (salida en $LOGS/verificar.log)"
+  red "issue-$N" || parar "$E_VERIFICAR" "la red de seguridad falla (salida en $LOGS/verificar.log)"
   echo "Red de seguridad bien. No se ha fusionado nada (--verificar)."
 }
 
@@ -114,7 +156,27 @@ solo_red_de_seguridad() {
 squash() {
   git merge -q --ff-only "origin/$RAMA"
   git merge --squash -q "issue-$N" >/dev/null || { deshacer; falla "conflicto en el squash (no debería: issue-$N ya trae $RAMA)"; }
-  git commit -q -m "$MENSAJE" || { deshacer; falla "no hay nada que fusionar"; }
+  # Antes de copiar la telemetría: con el jsonl, siempre habría algo
+  if git diff --cached --quiet; then deshacer; falla "no hay nada que fusionar"; fi
+  copiar_telemetria || aviso "telemetría: no se ha podido copiar el jsonl a $CARPETA; se fusiona sin él"
+  git commit -q -m "$MENSAJE" || { deshacer; falla "no se puede hacer el commit del squash"; }
+}
+
+# El jsonl de .factory/ a la carpeta de planes, en el índice: va en el commit del
+# squash. Si falla, el fichero se queda como lo ha traído el squash (un fichero
+# suelto dejaría la carpeta principal con cambios). Se llama con ||.
+copiar_telemetria() {
+  local origen="$LOGS/telemetria.jsonl" destino
+  [[ -n "$CARPETA" && -f "$origen" ]] || return 0
+  destino="$CARPETA/telemetria.jsonl"
+  if mkdir -p "$CARPETA" && cp "$origen" "$destino" && git add -- "$destino"; then return 0; fi
+  if git cat-file -e "HEAD:$destino" 2>/dev/null; then
+    git checkout -q HEAD -- "$destino" || true      # un rm borraría la del cierre anterior
+  else
+    git rm -q --cached --ignore-unmatch -- "$destino" >/dev/null 2>&1 || true
+    rm -f "$destino" || true
+  fi
+  return 1
 }
 
 # Paso 4: sale con 1 si el push se rechaza (alguien ha subido algo entre medias).
@@ -131,16 +193,22 @@ subir_desarrollo() {
 comprobar_fusion() {
   git fetch -q origin
   [[ "$(git rev-parse HEAD)" == "$(git rev-parse "origin/$RAMA")" ]] || falla "el push a $RAMA no ha llegado; no se cierra nada"
-  git diff --quiet "origin/$RAMA" "issue-$N" || falla "origin/$RAMA e issue-$N no coinciden después de la fusión; no se cierra nada"
+  # La copia del jsonl solo está en la rama de desarrollo
+  local excluir=()
+  if [[ -n "$CARPETA" ]]; then excluir=(":(exclude)$CARPETA/telemetria.jsonl"); fi
+  git diff --quiet "origin/$RAMA" "issue-$N" -- . "${excluir[@]}" || falla "origin/$RAMA e issue-$N no coinciden después de la fusión; no se cierra nada"
   SHA="$(git rev-parse --short HEAD)"; readonly SHA
 }
 
 # Paso 6: lo único que no se hace hasta que la fusión está comprobada.
 cerrar_y_limpiar() {
+  local tablas; tablas="$(bloque_telemetria)"
   github issue close "$N" "<!-- factory -->
 ### Cerrado
 - **Fusionado en \`$RAMA\`**: $SHA $MENSAJE
-- **Red de seguridad** (\`factory.verificar\`, en un clon limpio, antes del push): bien."
+- **Red de seguridad** (\`factory.verificar\`, en un clon limpio, antes del push): bien.
+
+$tablas"
   limpiar
   empujar . --delete "issue-$N"
 }
@@ -149,11 +217,26 @@ cerrar_y_limpiar() {
 descartar() {
   paso "Cerrar el issue $N sin fusionar"
   [[ ! -d "$WT" || -z "$(git -C "$WT" status --porcelain)" ]] || falla "el worktree $WT tiene cambios sin commit"
+  calcular_carpeta
+  local tablas; tablas="$(bloque_telemetria)"
   github issue close "$N" --not-planned "<!-- factory -->
 ### Cerrado sin fusionar
-- La persona ha pedido cerrarlo sin fusionar. La rama \`issue-$N\` se conserva en GitHub."
+- La persona ha pedido cerrarlo sin fusionar. La rama \`issue-$N\` se conserva en GitHub.
+
+$tablas"
   limpiar
   echo "Issue $N cerrado sin fusionar; origin/issue-$N se conserva"
+}
+
+# El bloque de telemetría para «Cerrado» o, si no se puede generar, la marca con
+# un aviso (así el bucle puede cambiarlo después). Nunca falla.
+bloque_telemetria() {
+  local t
+  if t="$(factory/telemetria.sh "$N" "$CARPETA" 2>/dev/null)" && [[ "$t" == "<!-- factory:telemetria -->"* ]]; then
+    echo "$t"; return 0
+  fi
+  aviso "telemetría: no se han podido generar las tablas"
+  printf '%s\n%s\n' '<!-- factory:telemetria -->' '_(No se ha podido generar la telemetría.)_'
 }
 
 # Tarjeta a Hecho y fuera el worktree, la rama local y el sandbox.
@@ -185,6 +268,8 @@ uso() { ayuda >&2; exit 2; }
 readonly E_CONFLICTO=3 E_VERIFICAR=4
 # parar CÓDIGO MENSAJE: como falla, pero con un código de salida propio.
 parar() { local c="$1"; shift; echo "ERROR: $*" >&2; exit "$c"; }
+# Algo que no para el cierre (la telemetría). Nunca después de la última línea.
+aviso() { echo "AVISO: $*" >&2; }
 
 # Deja la rama de desarrollo local como en el remoto (deshace el squash).
 deshacer() { git reset -q --hard "origin/$RAMA"; }

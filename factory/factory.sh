@@ -33,12 +33,14 @@ readonly LOG="$ESTADO/factory.log"
 # TABLERO, DUENO, REPO). En minúsculas, el estado de la vuelta:
 #   N                     el issue en el que está ("" si ninguno)
 #   wt, sb, ts, carpeta   su worktree, su sandbox, la hora de la vuelta y su carpeta de planes
+#   vuelta_n              el número de vuelta del issue, para la telemetría (preparar_vuelta)
 #   actual, fase, motivo  la columna de antes, la fase que toca y por qué (decidir_fase)
 #   antes                 el commit del sandbox antes del skill (trabajar_fase)
 #   en_humano             1 si traer_desarrollo lo ha pasado a Humano
 #   tipo, no_cuadra       la ronda de la vuelta de respuesta y, si no vale, por qué (recoger_respuestas)
 #   skill_en_marcha       el sandbox con un skill corriendo, para pararlo al salir
 #   puede_escribir        caché de autor_de_confianza
+#   ses_*                 la última sesión de Claude (lanzar_claude)
 N=""; skill_en_marcha=""
 
 # =================================================================================
@@ -246,7 +248,8 @@ autor_de_confianza() {
 
 # Demasiadas vueltas seguidas en el mismo issue: se apunta como duda y a Humano.
 parar_por_tope() {
-  preparar_vuelta; carpeta="$(carpeta_issue)"
+  preparar_vuelta
+  carpeta="$(carpeta_issue "$wt")" || falla "no se puede calcular la carpeta de planes del issue"
   apuntar_duda "$TOPE vueltas seguidas sin terminar" \
     "el bucle ha hecho $TOPE vueltas seguidas en este issue sin llegar a Terminado. Ver notas.md y los últimos informes." \
     "revisar las notas y los últimos informes: si se ve avance, seguir; si se repite lo mismo, cambiar el plan." \
@@ -275,7 +278,7 @@ preparar_rama_y_worktree() {
     [[ -z "$(git -C "$wt" status --porcelain)" ]] || falla "el worktree $wt tiene cambios sin commit"
     git -C "$wt" merge -q --ff-only "origin/issue-$N" 2>/dev/null || true
   fi
-  carpeta="$(carpeta_issue)"
+  carpeta="$(carpeta_issue "$wt")" || falla "no se puede calcular la carpeta de planes del issue"
 }
 
 # Trae la rama de desarrollo a issue-N. Sin conflictos, en el worktree del host
@@ -300,9 +303,11 @@ resolver_conflicto_en_sandbox() {
   en_sandbox "git fetch -q origin $RAMA && git merge -q --no-edit origin/$RAMA" >/dev/null 2>&1 || true
   log "Conflicto al traer $RAMA: lanzando /do-factory-fusionar"
   skill_en_marcha="$sb"
-  sandbox sandbox exec --timeout "$T_FUSIONAR" "$sb" claude -p "/do-factory-fusionar $carpeta" --dangerously-skip-permissions \
-    < /dev/null > "$SES/$ts-$N-fusionar.txt" 2>&1 || true
+  lanzar_claude fusionar - sandbox sandbox exec --timeout "$T_FUSIONAR" "$sb" \
+    claude -p "/do-factory-fusionar $carpeta" --dangerously-skip-permissions --output-format json
   skill_en_marcha=""
+  log "do-factory-fusionar terminó con $ses_rc ($(ficheros_sesion))"
+  apuntar_sesion Fusionando fusionar sandbox || true
   if en_sandbox "! git rev-parse -q --verify MERGE_HEAD >/dev/null && git merge-base --is-ancestor origin/$RAMA HEAD"; then
     log "Conflicto resuelto por do-factory-fusionar"
     sandbox repo push "$sb" "issue-$N" || falla "$(texto_push_fallido)"
@@ -322,19 +327,22 @@ resolver_conflicto_en_sandbox() {
 decidir_fase() {
   actual="$(kanban item get "$REPO" "$N" Status)"; actual="${actual:-Pendiente}"
   log "siguiente-fase ($carpeta, ahora en $actual)"
-  local salida="$SES/$ts-$N-siguiente-fase.txt" rc
-  set +e
-  (cd "$wt" && timeout "$T_SIGUIENTE" claude -p "/do-factory-siguiente-fase $carpeta $actual" --model sonnet \
+  lanzar_claude siguiente-fase "$wt" timeout "$T_SIGUIENTE" \
+    claude -p "/do-factory-siguiente-fase $carpeta $actual" --model sonnet --output-format json \
     --permission-mode default --strict-mcp-config --tools "Read,Grep,Glob,Bash,Edit,Write,Agent,Skill" \
     --allowedTools "Read" "Grep" "Glob" "Agent" "Skill" "Edit(/agents_plans/**)" \
       "Bash(git log:*)" "Bash(git show:*)" "Bash(git diff:*)" "Bash(git status:*)" "Bash(git branch:*)" \
       "Bash(git add:*)" "Bash(git commit:*)" "Bash(gh issue view:*)" "Bash(gh api:*)" "Bash(gh repo view:*)" \
-      "Bash(factory/planes-desfasados.sh:*)" < /dev/null > "$salida" 2>&1)
-  rc=$?; set -e
-  (( rc == 0 )) || falla "siguiente-fase ha salido con $rc (salida en $salida)"
-  fase="$(grep -E '^FASE: ' "$salida" | tail -1 | sed 's/^FASE: //; s/[*` ]*$//' || true)"
-  motivo="$(grep -E '^MOTIVO: ' "$salida" | tail -1 | sed 's/^MOTIVO: //' || true)"
-  [[ -n "$fase" ]] || falla "siguiente-fase no ha devuelto línea FASE (salida en $salida)"
+      "Bash(factory/planes-desfasados.sh:*)"
+  fase="$(grep -E '^FASE: ' "$ses_txt" 2>/dev/null | tail -1 | sed 's/^FASE: //; s/[*` ]*$//' || true)"
+  motivo="$(grep -E '^MOTIVO: ' "$ses_txt" 2>/dev/null | tail -1 | sed 's/^MOTIVO: //' || true)"
+  # La fase de su línea: la que ha elegido o, si ha fallado, Error
+  local fase_linea="$fase" sin=""
+  fase_conocida "$fase" || sin="sin FASE"
+  if (( ses_rc != 0 )) || [[ -n "$sin" ]]; then fase_linea="Error"; fi
+  (( SECO )) || apuntar_sesion "$fase_linea" siguiente-fase host "$sin" || true
+  (( ses_rc == 0 )) || falla "siguiente-fase ha salido con $ses_rc ($(ficheros_sesion))"
+  [[ -n "$fase" ]] || falla "siguiente-fase no ha devuelto línea FASE ($(ficheros_sesion))"
   log "FASE: $fase — $motivo"
 }
 
@@ -385,10 +393,11 @@ recoger_respuestas() {
 # host, con una lista cerrada de permisos. Para el bucle si la sesión falla o no
 # devuelve la línea HUMANO.
 aplicar_respuestas() {
-  local f="$1" salida="$SES/$ts-$N-$tipo-respuestas.txt" rc linea
+  local f="$1" linea sin="" estado
   log "Lanzando /do-factory-$tipo --respuestas"
-  set +e
-  (cd "$wt" && timeout "$T_RESPUESTA" claude -p "/do-factory-$tipo --respuestas $f" \
+  # FACTORY_VUELTA llega al Bash de la sesión: cerrar.sh la usa para su telemetría
+  lanzar_claude "$tipo-respuestas" "$wt" env FACTORY_VUELTA="$vuelta_n" timeout "$T_RESPUESTA" \
+    claude -p "/do-factory-$tipo --respuestas $f" --output-format json \
     --permission-mode default --strict-mcp-config --tools "Read,Grep,Glob,Bash,Edit,Write" \
     --allowedTools "Read" "Grep" "Glob" "Edit(/agents_plans/**)" "Edit(/.factory/**)" \
       "Bash(git log:*)" "Bash(git show:*)" "Bash(git diff:*)" "Bash(git status:*)" "Bash(git rev-parse:*)" \
@@ -398,14 +407,23 @@ aplicar_respuestas() {
       "Bash(gh api repos/{owner}/{repo}/issues/$N/comments:*)" \
       "Bash(factory/tablero.sh --columna $N)" "Bash(factory/tablero.sh --mover $N Pendiente)" \
       "Bash(factory/tablero.sh --mover $N Humano)" \
-      "Bash(factory/cerrar.sh $N)" "Bash(factory/cerrar.sh $N --descartar)" \
-    < /dev/null > "$salida" 2>&1)
-  rc=$?; set -e
-  (( rc == 0 )) || falla "/do-factory-$tipo --respuestas ha salido con $rc (salida en $salida)"
+      "Bash(factory/cerrar.sh $N)" "Bash(factory/cerrar.sh $N --descartar)"
   # shellcheck disable=SC2016  # las comillas invertidas son del markdown, no de bash
-  linea="$(awk 'NF { l = $0 } END { print l }' "$salida" | sed 's/^[*` ]*//; s/[*` ]*$//')"
-  [[ "$linea" =~ ^HUMANO:\ (Pendiente|Humano|Cerrado)$ ]] \
-    || falla "/do-factory-$tipo --respuestas no ha terminado con la línea HUMANO (salida en $salida)"
+  linea="$(awk 'NF { l = $0 } END { print l }' "$ses_txt" 2>/dev/null | sed 's/^[*` ]*//; s/[*` ]*$//' || true)"
+  [[ "$linea" =~ ^HUMANO:\ (Pendiente|Humano|Cerrado)$ ]] || sin="sin HUMANO"
+  apuntar_sesion Respondido "$tipo-respuestas" host "$sin" || true
+  # Si el issue ha quedado cerrado, «Cerrado» se completa con esta sesión, aunque
+  # la sesión haya acabado mal (cerrar.sh le borra la carpeta en la que corre).
+  estado="$(github issue state "$N" 2>/dev/null || true)"
+  if [[ -z "$estado" ]]; then
+    log "telemetría: no se puede leer el estado del issue; no se completa «Cerrado»"
+  elif [[ "$estado" == CLOSED ]]; then
+    [[ "$linea" == "HUMANO: Cerrado" ]] \
+      || log "AVISO: el issue está cerrado, pero la sesión no ha terminado con HUMANO: Cerrado (${linea:-sin línea})"
+    completar_cerrado || log "telemetría: no se ha podido completar «Cerrado» con la sesión de respuesta"
+  fi
+  (( ses_rc == 0 )) || falla "/do-factory-$tipo --respuestas ha salido con $ses_rc ($(ficheros_sesion))"
+  [[ -z "$sin" ]] || falla "/do-factory-$tipo --respuestas no ha terminado con la línea HUMANO ($(ficheros_sesion))"
   log "Vuelta de respuesta terminada: $linea"
 }
 
@@ -420,8 +438,17 @@ informar_dry_run() {
 # siguiente irá a Depurando con la salida).
 verificar_y_entregar() {
   log "Terminado: red de seguridad sobre issue-$N"
-  local vlog=".factory/issue-$N/verificar.log" corto; corto="$(git rev-parse --short "issue-$N")"
-  if factory/verificar.sh "issue-$N" "$vlog" >/dev/null 2>&1; then
+  local vlog=".factory/issue-$N/verificar.log" corto ini fin rc=0; corto="$(git rev-parse --short "issue-$N")"
+  ini="$(ahora_ms)" || ini=""
+  factory/verificar.sh "issue-$N" "$vlog" >/dev/null 2>&1 || rc=$?
+  fin="$(ahora_ms)" || fin=""
+  if [[ -n "$ini" && -n "$fin" ]]; then
+    apuntar_red "$N" "$vuelta_n" Terminado "$ini" "$((fin - ini))" "$rc" false \
+      || log "telemetría: no se ha podido apuntar la red de seguridad"
+  else
+    log "telemetría: no se ha podido medir la red de seguridad"
+  fi
+  if (( rc == 0 )); then
     comentar "$(texto_verificacion "$corto" bien)"
     a_humano cerrar "Terminado: falta tu revisión" "$(texto_terminado)"
   else
@@ -432,19 +459,20 @@ verificar_y_entregar() {
 
 # El skill de la fase, en el sandbox del issue: una unidad de trabajo.
 trabajar_fase() {
-  local skill rc t0
+  local skill
   skill="$(skill_de "$fase")"
   [[ -n "$skill" ]] || falla "siguiente-fase devuelve una fase que no existe: $fase"
   [[ "$fase" != "$actual" ]] && mover "$fase"
   asegurar_sandbox
   antes="$(sandbox sandbox exec "$sb" git rev-parse HEAD)"
-  log "Lanzando /$skill"; t0=$(date +%s)
-  set +e; skill_en_marcha="$sb"
-  sandbox sandbox exec --timeout "$T_FASE" "$sb" claude -p "/$skill $carpeta \"${motivo//\"/\'}\"" --dangerously-skip-permissions \
-    < /dev/null > "$SES/$ts-$N-$skill.txt" 2>&1
-  rc=$?; skill_en_marcha=""; set -e
-  log "/$skill terminó con $rc en $(( ($(date +%s)-t0)/60 )) min (salida en $SES/$ts-$N-$skill.txt)"
-  (( rc == 0 )) || falla "/$skill ha fallado con $rc"
+  log "Lanzando /$skill"
+  skill_en_marcha="$sb"
+  lanzar_claude "$skill" - sandbox sandbox exec --timeout "$T_FASE" "$sb" \
+    claude -p "/$skill $carpeta \"${motivo//\"/\'}\"" --dangerously-skip-permissions --output-format json
+  skill_en_marcha=""
+  log "/$skill terminó con $ses_rc en $(( ${ses_duracion_ms:-0} / 60000 )) min ($(ficheros_sesion))"
+  apuntar_sesion "$fase" "$skill" sandbox || true
+  (( ses_rc == 0 )) || falla "/$skill ha fallado con $ses_rc"
 }
 
 # Lo que haya dejado el skill: los cambios sin commit van a un commit aparte, y
@@ -665,22 +693,131 @@ skill_de() {
   echo "do-factory-fase-$(slug "$1")"
 }
 
-# Sin acentos, en minúsculas y con guiones.
-slug() { iconv -f utf8 -t ascii//TRANSLIT <<<"$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g'; }
+# Si FASE es una que puede devolver siguiente-fase: una de factory.fases, Humano,
+# Terminado o Error.
+fase_conocida() { [[ "$1" =~ ^(Humano|Terminado|Error)$ || -n "$1" && -n "$(skill_de "$1")" ]]; }
 
-# Las variables de la vuelta del issue N.
+# Las variables de la vuelta del issue N. El número de vuelta se calcula una
+# sola vez: todas las sesiones de la vuelta llevan el mismo.
 preparar_vuelta() {
   sb="issue-$N"; wt="$(ruta_worktree "$N")"; ts="$(date +%Y%m%d-%H%M%S)"
+  vuelta_n="$(siguiente_vuelta "$N")" || vuelta_n=1
+  [[ "$vuelta_n" =~ ^[0-9]+$ ]] || vuelta_n=1
 }
 
-# La carpeta de planes del issue: la que haya en el worktree o, si no hay, la que
-# sale del título (sin acentos, en minúsculas y con guiones).
-carpeta_issue() {
-  local d
-  for d in "$wt"/agents_plans/"$N"-*/; do
-    [[ -d "$d" ]] && { d="${d%/}"; echo "agents_plans/${d##*/}"; return 0; }
-  done
-  echo "agents_plans/$N-$(slug "$(github issue title "$N")")"
+# --- Las sesiones de Claude y su telemetría --------------------------------------
+# lanzar_claude NOMBRE DIR ORDEN...: lanza ORDEN... (entera: timeout o sandbox
+# exec, claude -p y --output-format json) en DIR ("-": sin cambiar de carpeta),
+# con stdout en $SES/$ts-$N-NOMBRE.json y stderr en .err. Del último objeto
+# type == "result" de stdout (suelto o en un array), su .result va al .txt; si no
+# hay, el .json entero. Deja en globales:
+#   ses_rc                         el código de salida (124: timeout)
+#   ses_inicio, ses_inicio_ms      la fecha de inicio y sus milisegundos (de la misma lectura del reloj)
+#   ses_duracion_ms                lo que ha esperado el bucle
+#   ses_json, ses_err, ses_txt     los ficheros
+#   ses_obj                        el objeto "result" ("" si no hay)
+# Nunca para el bucle. Se llama sin $(...) (se perderían las globales) y sin ||.
+lanzar_claude() {
+  local nombre="$1" dir="$2" fin=""; shift 2
+  ses_rc=0; ses_inicio=""; ses_inicio_ms=""; ses_duracion_ms=""; ses_obj=""
+  ses_json="$SES/$ts-$N-$nombre.json"; ses_err="$SES/$ts-$N-$nombre.err"; ses_txt="$SES/$ts-$N-$nombre.txt"
+  ses_inicio_ms="$(ahora_ms)" || ses_inicio_ms=""
+  if [[ -n "$ses_inicio_ms" ]]; then ses_inicio="$(fecha_de_ms "$ses_inicio_ms")" || ses_inicio=""; fi
+  # Con "-" no hay cd: cd - iría a $OLDPWD. Con DIR, && como antes: si el cd
+  # falla, no se lanza nada (en la subshell no actúa set -e, está antes de un ||).
+  if [[ "$dir" == - ]]; then
+    "$@" < /dev/null > "$ses_json" 2> "$ses_err" || ses_rc=$?
+  else
+    (cd "$dir" && "$@") < /dev/null > "$ses_json" 2> "$ses_err" || ses_rc=$?
+  fi
+  fin="$(ahora_ms)" || fin=""
+  if [[ -n "$ses_inicio_ms" && -n "$ses_inicio" && -n "$fin" ]]; then
+    ses_duracion_ms=$(( fin - ses_inicio_ms ))
+  else
+    ses_inicio_ms=""                                # apuntar_sesion no apuntará nada
+  fi
+  ses_obj="$(jq -cR 'fromjson? | (if type == "array" then .[] else . end) | objects | select(.type == "result")' \
+    < "$ses_json" 2>/dev/null | tail -1)" || ses_obj=""
+  if [[ -n "$ses_obj" ]]; then
+    jq -r '.result // empty' <<<"$ses_obj" > "$ses_txt" 2>/dev/null || true
+  else
+    cat "$ses_json" > "$ses_txt" 2>/dev/null || true
+  fi
+}
+
+# Los ficheros de la última sesión, para los mensajes.
+ficheros_sesion() {
+  local s="salida en $ses_txt y $ses_json"
+  if [[ -s "$ses_err" ]]; then s+=", errores en $ses_err"; fi
+  echo "$s"
+}
+
+# apuntar_sesion FASE SESION DONDE [SALIDA]: la línea de la última sesión en el
+# jsonl del issue (formatos.md, «Telemetría»). SALIDA es lo que ha visto quien
+# parsea ("sin FASE", "sin HUMANO"; vacío si la salida vale): solo cuenta si el
+# subtype es success. Nunca para el bucle: se llama con || true y cada paso que
+# falla se apunta en el log.
+apuntar_sesion() {
+  local fase="$1" sesion="$2" donde="$3" salida="${4:-}" linea
+  [[ -n "$ses_inicio_ms" ]] || { log "telemetría: no se apunta $sesion: no se ha podido medir"; return 0; }
+  # El objeto, por stdin: vacío no vale para --argjson, y puede ser grande
+  linea="$(jq -c --argjson issue "$N" --argjson vuelta "$vuelta_n" --arg fase "$fase" --arg sesion "$sesion" \
+      --arg donde "$donde" --arg fecha "$ses_inicio" --argjson inicio "$ses_inicio_ms" \
+      --argjson dur "$ses_duracion_ms" --argjson rc "$ses_rc" --arg salida "$salida" '
+    (if type == "object" then . else null end) as $o
+    | ($o.subtype // null) as $st
+    | (if $rc == 124 then "timeout"
+       elif $o == null then "sin JSON"
+       elif $st != "success" then ($st // "sin subtype")
+       elif $salida != "" then $salida
+       else "success" end) as $res
+    | {fecha: $fecha, inicio_ms: $inicio, issue: $issue, vuelta: $vuelta, fase: $fase,
+       sesion: $sesion, donde: $donde, session_id: ($o.session_id // null),
+       rc: $rc, resultado: $res,
+       error: ($o == null or $res == "timeout" or ($salida != "" and $res == $salida) or $o.is_error == true),
+       duracion_ms: $dur, duracion_claude_ms: ($o.duration_ms // null), duracion_api_ms: ($o.duration_api_ms // null),
+       turnos: ($o.num_turns // null),
+       tokens: (if $o == null then null else
+         {entrada: ($o.usage.input_tokens // null), salida: ($o.usage.output_tokens // null),
+          cache_leida: ($o.usage.cache_read_input_tokens // null),
+          cache_escrita: ($o.usage.cache_creation_input_tokens // null),
+          razonamiento: ($o.usage.output_tokens_details.thinking_tokens // null)} end),
+       modelos: (if ($o.modelUsage | type) == "object" then
+         ($o.modelUsage | map_values({coste_usd: (.costUSD // null), entrada: (.inputTokens // null),
+           salida: (.outputTokens // null), cache_leida: (.cacheReadInputTokens // null),
+           cache_escrita: (.cacheCreationInputTokens // null)})) else null end),
+       coste_usd: ($o.total_cost_usd // null),
+       subagentes: ($o.subagent_stats.spawned // null),
+       permisos_denegados: (if ($o.permission_denials | type) == "array" then ($o.permission_denials | length) else null end)}
+  ' <<<"${ses_obj:-null}")" || { log "telemetría: no se puede armar la línea de $sesion"; return 0; }
+  anadir_linea "$N" "$linea" || { log "telemetría: no se puede escribir la línea de $sesion"; return 0; }
+}
+
+# Después de una sesión de respuesta que ha cerrado el issue: vuelve a generar
+# el bloque de telemetría (ya con esa sesión) y lo cambia en el comentario
+# «Cerrado» que ha publicado cerrar.sh. Se llama con ||, así que cada paso se
+# comprueba a mano: si algo falla, el comentario se queda como estaba.
+completar_cerrado() {
+  local comentarios c num bloque nuevo
+  [[ -n "$ses_inicio_ms" ]] || return 1
+  comentarios="$(github comment ls "$N")" || return 1
+  # El último «Cerrado» de la fábrica creado después de empezar la sesión
+  c="$(jq -sc --arg d "$DUENO" --argjson ms "$ses_inicio_ms" '
+    [.[] | .body |= gsub("\r"; "")
+     | select(.author == $d and (.body | startswith("<!-- factory -->\n### Cerrado"))
+              and ((.date | fromdateiso8601) >= ($ms / 1000 | floor)))] | last // empty' <<<"$comentarios")" \
+    || return 1
+  [[ -n "$c" ]] || { log "telemetría: no hay un comentario «Cerrado» de esta sesión"; return 1; }
+  num="$(jq -r '.num' <<<"$c")" || return 1
+  [[ "$num" =~ ^[0-9]+$ ]] || return 1
+  bloque="$(factory/telemetria.sh "$N" "$carpeta")" || return 1
+  [[ "$bloque" == "<!-- factory:telemetria -->"* ]] || return 1
+  # Desde la marca hasta el final, el bloque nuevo; sin marca, al final
+  nuevo="$(jq -r --arg b "$bloque" '(.body | split("<!-- factory:telemetria -->")[0] | sub("\\s+$"; "")) + "\n\n" + $b' <<<"$c")" \
+    || return 1
+  [[ "$nuevo" == "<!-- factory -->"$'\n'"### Cerrado"* && "$nuevo" == *"<!-- factory:telemetria -->"* ]] || return 1
+  github comment edit "$num" <<<"$nuevo" || return 1
+  log "telemetría: «Cerrado» completado con la sesión de respuesta"
 }
 
 # --- Log y parada ----------------------------------------------------------------

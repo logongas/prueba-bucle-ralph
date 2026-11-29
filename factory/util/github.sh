@@ -90,7 +90,11 @@ comment() {
       gh api "repos/{owner}/{repo}/issues/$n/comments" --paginate --jq '.[]' \
         | jq -c --arg a "$author" --arg p "$prefix" \
             'select(($a == "" or .user.login == $a) and (.body | startswith($p)))
-             | {id: .node_id, url: .html_url, date: .created_at, author: .user.login, body}' ;;
+             | {id: .node_id, num: .id, url: .html_url, date: .created_at, author: .user.login, body}' ;;
+    edit) [[ "${1:-}" =~ ^[0-9]+$ ]] || usage "not a comment number: ${1:-}"
+      local body; body="$(cat)"
+      [[ -n "$body" ]] || usage "the comment is empty (it is read from stdin)"
+      gh api -X PATCH "repos/{owner}/{repo}/issues/comments/$1" -F body=@- <<<"$body" >/dev/null ;;
     editors) [[ -n "${1:-}" ]] || usage "missing the comment id"
       # Every saved version of the comment (the original one too, once it has
       # been edited). A deleted account has no login: it comes out as "ghost".
@@ -170,7 +174,10 @@ help_comment() {
 factory/util/github.sh comment add N                     add a comment; the body is read from stdin
 factory/util/github.sh comment ls N [--author LOGIN] [--prefix TEXT]
                                                  one JSON line per comment, oldest first:
-                                                 {"id":"...","url":"...","date":"...","author":"...","body":"..."}
+                                                 {"id":"...","num":N,"url":"...","date":"...","author":"...","body":"..."}
+                                                 (id is the node id; num, the numeric id)
+factory/util/github.sh comment edit NUM                  replace the body of the comment with numeric id
+                                                 NUM (the "num" of comment ls); read from stdin
 factory/util/github.sh comment editors ID                the logins that have edited the comment with
                                                  node id ID (the "id" of comment ls), one per
                                                  line; nothing if it has never been edited

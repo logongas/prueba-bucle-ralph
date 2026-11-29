@@ -7,9 +7,10 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 | Fichero | Para qué |
 | --- | --- |
 | `contrato.md` | Lo que comparten los skills de fase: qué leen al empezar, cómo trabajan y qué hacen al terminar |
-| `formatos.md` | Los formatos fijos: carpeta del issue, planes, `progreso.md`, `cambios-plan.md`, `dudas.md`, `notas.md`, commit, informe de vuelta, comentarios de Humano y respuestas desde GitHub |
+| `formatos.md` | Los formatos fijos: carpeta del issue, planes, `progreso.md`, `cambios-plan.md`, `dudas.md`, `notas.md`, commit, informe de vuelta, comentarios de Humano, respuestas desde GitHub y telemetría |
 | `verificar.sh <rama> <log>` | Red de seguridad: todas las pruebas de `factory.verificar` sobre una rama local, en un sandbox nuevo (un clon limpio) |
-| `cerrar.sh N [--verificar \| --descartar]` | Cierra un issue revisado: trae la rama de desarrollo, hace el `git merge --squash`, pasa la red de seguridad **antes del push**, sube, cierra el issue y borra su rama y su worktree. Sale con 3 si hay conflicto y con 4 si falla la red de seguridad. Con `--descartar`, lo cierra sin fusionar («not planned») y conserva la rama remota. Lo lanzan `/do-factory-cerrar` y `/do-factory-dudas` |
+| `cerrar.sh N [--verificar \| --descartar]` | Cierra un issue revisado: trae la rama de desarrollo, hace el `git merge --squash` (con la copia de la telemetría), pasa la red de seguridad **antes del push**, sube, cierra el issue con las tablas de telemetría y borra su rama y su worktree. Sale con 3 si hay conflicto y con 4 si falla la red de seguridad. Con `--descartar`, lo cierra sin fusionar («not planned») y conserva la rama remota. Lo lanzan `/do-factory-cerrar` y `/do-factory-dudas` |
+| `telemetria.sh N [CARPETA]` | El bloque de telemetría del comentario «Cerrado»: tablas por sesión y por fase, con totales (ver [Telemetría](#telemetría)) |
 | `planes-desfasados.sh <carpeta>` | Qué planes de un issue están desfasados respecto a su source (`revisado-contra`) |
 | `tablero.sh` | Crea, comprueba y mueve tarjetas del tablero (ver [Tablero](#tablero)) |
 | `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
@@ -165,6 +166,19 @@ Lo demás lo deniega Claude Code, no el bucle: con `--permission-mode default` y
 
 Al cerrar, `cerrar.sh` borra el worktree en el que corre la sesión: Claude Code da entonces `Exit code 1` por su propio `pwd`, aunque el script haya ido bien. Lo que vale es la última línea del script.
 
+## Telemetría
+
+Cada sesión de Claude que lanza el bucle, y cada red de seguridad, deja una línea en `.factory/issue-N/telemetria.jsonl`, en la carpeta principal: tokens, duración, turnos, coste estimado y modelo. Al cerrar, todo sale en el comentario «Cerrado» en dos tablas, por sesión y por fase. El formato de la línea y de las tablas está en `formatos.md`, «Telemetría».
+
+- **Dónde se escribe.** En el host, al acabar cada sesión: `lanzar_claude` la lanza con `--output-format json`, separa stdout (`.json`) y stderr (`.err`), y saca el texto final al `.txt` de siempre, que es lo que leen los `grep` de `FASE:` y `HUMANO:`. Después `apuntar_sesion` escribe la línea, y solo entonces el bucle para si la sesión ha ido mal: así también quedan las sesiones que lo paran. La red de seguridad la apuntan `verificar_y_entregar` y `cerrar.sh` (`apuntar_red`, en `lib/comun.sh`).
+- **Sin commits en `issue-N`.** Las rondas de Humano están atadas al `HEAD` de la rama y `siguiente-fase` interpreta cada commit: un commit de telemetría los rompería. El jsonl solo entra en git al cerrar, en el **mismo commit del squash**, como `agents_plans/N-slug/telemetria.jsonl` en la rama de desarrollo. `comprobar_fusion` no lo cuenta como diferencia entre la rama de desarrollo e `issue-N`. Tampoco hay telemetría en los comentarios durante las fases: solo en «Cerrado».
+- **El número de vuelta** se calcula al empezar cada vuelta (1 + el mayor del jsonl). `cerrar.sh` lo recibe del bucle en la variable de entorno `FACTORY_VUELTA`, que el bucle pone al lanzar la sesión de respuesta y que hereda su Bash; con ella sabe también que su red de seguridad corre dentro de esa sesión (`dentro_de_sesion: true`), y las tablas no la suman dos veces. A mano no está, y calcula el número él.
+- **Al cerrar desde el bucle**, `cerrar.sh` publica «Cerrado» con las tablas que hay hasta entonces y, al acabar la sesión de respuesta, el bucle apunta su línea y **edita** ese comentario (`completar_cerrado`) para que la incluya. Lo hace si el issue ha quedado cerrado, mire lo que mire la línea `HUMANO` (la sesión puede acabar mal después de cerrar, porque `cerrar.sh` le borra su carpeta). A mano, las tablas quedan sin la sesión de la persona.
+- **Nunca para nada.** Si no se puede escribir una línea, leer el jsonl, copiarlo, generar las tablas o editar el comentario, el bucle lo apunta en el log y `cerrar.sh` saca un `AVISO:` por stderr, y los dos siguen. Las líneas rotas del jsonl se saltan.
+- **`.factory/issue-N/` no se borra** al cerrar: si se reabre el issue, la numeración sigue y el segundo cierre sustituye la copia de la rama de desarrollo.
+
+Los ficheros de cada sesión quedan en `~/.local/state/factory/sesiones/`: `<ts>-<N>-<sesión>.json` (todo lo que devuelve claude, por si mañana hace falta otro campo), `.err` y `.txt` (el texto final).
+
 ## Plantilla
 
 ```bash
@@ -187,7 +201,7 @@ Todas siguen las mismas reglas: los datos van a stdout y los errores a stderr; l
 
 ## Funciones comunes de `lib/`
 
-`lib/comun.sh` tiene lo que comparten los scripts de la fábrica y que, a diferencia de `util/`, sí sabe de la fábrica: ir a la carpeta principal (aunque se lance desde un worktree), leer `agents.config.js`, la ruta del worktree de un issue, el push sin las líneas `remote:`, los envoltorios de las herramientas de `util/` y las tarjetas del tablero. Se carga con `source` y al cargarse no hace nada: solo define funciones.
+`lib/comun.sh` tiene lo que comparten los scripts de la fábrica y que, a diferencia de `util/`, sí sabe de la fábrica: ir a la carpeta principal (aunque se lance desde un worktree), leer `agents.config.js`, la ruta del worktree de un issue, el push sin las líneas `remote:`, los envoltorios de las herramientas de `util/`, las tarjetas del tablero, la carpeta de planes de un issue (`carpeta_issue`, `slug`) y lo que comparten el bucle y `cerrar.sh` para la telemetría (`siguiente_vuelta`, `anadir_linea`, `apuntar_red`). Se carga con `source` y al cargarse no hace nada: solo define funciones.
 
 Para decidir dónde va una función: si te la llevarías a otro proyecto, va a `util/` como herramienta ejecutable; si sabe de la fábrica y la usan dos scripts o más, va a `lib/`; si solo la usa un script, se queda en él.
 

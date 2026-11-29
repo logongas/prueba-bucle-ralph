@@ -18,10 +18,11 @@ En los ejemplos, `N` es el número del issue y `<carpeta>` la carpeta del issue 
 ├── progreso.md             qué está hecho
 ├── cambios-plan.md         planes que alguna fase ha visto que están mal
 ├── dudas.md                lo que tiene que decidir la persona
-└── notas.md                qué intentó cada vuelta
+├── notas.md                qué intentó cada vuelta
+└── telemetria.jsonl        lo que ha gastado cada sesión (solo en la rama de desarrollo, tras cerrar)
 ```
 
-Solo existen los ficheros que hacen falta: un issue recién empezado no tiene ninguno.
+Solo existen los ficheros que hacen falta: un issue recién empezado no tiene ninguno. `telemetria.jsonl` no es un plan: lo añade `cerrar.sh` en el commit del squash y ninguna fase lo toca (ver «Telemetría»).
 
 ## Los planes
 
@@ -184,6 +185,7 @@ Si falla, el issue no pasa a Humano: la vuelta siguiente irá a Depurando con es
 - Dentro del sandbox, cada uno tiene su propio clon, así que la carpeta es suya.
 - En el host, lo que llegue de un sandbox va a `.factory/issue-N/`: una carpeta por issue, para que dos bucles con issues distintos no se pisen.
 - No viaja con git: se copia con `sbx exec issue-N cat <ruta>`.
+- También guarda los ficheros de trabajo del host: `verificar.log`, `respuestas.md` y `telemetria.jsonl` (ver «Telemetría»). Al cerrar el issue, `.factory/issue-N/` no se borra.
 
 ## Los comentarios de Humano
 
@@ -284,6 +286,83 @@ Sin comentarios posteriores, la sección dice `Ninguno.`
   ```
 
   Si no está, o la sesión falla o se corta, el bucle se para.
+
+## Telemetría
+
+Lo que gasta cada sesión de Claude que lanza la fábrica, y cada red de seguridad, en `.factory/issue-N/telemetria.jsonl` (carpeta principal, fuera de git). Lo escribe el host al acabar cada sesión, también las que paran el bucle (timeout, `rc` ≠ 0, salida que no vale). **La fábrica no hace commits de telemetría en `issue-N`**: las rondas de Humano están atadas a su `HEAD` y `siguiente-fase` interpreta cada commit. El jsonl entra en git una sola vez, en el commit del squash (`<carpeta>/telemetria.jsonl` en la rama de desarrollo). Durante las fases no sale en ningún comentario: solo en «Cerrado».
+
+### Una línea por sesión
+
+Una línea JSON por sesión (aquí partida para leerla):
+
+```json
+{"fecha":"2026-11-29T19:24:01+01:00","inicio_ms":1795976641000,"issue":10,"vuelta":5,"fase":"Implementando",
+ "sesion":"do-factory-fase-implementando","donde":"sandbox","session_id":"47cea0c1-…",
+ "rc":0,"resultado":"success","error":false,"duracion_ms":400120,"duracion_claude_ms":398700,"duracion_api_ms":351800,"turnos":34,
+ "tokens":{"entrada":3870,"salida":11450,"cache_leida":1245000,"cache_escrita":64300,"razonamiento":2100},
+ "modelos":{"claude-opus-5-5":{"coste_usd":2.10,"entrada":3870,"salida":11450,"cache_leida":1245000,"cache_escrita":64300}},
+ "coste_usd":2.10,"subagentes":1,"permisos_denegados":0}
+```
+
+- **`fecha`** e **`inicio_ms`**: el inicio de la sesión, de la misma lectura del reloj. `fecha` es para leerla; `inicio_ms` para ordenar (la fecha lleva la zona horaria y, en el cambio de hora, como texto se ordenaría mal).
+- **`vuelta`**: 1 + el mayor `vuelta` del jsonl, calculado al empezar la vuelta. Todas las sesiones de una vuelta llevan el mismo; cuentan las vueltas normales y las de respuesta.
+- **`fase`**: la que eligió `siguiente-fase` (en su línea y en la del skill de fase); `Error` si `siguiente-fase` falla o devuelve una fase que no existe; `Fusionando` en la fusión con conflicto; `Humano` y `Terminado` en las vueltas que acaban ahí; `Respondido` en las vueltas de respuesta y en todo lo del cierre (también a mano).
+- **`sesion`** y **`donde`**:
+
+  | Sesión | `sesion` | `donde` |
+  | --- | --- | --- |
+  | `/do-factory-siguiente-fase` | `siguiente-fase` | `host` |
+  | `/do-factory-fusionar` | `fusionar` | `sandbox` |
+  | `/do-factory-fase-<fase>` | el nombre del skill: `do-factory-fase-implementando`… | `sandbox` |
+  | `/do-factory-<tipo> --respuestas` | `cerrar-respuestas`, `dudas-respuestas`, `conflictos-respuestas` | `host` |
+  | Red de seguridad | `red de seguridad` | `verificar` |
+
+- **`resultado`**, en este orden: `timeout` (`rc` 124); `sin JSON` (no hay objeto de resultado); el `subtype` de claude si no es `success` (`error_max_turns`…); `sin FASE` o `sin HUMANO` si claude acabó bien pero el bucle no encuentra la línea que necesita; si no, `success`. **`error`** es el `is_error` de claude, o `true` si no hay JSON, hay timeout o es `sin FASE`/`sin HUMANO`. **`rc`** va siempre.
+- **`duracion_ms`** es lo que ha esperado el bucle (medido en bash; en el sandbox incluye el arranque de `sbx exec`): siempre está. `duracion_claude_ms` y `duracion_api_ms` son los de claude.
+- **`modelos`**: todos los modelos de la sesión, subagentes incluidos, con su coste y sus tokens. El modelo principal (columna Modelo de la tabla) es el de más coste.
+- **`coste_usd`** es el `total_cost_usd` de claude: el **precio de lista de la API**, no lo que se paga con suscripción.
+- Un campo que no traiga el `claude` de esa máquina (el del sandbox puede ser otra versión) va a `null`. Sin JSON, la línea lleva lo que sabe el bucle (`duracion_ms`, `rc`, `resultado`) y lo demás a `null`.
+- **Red de seguridad**: `sesion: "red de seguridad"`, `donde: "verificar"`, `resultado: "bien"|"mal"`, `rc` de `verificar.sh` y los datos de Claude a `null`. Lleva además `dentro_de_sesion`: `true` si la lanzó `cerrar.sh` desde una sesión de respuesta del bucle (su duración ya está en la de esa sesión); `false` en la de `verificar_y_entregar` y en las del cierre a mano. Las líneas de sesión no lo llevan (cuenta como `false`).
+- Lo que lee el jsonl se salta las líneas que no son un objeto JSON (una escritura cortada, una edición a mano).
+- En `--dry-run` no se apunta nada. Si se mata el bucle a mitad de una sesión, esa sesión no deja línea.
+
+### El bloque de «Cerrado»
+
+`factory/telemetria.sh N CARPETA` lo genera; `cerrar.sh` lo pone al final de «### Cerrado» (o «### Cerrado sin fusionar»). Empieza **siempre** por la marca `<!-- factory:telemetria -->` en su propia línea: lo que va de la marca al final del comentario es el bloque, y así se puede cambiar entero. Si no se puede generar, el bloque es la marca y `_(No se ha podido generar la telemetría.)_`.
+
+```markdown
+<!-- factory:telemetria -->
+#### Telemetría por sesión
+
+| Vuelta | Fecha | Fase | Sesión | Modelo | Duración | Turnos | Entrada | Salida | Caché leída | Caché escrita | Coste* |
+| ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 29-11 19:19 | Planeando | siguiente-fase | sonnet-5-5 | 1 min 05 s | 8 | 1 100 | 2 050 | 160 000 | 20 100 | 0,18 $ |
+| 8 | 29-11 19:41 | Depurando | do-factory-fase-depurando (timeout) | — | 120 min 00 s | — | — | — | — | — | — |
+| 10 | 29-11 20:03 | Respondido | cerrar-respuestas | opus-5-5 | 4 min 20 s | 12 | 900 | 2 400 | 210 000 | 18 000 | 0,30 $ |
+| 10 | 29-11 20:04 | Respondido | red de seguridad (dentro de la sesión) | — | (2 min 30 s) | — | — | — | — | — | — |
+| **Total** | | | **22 sesiones** | | **50 min 35 s** | **211** | **26 000** | **74 550** | **6 100 000** | **402 000** | **12,59 $** |
+
+#### Telemetría por fase
+
+| Fase | Vueltas | Sesiones | Duración | Entrada | Salida | Coste* |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Planeando | 2 | 4 | 7 min 15 s | 5 800 | 15 100 | 2,06 $ |
+| Respondido | 1 | 2 | 4 min 20 s | 900 | 2 400 | 0,30 $ |
+| **Total** | **11** | **22** | **50 min 35 s** | **26 000** | **74 550** | **12,59 $** |
+
+Por modelo: opus-5-5 10,40 $ · sonnet-5-5 2,19 $
+
+\* Coste estimado con el precio de lista de la API; no es lo que se paga con suscripción.
+```
+
+- Una fila por sesión, ordenadas por `inicio_ms`. La fecha es la local, día-mes y hora.
+- Las filas que han ido mal (`error: true` o `rc` ≠ 0) llevan el resultado entre paréntesis en la columna Sesión: `(timeout)`, `(sin JSON)`, `(error_max_turns)`, `(sin FASE)`, `(sin HUMANO)`, `(mal)`; con `success`, `(rc N)` si el `rc` no es 0 o `(error)` si lo es.
+- Las redes de seguridad con `dentro_de_sesion: true` salen con «(dentro de la sesión)» y la duración entre paréntesis, y **no se suman** en ninguna duración; sí cuentan como sesión.
+- En la tabla por fase, el coste de `siguiente-fase` cuenta en la fase que eligió. Los totales de las dos tablas pueden no coincidir (una vuelta con Fusionando y Planeando cuenta como vuelta en las dos filas).
+- El modelo va sin el prefijo `claude-`. «Por modelo» suma el coste de cada modelo en todas las sesiones.
+- El bloque ocupa como mucho **60 000 bytes** (así el comentario no pasa de los 65 536 caracteres de GitHub, ni el argumento de `gh issue close -c` de 128 KiB). Si no cabe, la tabla por sesión pierde sus primeras filas, que se cambian por una fila «… N sesiones anteriores (en `<carpeta>/telemetria.jsonl`)»; los totales y la tabla por fase se hacen siempre con todas.
+
+Cuando cierra el bucle (una vuelta de respuesta cuya sesión lanza `cerrar.sh`), al acabar la sesión apunta su línea, vuelve a generar el bloque y **edita** el último «Cerrado» de la fábrica creado después del inicio de la sesión, desde la marca (o al final, si no la tiene). Lo hace si el issue ha quedado cerrado, aunque la sesión acabe mal. Si cierra la persona a mano, las tablas quedan sin su sesión, que es interactiva y no da datos. Las líneas de la sesión de cierre y de la red de seguridad del cierre no llegan a la copia de la rama de desarrollo (se copia en el squash, antes): solo están en «Cerrado» y en `.factory/`.
 
 ## Leer el issue
 

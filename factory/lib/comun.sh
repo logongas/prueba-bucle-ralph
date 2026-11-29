@@ -69,6 +69,24 @@ cargar_repo() {
 # --- Git ------------------------------------------------------------------------
 existe_ref() { git show-ref -q --verify "$1"; }
 
+# --- La carpeta de planes del issue -----------------------------------------------
+# Sin acentos, en minúsculas y con guiones.
+slug() { iconv -f utf8 -t ascii//TRANSLIT <<<"$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g'; }
+
+# carpeta_issue WT: la carpeta de planes del issue $N, relativa a la raíz: la que
+# haya en el worktree WT o, si no hay, la que sale del título (con slug). Sale
+# con 1 si no puede leer el título o el slug sale vacío.
+carpeta_issue() {
+  local wt="$1" d t s
+  for d in "$wt"/agents_plans/"$N"-*/; do
+    [[ -d "$d" ]] && { d="${d%/}"; echo "agents_plans/${d##*/}"; return 0; }
+  done
+  t="$(github issue title "$N")" || return 1
+  s="$(slug "$t")" || return 1
+  [[ -n "$s" ]] || return 1
+  echo "agents_plans/$N-$s"
+}
+
 # empujar DIR ARG...: git push -q origin ARG... desde DIR, sin las líneas
 # «remote:» que añade GitHub. Si falla no para: el error se ve en la salida.
 empujar() {
@@ -80,6 +98,54 @@ empujar() {
 exigir_principal_limpia() {
   [[ "$(git branch --show-current)" == "$RAMA" ]] || falla "la carpeta principal tiene que estar en $RAMA"
   [[ -z "$(git status --porcelain)" ]] || falla "la carpeta principal tiene cambios sin commit"
+}
+
+# --- Telemetría -------------------------------------------------------------------
+# Una línea JSON por sesión de Claude y por red de seguridad, en
+# .factory/issue-N/telemetria.jsonl (formatos.md, «Telemetría»). Nada de esto
+# puede parar a quien lo llama: las funciones salen con ≠ 0 si fallan y quien las
+# llama lo apunta y sigue. Se llaman con ||, así que dentro no actúa set -e: cada
+# paso se comprueba a mano.
+
+# telemetria_de N: la ruta absoluta del jsonl del issue N.
+telemetria_de() { echo "$PRINCIPAL/.factory/issue-$1/telemetria.jsonl"; }
+
+ahora_ms() { date +%s%3N; }
+# fecha_de_ms MS: la fecha ISO 8601, con zona horaria, de MS (milisegundos desde 1970).
+fecha_de_ms() { date -d "@$(( $1 / 1000 ))" -Iseconds; }
+
+# siguiente_vuelta N: 1 + el mayor "vuelta" del jsonl del issue N (1 si no hay
+# jsonl). Se salta las líneas que no son un objeto JSON.
+siguiente_vuelta() {
+  local f; f="$(telemetria_de "$1")"
+  [[ -f "$f" ]] || { echo 1; return 0; }
+  jq -nR '[inputs | fromjson? | objects | .vuelta | numbers] | (max // 0) + 1 | floor' < "$f"
+}
+
+# anadir_linea N JSON: añade la línea al jsonl del issue N, de una sola
+# escritura, creando su carpeta si no existe.
+anadir_linea() {
+  local d="$PRINCIPAL/.factory/issue-$1"
+  [[ -n "$2" ]] || return 1
+  mkdir -p "$d" || return 1
+  printf '%s\n' "$2" >> "$d/telemetria.jsonl" || return 1
+}
+
+# apuntar_red N VUELTA FASE INICIO_MS DURACION_MS RC DENTRO: la línea de una red
+# de seguridad (sin datos de Claude). DENTRO es true si corre dentro de una
+# sesión de Claude del bucle, que ya cuenta su duración.
+apuntar_red() {
+  local fecha linea
+  fecha="$(fecha_de_ms "$4")" || return 1
+  linea="$(jq -nc --argjson issue "$1" --argjson vuelta "$2" --arg fase "$3" --arg fecha "$fecha" \
+      --argjson inicio "$4" --argjson dur "$5" --argjson rc "$6" --argjson dentro "$7" '
+    {fecha: $fecha, inicio_ms: $inicio, issue: $issue, vuelta: $vuelta, fase: $fase,
+     sesion: "red de seguridad", donde: "verificar", session_id: null,
+     rc: $rc, resultado: (if $rc == 0 then "bien" else "mal" end), error: ($rc != 0),
+     dentro_de_sesion: $dentro, duracion_ms: $dur, duracion_claude_ms: null, duracion_api_ms: null,
+     turnos: null, tokens: null, modelos: null, coste_usd: null, subagentes: null, permisos_denegados: null}')" \
+    || return 1
+  anadir_linea "$1" "$linea"
 }
 
 # --- Las herramientas de util/ ----------------------------------------------------
