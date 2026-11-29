@@ -5,36 +5,59 @@
 #   factory/verificar.sh <rama> <log>
 #
 # <rama> es una rama local del host (issue-N, o la de desarrollo con un squash
-# sin subir): el sandbox la trae del repositorio del host, que tiene montado en
-# /run/sandbox/source, así que no hace falta que esté en GitHub ni activa.
-# Escribe la salida de cada orden en <log>. Sale con 0 si pasan todas.
+# sin subir): el sandbox la trae del repositorio del host, así que no hace falta
+# que esté en GitHub ni activa. Escribe la salida de cada orden en <log>. Sale
+# con 0 si pasan todas.
 set -euo pipefail
 
-ref="${1:?Uso: $0 <rama> <log>}"
-log="${2:?Uso: $0 <rama> <log>}"
+T_ORDEN=3600   # límite de cada orden, dentro del sandbox
 
-raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-principal="$(git -C "$raiz" worktree list --porcelain | awk 'NR==1 {print $2}')"
-cd "$principal"
-cfg="$(node --input-type=module -e 'const c=(await import(process.cwd()+"/agents.config.js")).default; console.log(JSON.stringify(c))')"
-plantilla="$(jq -r '.factory.plantilla' <<<"$cfg")"
-mapfile -t verificar < <(jq -r '.factory.verificar[]?' <<<"$cfg")
-(( ${#verificar[@]} )) || { echo "agents.config.js no tiene factory.verificar" >&2; exit 2; }
-git show-ref -q --verify "refs/heads/$ref" || { echo "No existe la rama local $ref" >&2; exit 2; }
+main() {
+  ref="${1:?Uso: $0 <rama> <log>}"
+  log="${2:?Uso: $0 <rama> <log>}"
+  preparar
+  crear_sandbox_limpio
+  pasar_pruebas
+}
 
-sb="verificar-$(tr -c 'a-zA-Z0-9' '-' <<<"$ref" | sed 's/-*$//')"
-mkdir -p "$(dirname "$log")"; : > "$log"
-sbx ls | awk '{print $1}' | grep -cx "$sb" >/dev/null && sbx rm --force "$sb" >/dev/null
-sbx --no-input create --clone --name "$sb" -t "$plantilla" --pull never --no-progress claude . >/dev/null
-trap 'sbx rm --force "$sb" >/dev/null 2>&1 || true' EXIT
+preparar() {
+  local raiz principal
+  raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+  principal="$(git -C "$raiz" worktree list --porcelain | awk 'NR==1 {print $2}')"
+  cd "$principal"
+  U="$principal/util"
+  local cfg; cfg="$(node --input-type=module -e 'const c=(await import(process.cwd()+"/agents.config.js")).default; console.log(JSON.stringify(c))')"
+  plantilla="$(jq -r '.factory.plantilla' <<<"$cfg")"
+  mapfile -t verificar < <(jq -r '.factory.verificar[]?' <<<"$cfg")
+  (( ${#verificar[@]} )) || { echo "agents.config.js no tiene factory.verificar" >&2; exit 2; }
+  git show-ref -q --verify "refs/heads/$ref" || { echo "No existe la rama local $ref" >&2; exit 2; }
+  sb="verificar-$(tr -c 'a-zA-Z0-9' '-' <<<"$ref" | sed 's/-*$//')"
+  mkdir -p "$(dirname "$log")"; : > "$log"
+}
 
-sbx exec "$sb" bash -lc "cd '$principal' && git fetch -q /run/sandbox/source '$ref' && git switch -q -C verificar FETCH_HEAD" >> "$log" 2>&1
-echo "Rama $ref en $(sbx exec "$sb" git -C "$principal" log -1 --format='%h %s')" | tee -a "$log"
-for orden in "${verificar[@]}"; do
-  echo "\$ $orden" | tee -a "$log"
-  if ! timeout 3600 sbx exec "$sb" bash -lc "cd '$principal' && $orden" >> "$log" 2>&1; then
-    echo "   → FALLA" | tee -a "$log"; exit 1
-  fi
-  echo "   → bien" | tee -a "$log"
-done
-echo "Red de seguridad bien" | tee -a "$log"
+# Un sandbox nuevo con la rama, como «verificar». Si ya había uno con ese nombre
+# (de una verificación que se cortó), se tira.
+crear_sandbox_limpio() {
+  sandbox sandbox rm "$sb"
+  sandbox sandbox create "$sb" "$plantilla" . 2>>"$log"
+  trap 'sandbox sandbox rm "$sb" >/dev/null 2>&1 || true' EXIT
+  sandbox repo checkout-branch "$sb" "$ref" verificar >> "$log" 2>&1
+  echo "Rama $ref en $(sandbox sandbox exec "$sb" git log -1 --format='%h %s')" | tee -a "$log"
+}
+
+# Las órdenes de factory.verificar, en orden y desde la raíz. Para en la primera que falla.
+pasar_pruebas() {
+  local orden
+  for orden in "${verificar[@]}"; do
+    echo "\$ $orden" | tee -a "$log"
+    if ! sandbox sandbox exec --timeout "$T_ORDEN" "$sb" bash -lc "$orden" >> "$log" 2>&1; then
+      echo "   → FALLA" | tee -a "$log"; exit 1
+    fi
+    echo "   → bien" | tee -a "$log"
+  done
+  echo "Red de seguridad bien" | tee -a "$log"
+}
+
+sandbox() { "$U/sandbox.sh" "$@"; }
+
+main "$@"; exit

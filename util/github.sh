@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# Low-level actions on the issues of a GitHub repository (not Projects: that is
+# util/kanban.sh). Knows nothing about the project that uses it.
+#
+#   util/github.sh <entity> <action> [args]
+#   util/github.sh                  list the entities
+#   util/github.sh <entity>         list the actions of an entity
+#
+# The repository is the one of the current directory, or GH_REPO=owner/name
+# (gh reads it). Uses the gh session.
+#
+# Exit codes: 0 ok (or "yes" for can-write), 1 "no" for can-write, 2 wrong
+# usage, any other value an error. Data goes to stdout, errors to stderr.
+set -euo pipefail
+
+prog="util/github.sh"
+
+help_main() {
+  cat <<'EOF'
+Usage: util/github.sh <entity> <action> [args]
+
+Entities:
+  repo      the repository
+  issue     its issues
+  comment   the comments of an issue
+  label     labels
+  user      people and their permissions
+
+Repository: the one of the current directory, or GH_REPO=owner/name.
+EOF
+}
+help_repo() {
+  cat <<'EOF'
+util/github.sh repo owner      the login of the owner
+util/github.sh repo name       the name, without the owner
+EOF
+}
+help_issue() {
+  cat <<'EOF'
+util/github.sh issue ls [--state open|closed|all] [--label LABEL]
+                                     "NUMBER AUTHOR" per line, from oldest to newest (open by default)
+util/github.sh issue title N         the title
+util/github.sh issue state N         OPEN or CLOSED
+util/github.sh issue blockers N      how many open issues block it (GitHub dependencies)
+util/github.sh issue close N [COMMENT]   close it as completed, with an optional comment
+EOF
+}
+help_comment() {
+  cat <<'EOF'
+util/github.sh comment add N                     add a comment; the body is read from stdin
+util/github.sh comment ls N [--author LOGIN] [--prefix TEXT]
+                                                 one JSON line per comment, oldest first:
+                                                 {"date":"...","author":"...","body":"..."}
+EOF
+}
+help_label() {
+  cat <<'EOF'
+util/github.sh label create NAME COLOR DESCRIPTION   create it, or update it if it exists
+util/github.sh label add N NAME                      put the label on issue N
+util/github.sh label rm N NAME                       take it off (nothing if it does not have it)
+EOF
+}
+help_user() {
+  cat <<'EOF'
+util/github.sh user can-write LOGIN    0 if LOGIN has write or admin permission on the repository
+EOF
+}
+
+usage() { echo "$prog: $*" >&2; echo "Run '$prog' for help." >&2; exit 2; }
+die() { echo "$prog: $*" >&2; exit 3; }
+need_args() { local n="$1"; shift; (( $# >= n )) || usage "missing arguments"; }
+need_number() { [[ "${1:-}" =~ ^[0-9]+$ ]] || usage "not an issue number: ${1:-}"; }
+
+# --- repo --------------------------------------------------------------------
+repo() {
+  local a="${1:-}"; shift || true
+  case "$a" in
+    owner) gh repo view --json owner --jq .owner.login ;;
+    name) gh repo view --json name --jq .name ;;
+    "") help_repo ;;
+    *) usage "unknown action: repo $a" ;;
+  esac
+}
+
+# --- issue -------------------------------------------------------------------
+issue() {
+  local a="${1:-}"; shift || true
+  case "$a" in
+    ls)
+      local state=open label=()
+      while (( $# )); do
+        case "$1" in
+          --state) [[ "${2:-}" =~ ^(open|closed|all)$ ]] || usage "--state is open, closed or all"; state="$2"; shift 2 ;;
+          --label) [[ -n "${2:-}" ]] || usage "--label needs a value"; label=(--label "$2"); shift 2 ;;
+          *) usage "unknown argument: $1" ;;
+        esac
+      done
+      local out; out="$(gh issue list --state "$state" "${label[@]}" --limit 1000 \
+        --json number,author --jq '.[] | "\(.number) \(.author.login)"')" || die "cannot list the issues"
+      [[ -z "$out" ]] || sort -n <<<"$out" ;;
+    title) need_number "${1:-}"
+      gh issue view "$1" --json title --jq .title ;;
+    state) need_number "${1:-}"
+      gh issue view "$1" --json state --jq .state ;;
+    blockers) need_number "${1:-}"
+      gh api "repos/{owner}/{repo}/issues/$1" --jq '.issue_dependencies_summary.blocked_by // 0' ;;
+    close) need_number "${1:-}"
+      if [[ -n "${2:-}" ]]; then gh issue close "$1" -r completed -c "$2" >/dev/null
+      else gh issue close "$1" -r completed >/dev/null; fi ;;
+    "") help_issue ;;
+    *) usage "unknown action: issue $a" ;;
+  esac
+}
+
+# --- comment -----------------------------------------------------------------
+comment() {
+  local a="${1:-}"; shift || true
+  case "$a" in
+    add) need_number "${1:-}"
+      local body; body="$(cat)"
+      [[ -n "$body" ]] || usage "the comment is empty (it is read from stdin)"
+      gh issue comment "$1" --body-file - <<<"$body" >/dev/null ;;
+    ls) need_number "${1:-}"
+      local n="$1" author="" prefix=""; shift
+      while (( $# )); do
+        case "$1" in
+          --author) [[ -n "${2:-}" ]] || usage "--author needs a value"; author="$2"; shift 2 ;;
+          --prefix) [[ -n "${2:-}" ]] || usage "--prefix needs a value"; prefix="$2"; shift 2 ;;
+          *) usage "unknown argument: $1" ;;
+        esac
+      done
+      gh api "repos/{owner}/{repo}/issues/$n/comments" --paginate --jq '.[]' \
+        | jq -c --arg a "$author" --arg p "$prefix" \
+            'select(($a == "" or .user.login == $a) and (.body | startswith($p)))
+             | {date: .created_at, author: .user.login, body}' ;;
+    "") help_comment ;;
+    *) usage "unknown action: comment $a" ;;
+  esac
+}
+
+# --- label -------------------------------------------------------------------
+label() {
+  local a="${1:-}"; shift || true
+  case "$a" in
+    create) need_args 3 "$@"
+      gh label create "$1" --color "$2" --description "$3" --force >/dev/null ;;
+    add) need_number "${1:-}"; need_args 2 "$@"
+      gh issue edit "$1" --add-label "$2" >/dev/null ;;
+    rm) need_number "${1:-}"; need_args 2 "$@"
+      gh issue edit "$1" --remove-label "$2" >/dev/null ;;
+    "") help_label ;;
+    *) usage "unknown action: label $a" ;;
+  esac
+}
+
+# --- user --------------------------------------------------------------------
+user() {
+  local a="${1:-}"; shift || true
+  case "$a" in
+    can-write) need_args 1 "$@"
+      local p; p="$(gh api "repos/{owner}/{repo}/collaborators/$1/permission" --jq .permission 2>/dev/null || true)"
+      [[ "$p" == admin || "$p" == write ]] ;;
+    "") help_user ;;
+    *) usage "unknown action: user $a" ;;
+  esac
+}
+
+# --- main --------------------------------------------------------------------
+entity="${1:-}"; shift || true
+case "$entity" in
+  repo|issue|comment|label|user) "$entity" "$@" ;;
+  ""|-h|--help|help) help_main ;;
+  *) usage "unknown entity: $entity" ;;
+esac

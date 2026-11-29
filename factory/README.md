@@ -14,6 +14,8 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 | `tablero.sh` | Crea, comprueba y mueve tarjetas del tablero (ver [Tablero](#tablero)) |
 | `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
 
+Lo que hablan con GitHub y con sbx lo hacen a través de las herramientas de [`util/`](#herramientas-de-util).
+
 Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`plan`, `implementar`, `tests`, `depurar`) y `fusionar` (resuelve los conflictos de traer la rama de desarrollo, o los deja para la persona). La persona lanza, en la fase Humano: `dudas` (responder lo que la fábrica no puede decidir), `conflictos` (resolver los conflictos que la fábrica no ha sabido resolver) y `cerrar` (fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo).
 
 ## Puesta en marcha
@@ -134,3 +136,15 @@ factory/sandbox/construir.sh
 ```
 
 Hay que repetirlo cada vez que cambie `factory/sandbox/Dockerfile`.
+
+## Herramientas de `util/`
+
+Acciones de bajo nivel que no saben nada de la fábrica (ni fases, ni Humano, ni `agents.config.js`), para poder llevarlas a otros proyectos. Están en inglés y se usan como `docker`: `util/<herramienta>.sh <entidad> <acción> [argumentos]`. Sin acción, cada una lista sus entidades; con solo la entidad, sus acciones.
+
+| Herramienta | Entidades | Para qué |
+| --- | --- | --- |
+| `util/github.sh` | `repo`, `issue`, `comment`, `label`, `user` | Los issues del repositorio de la carpeta actual (o de `GH_REPO`) |
+| `util/kanban.sh` | `board`, `field`, `view`, `item` | Un tablero de GitHub Projects, de usuario u organización (`KANBAN_OWNER` y `KANBAN_NUMBER`). Una columna es el valor del campo `Status`: `item set REPO N Status Planeando` |
+| `util/sandbox.sh` | `template`, `sandbox`, `repo` | Sandboxes de sbx con un clon del repositorio: crear, ejecutar con límite de tiempo **dentro** del sandbox, traer una rama del host y subirla |
+
+Todas siguen las mismas reglas: los datos van a stdout y los errores a stderr; las preguntas (`exists`, `is-clean`, `can-write`...) salen con 0 (sí) o 1 (no); 2 es un error de uso y cualquier otro valor, un fallo. Crear y borrar son idempotentes.
