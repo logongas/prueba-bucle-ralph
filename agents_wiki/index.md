@@ -22,4 +22,4 @@ La wiki responde qué hace el proyecto y con qué conceptos del dominio, cómo e
 - [Desarrollo](comun/desarrollo.md) — Órdenes para compilar, probar y arrancar el servidor y el cliente
 
 ## Servidor
-- [Decisiones del servidor](servidor/ADR.md) — Decisiones del servidor Spring Boot: endpoint de vida y configuración
+- [Decisiones del servidor](servidor/ADR.md) — Decisiones del servidor Spring Boot: endpoint de vida, CORS, IDs, 201 Created, campos en castellano y validación con 400 y Problem Details

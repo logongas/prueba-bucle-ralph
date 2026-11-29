@@ -32,6 +32,12 @@ Escucha en `http://localhost:8080`.
 cd cliente && npm install
 ```
 
+## Compilar el cliente
+
+```
+cd cliente && npm run build
+```
+
 ## Arrancar el cliente
 
 ```

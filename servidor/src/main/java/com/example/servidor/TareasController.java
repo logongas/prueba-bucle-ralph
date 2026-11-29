@@ -1,0 +1,27 @@
+package com.example.servidor;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+
+@CrossOrigin(origins = "http://localhost:4200")
+@RestController
+public class TareasController {
+
+    private final TareasService tareasService;
+
+    public TareasController(TareasService tareasService) {
+        this.tareasService = tareasService;
+    }
+
+    @PostMapping("/tareas")
+    public ResponseEntity<Tarea> crearTarea(@Valid @RequestBody NuevaTareaRequest request) {
+        Tarea tarea = tareasService.crearTarea(request.getTexto());
+        return ResponseEntity.status(HttpStatus.CREATED).body(tarea);
+    }
+}
