@@ -6,6 +6,10 @@
 #   factory/tablero.sh --columna N        escribe la columna del issue N ("" si no está)
 #   factory/tablero.sh --mover N COLUMNA  pone el issue N en esa columna (lo añade
 #                                         al tablero si no está)
+#   factory/tablero.sh --anadir N         si el issue N no está en el tablero, lo añade
+#                                         en Pendiente y con Agent-ready a No
+#   factory/tablero.sh --listar           una línea JSON por issue del tablero:
+#                                         {"numero":N,"columna":"...","agent_ready":"..."}
 #
 # Lee agents.config.js: factory.fases y factory.tablero. Si no hay tablero,
 # lo crea en la cuenta dueña del repositorio, lo enlaza al repositorio y
@@ -20,12 +24,14 @@
 # Las opciones que sobran se borran solo si ninguna tarjeta las usa.
 set -euo pipefail
 
-uso() { echo "Uso: $0 [--comprobar | --columna N | --mover N COLUMNA]" >&2; exit 2; }
+uso() { echo "Uso: $0 [--comprobar | --columna N | --mover N COLUMNA | --anadir N | --listar]" >&2; exit 2; }
 comprobar=0; modo=""
 case "${1:-}" in
   --comprobar) comprobar=1 ;;
   --columna) [[ $# -eq 2 ]] || uso; modo=columna; issue="$2" ;;
   --mover) [[ $# -eq 3 ]] || uso; modo=mover; issue="$2"; columna="$3" ;;
+  --anadir) [[ $# -eq 2 ]] || uso; modo=anadir; issue="$2" ;;
+  --listar) [[ $# -eq 1 ]] || uso; modo=listar ;;
   "") ;;
   *) uso ;;
 esac
@@ -98,15 +104,36 @@ if [[ "$modo" == "columna" ]]; then
     --jq ".items[] | select(.content.number == $issue and .content.type == \"Issue\") | .status // \"\"" | head -1
   exit 0
 fi
+# Pone la opción OPCION del campo CAMPO (de selección única) en la tarjeta ITEM.
+poner() {
+  local item="$1" campo="$2" opcion="$3" f oid
+  f="$(jq -c --arg c "$campo" '.fields.nodes[] | select(.name==$c)' <<<"$proyecto")"
+  oid="$(jq -r --arg o "$opcion" '.options[] | select(.name==$o) | .id' <<<"$f")"
+  [[ -n "$oid" ]] || { echo "El campo $campo no tiene la opción $opcion" >&2; exit 1; }
+  gh project item-edit --id "$item" --project-id "$(jq -r .id <<<"$proyecto")" \
+    --field-id "$(jq -r .id <<<"$f")" --single-select-option-id "$oid" >/dev/null
+}
+tarjetas() {
+  gh project item-list "$numero" --owner "$dueno" --limit 1000 --format json \
+    --jq ".items[] | select(.content.type == \"Issue\" and .content.repository == \"$dueno/$repo\")"
+}
+if [[ "$modo" == "listar" ]]; then
+  tarjetas | jq -c '{numero: .content.number, columna: (.status // ""), agent_ready: (.["agent-ready"] // "")}'
+  exit 0
+fi
+if [[ "$modo" == "anadir" ]]; then
+  tarjetas | jq -e --argjson n "$issue" 'select(.content.number == $n)' >/dev/null && exit 0
+  item="$(gh project item-add "$numero" --owner "$dueno" \
+    --url "https://github.com/$dueno/$repo/issues/$issue" --format json --jq .id)"
+  poner "$item" Status Pendiente; poner "$item" Agent-ready No
+  echo "Issue $issue añadido al tablero (Pendiente, Agent-ready No)"
+  exit 0
+fi
 if [[ "$modo" == "mover" ]]; then
-  status="$(jq -c '.fields.nodes[] | select(.name=="Status")' <<<"$proyecto")"
-  opcion="$(jq -r --arg c "$columna" '.options[] | select(.name==$c) | .id' <<<"$status")"
-  [[ -n "$opcion" ]] || { echo "El tablero no tiene la columna $columna" >&2; exit 1; }
   # item-add devuelve la tarjeta que ya existe si el issue ya está en el tablero.
   item="$(gh project item-add "$numero" --owner "$dueno" \
     --url "https://github.com/$dueno/$repo/issues/$issue" --format json --jq .id)"
-  gh project item-edit --id "$item" --project-id "$(jq -r .id <<<"$proyecto")" \
-    --field-id "$(jq -r .id <<<"$status")" --single-select-option-id "$opcion" >/dev/null
+  poner "$item" Status "$columna"
   echo "Issue $issue en $columna"
   exit 0
 fi
