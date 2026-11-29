@@ -1,0 +1,10 @@
+# shellcheck para los scripts de la fábrica: shellcheck factory/*.sh factory/*/*.sh
+
+# El source de lib/comun.sh es relativo a la carpeta del script, no a la actual.
+source-path=SCRIPTDIR
+external-sources=true
+
+# SC2317 (código inalcanzable) da falsos positivos aquí: las herramientas de util/
+# llaman a cada entidad con "$entity" "$@", y factory.sh tiene funciones que solo
+# se llaman desde un trap. shellcheck no ve esas llamadas.
+disable=SC2317

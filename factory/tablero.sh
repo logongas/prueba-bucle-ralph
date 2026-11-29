@@ -128,7 +128,7 @@ asegurar_columnas() {
   [[ "$(printf '%s\n' "${esperadas[@]}")" == "$(printf '%s\n' "${actuales[@]}")" ]] && return 0
 
   if (( COMPROBAR )); then
-    apuntar_fallo "Las columnas (Status) son $(IFS=,; echo "${actuales[*]}" | sed 's/,/, /g') y deberían ser $(IFS=,; echo "${esperadas[*]}" | sed 's/,/, /g')"
+    apuntar_fallo "Las columnas (Status) son $(lista "${actuales[@]}") y deberían ser $(lista "${esperadas[@]}")"
     return 0
   fi
   local opciones=()
@@ -137,7 +137,7 @@ asegurar_columnas() {
     else opciones+=("${nombres[$i]}:${colores[$i]}"); fi
   done
   kanban field set-options Status "${opciones[@]}"
-  echo "Columnas: $(IFS=,; echo "${esperadas[*]}" | sed 's/,/, /g')"
+  echo "Columnas: $(lista "${esperadas[@]}")"
 }
 
 asegurar_agent_ready() {
@@ -180,6 +180,8 @@ leer_argumentos() {
 }
 uso() { ayuda >&2; exit 2; }
 apuntar_fallo() { fallos+=("$1"); }
+# lista A B C → "A, B, C"
+lista() { local IFS=,; local s="$*"; echo "${s//,/, }"; }
 
 # =====================================================================================
 # Mensajes de ayuda: en este bloque solo están los textos de ayuda

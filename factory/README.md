@@ -175,4 +175,4 @@ Reglas:
 - Una función que se llama dentro de `if`, `!`, `&&` o `||` corre sin `set -e`: tiene que comprobar ella cada orden.
 - `falla` (o `die` en `util/`) dentro de `"$(...)"` solo sale del subshell, no del script.
 - Códigos de salida: 0 bien, 1 falla (o "no" en las preguntas), 2 uso incorrecto. En las herramientas de `util/`, cualquier otro valor es un error (`die` sale con 3).
-- Pasarlos por [shellcheck](https://www.shellcheck.net/) antes de subir: `shellcheck -x factory/*.sh factory/*/*.sh`.
+- Pasarlos por [shellcheck](https://www.shellcheck.net/) antes de subir: `shellcheck factory/*.sh factory/*/*.sh` tiene que salir sin nada. La configuración está en `factory/.shellcheckrc`; un aviso que no aplica se silencia en su función con `# shellcheck disable=SCxxxx` y el porqué.

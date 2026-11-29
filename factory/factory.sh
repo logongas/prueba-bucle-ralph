@@ -489,13 +489,11 @@ preparar_vuelta() {
 # La carpeta de planes del issue: la que haya en el worktree o, si no hay, la que
 # sale del título (sin acentos, en minúsculas y con guiones).
 carpeta_issue() {
-  local c=""
-  [[ -d "$wt" ]] && c="$(cd "$wt" && ls -d agents_plans/"$N"-*/ 2>/dev/null | head -1 || true)"
-  c="${c%/}"
-  if [[ -z "$c" ]]; then
-    c="agents_plans/$N-$(github issue title "$N" | iconv -f utf8 -t ascii//TRANSLIT | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')"
-  fi
-  echo "$c"
+  local d
+  for d in "$wt"/agents_plans/"$N"-*/; do
+    [[ -d "$d" ]] && { d="${d%/}"; echo "agents_plans/${d##*/}"; return 0; }
+  done
+  echo "agents_plans/$N-$(github issue title "$N" | iconv -f utf8 -t ascii//TRANSLIT | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')"
 }
 
 # --- Log y parada ----------------------------------------------------------------
@@ -517,7 +515,9 @@ matar_hijos() { local p; for p in $(pgrep -P "$1" 2>/dev/null); do matar_hijos "
 comentar() { (( SECO )) || github comment add "$N" <<<"$1"; }
 mover() { (( SECO )) || kanban item set "$REPO" "$N" Status "$1"; }
 marcar_trabajando() { (( SECO )) || github label add "$N" "$ETIQUETA"; }
-quitar_etiqueta() { [[ -n "$N" ]] && (( ! SECO )) && github label rm "$N" "$ETIQUETA" >/dev/null 2>&1 || true; }
+quitar_etiqueta() {
+  if [[ -n "$N" ]] && (( ! SECO )); then github label rm "$N" "$ETIQUETA" >/dev/null 2>&1 || true; fi
+}
 
 # --- El tablero ------------------------------------------------------------------
 # Si el issue está en el tablero fuera de Humano y de Hecho.

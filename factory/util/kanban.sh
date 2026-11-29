@@ -47,6 +47,7 @@ project() {
   rm -f "$err"
   [[ -n "$out" ]] && echo "$out" || echo null
 }
+# shellcheck disable=SC2016  # los $ de las comillas simples son variables de GraphQL, no de bash
 project_query() {
   gql -f query='query($o:String!,$n:Int!){ repositoryOwner(login:$o){ ... on ProjectV2Owner { projectV2(number:$n){
       id url
@@ -147,6 +148,7 @@ layout_of() {
     *) usage "unknown layout: $1 (board, table or roadmap)" ;;
   esac
 }
+# shellcheck disable=SC2016  # los $ de las comillas simples son variables de GraphQL, no de bash
 view() {
   local a="${1:-}"; shift || true
   local name="" layout=""
@@ -182,6 +184,7 @@ view() {
 # --- item --------------------------------------------------------------------
 # The cards of the board, one JSON line each: {number, id, repo, fields:{F:value}}.
 # REPO "" means every repository. Only issues (not pull requests or drafts).
+# shellcheck disable=SC2016  # los $ de las comillas simples son variables de GraphQL, no de bash
 items_raw() {
   local repo="$1"; shift
   local fields=("$@") sel="" i cursor="" page

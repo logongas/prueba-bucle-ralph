@@ -32,7 +32,7 @@ ir_a_principal() {
   PRINCIPAL="$(git -C "$raiz" worktree list --porcelain | awk 'NR==1 {print $2}')"
   UTIL="$PRINCIPAL/factory/util"
   readonly PRINCIPAL UTIL
-  cd "$PRINCIPAL"
+  cd "$PRINCIPAL" || falla "no se puede entrar en $PRINCIPAL"
 }
 
 # ruta_worktree N: la carpeta del worktree del issue N, junto a la principal.

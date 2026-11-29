@@ -120,6 +120,7 @@ sandbox() {
 }
 
 # --- repo --------------------------------------------------------------------
+# shellcheck disable=SC2016  # los $ de las comillas simples se expanden dentro del sandbox, no aquí
 repo() {
   local a="${1:-}"; shift || true
   case "$a" in
