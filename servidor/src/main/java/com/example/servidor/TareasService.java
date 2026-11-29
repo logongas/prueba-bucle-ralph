@@ -33,4 +33,14 @@ public class TareasService {
                 return t;
             });
     }
+
+    public Optional<Tarea> borrarTarea(Long id) {
+        return tareas.stream()
+            .filter(t -> t.getId().equals(id))
+            .findFirst()
+            .map(t -> {
+                tareas.remove(t);
+                return t;
+            });
+    }
 }

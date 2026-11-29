@@ -87,3 +87,13 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 **Alternativas descartadas:** 204 No Content: semánticamente válido, pero obliga al cliente a mantener el estado por su cuenta sin confirmación del servidor.
 
 **Consecuencias:** `TareasController`, los tests de API y el cliente Angular esperan 200 con cuerpo `Tarea` en la respuesta al `PATCH`. Si la tarea no existe, responde 404 con `ResponseEntity.notFound().build()`.
+
+## ADR-09 · DELETE /tareas/{id} devuelve 204 sin cuerpo, no 200 con la tarea borrada
+
+**Contexto:** `DELETE /tareas/{id}` elimina una tarea. Las alternativas son 204 No Content (sin cuerpo) o 200 OK con la tarea eliminada como cuerpo.
+
+**Decisión:** devolver 204 sin cuerpo cuando la tarea existe y se borra. Si no existe, responder 404 sin cuerpo, igual que `PATCH /tareas/{id}` en el caso de no encontrado (ADR-08). El cliente ya tiene la tarea en memoria local y no necesita recibirla de vuelta.
+
+**Alternativas descartadas:** 200 con la tarea borrada: añade un cuerpo que el cliente no necesita si ya tiene la tarea en memoria local.
+
+**Consecuencias:** `TareasController`, los tests de API y el cliente Angular esperan 204 en la respuesta al `DELETE`. `borrarTarea` en `TareasService` devuelve `Optional<Tarea>`: vacío si no existía.

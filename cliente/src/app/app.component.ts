@@ -58,4 +58,16 @@ export class AppComponent implements OnInit {
       }
     });
   }
+
+  borrarTarea(tarea: Tarea) {
+    this.http.delete(`http://localhost:8080/tareas/${tarea.id}`, { observe: 'response' })
+      .subscribe({
+        next: (response) => {
+          if (response.status === 204) {
+            this.tareas = this.tareas.filter(t => t.id !== tarea.id);
+          }
+        },
+        error: () => {}
+      });
+  }
 }

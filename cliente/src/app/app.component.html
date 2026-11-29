@@ -10,6 +10,7 @@
       <li class="tarea">
         <input type="checkbox" [checked]="tarea.completada" (change)="cambiarCompletada(tarea, $event)" />
         <span class="tarea-texto" [class.completada]="tarea.completada">{{ tarea.texto }}</span>
+        <button (click)="borrarTarea(tarea)">Borrar</button>
       </li>
     }
   </ul>
