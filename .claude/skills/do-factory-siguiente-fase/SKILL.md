@@ -9,6 +9,7 @@ disable-model-invocation: true
 
 Decide en qué fase está el issue **ahora**. Es la pieza central de la fábrica: el skill de fase hace una unidad de trabajo y termina, y aquí se decide qué toca después. No hay orden fijo: el issue puede repetir fase, saltarse fases o volver a una anterior.
 
+- Se lanza en el **worktree del issue** (`../<repositorio>-wt-issue-N`), con la rama `issue-N` ya al día.
 - `<carpeta>`: la carpeta del issue, `agents_plans/N-slug`. Puede no existir todavía (issue nuevo). `N` es el número del issue.
 - `<fase-actual>`: la columna en la que está ahora la tarjeta (`Pendiente`, una fase, `Humano`).
 
@@ -42,7 +43,7 @@ En este orden. La primera que se cumple decide:
 7. **Fases sin terminar.** La primera fase de `factory.fases`, en su orden, cuya «Terminada cuando» no se cumpla, mirando su «Cuándo toca». Un test que no compila es de Depurando, no de Implementando.
 8. **Todo terminado** → **Terminado**, pero solo después de la comprobación de abajo.
 
-Los commits de la persona empiezan por `[Humano]`: `[Humano] Dudas resueltas: ...` (con ellos, una duda resuelta ya no cuenta) y `[Humano] Revisión: ...` (la persona revisó un issue terminado y pide que se siga: lo que pide está en `cambios-plan.md` o `notas.md`). Los commits sin prefijo de fase también pueden ser de la persona, hechos al revisar: cuentan como código que nadie ha compilado ni probado todavía.
+Los commits de la persona empiezan por `[Humano]`: `[Humano] Dudas resueltas: ...` (con ellos, una duda resuelta ya no cuenta) y `[Humano] Revisión: ...` (la persona revisó un issue terminado y pide que se siga: lo que pide está en `cambios-plan.md` o `notas.md`). Los commits sin prefijo de fase también pueden ser de la persona, hechos al revisar: cuentan como código que nadie ha compilado ni probado todavía. Lo mismo un **merge de la rama de desarrollo** (`Merge ... origin/<rama>`, `[Fusionando] ...` o `[Humano] trae <rama>...`) que trae código de otros issues: después de él toca **Depurando**, aunque todo lo demás esté terminado. Un comentario `### Verificación` que diga que la red de seguridad falla también es de Depurando, con la salida que trae.
 
 ### Antes de devolver Terminado
 

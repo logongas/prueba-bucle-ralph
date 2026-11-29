@@ -8,12 +8,13 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 | --- | --- |
 | `contrato.md` | Lo que comparten los skills de fase: qué leen al empezar, cómo trabajan y qué hacen al terminar |
 | `formatos.md` | Los formatos fijos: carpeta del issue, planes, `progreso.md`, `cambios-plan.md`, `dudas.md`, `notas.md`, commit e informe de vuelta |
-| `cerrar.sh N [--verificar]` | Cierra un issue revisado: red de seguridad en un clon limpio, `git merge --squash` en la rama de desarrollo, cierre del issue y borrado de su rama. Lo lanza `/do-factory-cerrar` |
+| `verificar.sh <rama> <log>` | Red de seguridad: todas las pruebas de `factory.verificar` sobre una rama local, en un sandbox nuevo (un clon limpio) |
+| `cerrar.sh N [--verificar]` | Cierra un issue revisado: trae la rama de desarrollo, hace el `git merge --squash`, pasa la red de seguridad **antes del push**, sube, cierra el issue y borra su rama y su worktree. Lo lanza `/do-factory-cerrar` |
 | `planes-desfasados.sh <carpeta>` | Qué planes de un issue están desfasados respecto a su source (`revisado-contra`) |
 | `tablero.sh` | Crea, comprueba y mueve tarjetas del tablero (ver [Tablero](#tablero)) |
 | `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
 
-Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`plan`, `implementar`, `tests`, `depurar`), `dudas` y `cerrar`. Los dos últimos los lanza la persona en la fase Humano: `dudas` para responder lo que la fábrica no puede decidir, y `cerrar` para fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo.
+Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`plan`, `implementar`, `tests`, `depurar`) y `fusionar` (resuelve los conflictos de traer la rama de desarrollo, o los deja para la persona). La persona lanza, en la fase Humano: `dudas` (responder lo que la fábrica no puede decidir), `conflictos` (resolver los conflictos que la fábrica no ha sabido resolver) y `cerrar` (fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo).
 
 ## Puesta en marcha
 
@@ -35,7 +36,7 @@ Lo que hay que hacer una vez para que la fábrica pueda trabajar en un proyecto,
 - `agents.config.js` con las claves de `factory` (ver más abajo), salvo `tablero`, que la escribe el paso 4.
 - Los skills `do-factory-*` en `.claude/skills/`, con commit.
 - La rama de desarrollo creada y subida: `git branch developer master && git push -u origin developer` (con el nombre de `factory.rama`).
-- Trabajar en el host sobre esa rama (`git switch developer`): el sandbox clona la rama activa y solo ve lo que tiene commit.
+- La carpeta principal, siempre en esa rama (`git switch developer`). Cada issue se trabaja en su worktree, `../<repositorio>-wt-issue-N`, que crea el bucle. El sandbox solo ve lo que tiene commit.
 
 ### 4. El tablero
 
@@ -102,7 +103,7 @@ Todas van dentro de `factory`:
   - `skill`: skill que se lanza en esa fase, con la carpeta del issue y el motivo de `do-factory-siguiente-fase` como argumentos.
 - `rama`: rama de desarrollo. De ella salen las ramas de los issues (`issue-N`) y en ella se fusionan, con `git merge --squash`. No es la rama principal del repositorio.
 - `tablero`: número del tablero Kanban. Lo escribe `factory/tablero.sh` al crearlo.
-- `verificar`: las órdenes que tienen que pasar antes de fusionar un issue (la red de seguridad de `factory/cerrar.sh`), en un clon limpio y desde la raíz. Por ejemplo `cd servidor && ./mvnw -q verify` y `cd cliente && npm ci && npm run build`.
+- `verificar`: todas las pruebas que tienen que pasar (unitarios, API y e2e cuando los haya), en un clon limpio y desde la raíz. Es la red de seguridad: se pasa antes de dejar un issue terminado en Humano y, al cerrarlo, antes del push. Por ejemplo `cd servidor && ./mvnw -q verify` y `cd cliente && npm ci && npm run build`.
 
 El orden de `fases` no es un camino obligatorio: solo sirve para desempatar cuando hay varias fases sin terminar. Qué hace cada fase y cuándo está terminada lo dicen las secciones "Cuándo toca" y "Terminada cuando" del `SKILL.md` de su skill, que es lo que lee `do-factory-siguiente-fase`.
 

@@ -13,7 +13,7 @@ Los formatos están en `factory/formatos.md`. `N` es el número del issue, sacad
 
 ## 1. Preparar
 
-- La rama tiene que ser `issue-N` (`git branch --show-current`). Si no lo es y el checkout está limpio, proponer `git switch issue-N`; si no está limpio, decirlo y parar.
+- Se trabaja en el **worktree del issue**, `../<repositorio>-wt-issue-N`, al lado de la carpeta principal, que no sale nunca de la rama de desarrollo. Si no se está en él, decirlo y proponer abrir Claude allí (`cd ../<repositorio>-wt-issue-N`); si no existe, crearlo desde la carpeta principal con `git worktree add ../<repositorio>-wt-issue-N issue-N`. Antes, `git merge --ff-only origin/issue-N`.
 - Comprobar que el bucle no está en este issue: el issue no tiene la etiqueta `agente trabajando` y su columna es Humano (`factory/tablero.sh --columna N`). Si no, decirlo y preguntar si se sigue.
 - Leer el cuerpo del issue, los comentarios de la fábrica, los planes, `notas.md`, `cambios-plan.md` y `dudas.md`.
 
@@ -49,6 +49,6 @@ Cuando no quede ninguna duda `[ ]`:
    - **Commit**: a1b2c3d [Humano] Dudas resueltas: ...
    ```
    El SHA, sin comillas invertidas, para que GitHub lo enlace.
-4. Decirle a la persona que vuelva a la rama de desarrollo (`git switch <factory.rama>`) si va a lanzar el bucle: el bucle necesita el checkout limpio.
+4. El worktree se queda: el bucle también trabaja en él. Solo tiene que quedar sin cambios sin commit.
 
 Si la persona para a medias, se hace el commit de lo resuelto, pero la tarjeta se queda en Humano y se dice qué dudas quedan.
