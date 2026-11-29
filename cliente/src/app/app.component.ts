@@ -49,7 +49,8 @@ export class AppComponent implements OnInit {
       'http://localhost:8080/tareas',
       {texto: this.textoNuevaTarea}
     ).subscribe({
-      next: () => {
+      next: (tareaCreada) => {
+        this.tareas.push(tareaCreada);
         this.textoNuevaTarea = '';
         this.mensajeError = '';
       },
@@ -57,6 +58,10 @@ export class AppComponent implements OnInit {
         this.mensajeError = err.error?.detail ?? '';
       }
     });
+  }
+
+  get tareasPendientes(): number {
+    return this.tareas.filter(t => !t.completada).length;
   }
 
   borrarTarea(tarea: Tarea) {

@@ -1,0 +1,234 @@
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
+
+import { AppComponent, Tarea } from './app.component';
+
+// TAREA-01: anadirTarea() empuja la tarea creada a this.tareas al recibir 201 (ESC-04)
+describe('AppComponent · TAREA-01 · anadirTarea()', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let component: AppComponent;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    fixture = TestBed.createComponent(AppComponent);
+    component = fixture.componentInstance;
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  // ESC-04: al recibir 201, la tarea aparece en el array local
+  it('ESC-04: añade la tarea recibida del servidor a this.tareas al recibir 201', () => {
+    const tareaCreada: Tarea = { id: 1, texto: 'Comprar pan', completada: false };
+    component.textoNuevaTarea = 'Comprar pan';
+    component.tareas = [];
+
+    component.anadirTarea();
+
+    const req = httpMock.expectOne('http://localhost:8080/tareas');
+    expect(req.request.method).toBe('POST');
+    req.flush(tareaCreada, { status: 201, statusText: 'Created' });
+
+    expect(component.tareas.length).toBe(1);
+    expect(component.tareas[0]).toEqual(tareaCreada);
+  });
+
+  // ESC-04: tras el 201, el campo de texto queda vacío
+  it('ESC-04: limpia textoNuevaTarea y mensajeError al recibir 201', () => {
+    const tareaCreada: Tarea = { id: 2, texto: 'Leer', completada: false };
+    component.textoNuevaTarea = 'Leer';
+    component.mensajeError = 'error previo';
+
+    component.anadirTarea();
+
+    const req = httpMock.expectOne('http://localhost:8080/tareas');
+    req.flush(tareaCreada, { status: 201, statusText: 'Created' });
+
+    expect(component.textoNuevaTarea).toBe('');
+    expect(component.mensajeError).toBe('');
+  });
+
+  // ESC-04 (negativo): si el servidor devuelve error, this.tareas no cambia
+  it('ESC-04: no modifica this.tareas si el servidor devuelve error', () => {
+    const tareaPreexistente: Tarea = { id: 10, texto: 'Existente', completada: false };
+    component.textoNuevaTarea = '';
+    component.tareas = [tareaPreexistente];
+
+    component.anadirTarea();
+
+    const req = httpMock.expectOne('http://localhost:8080/tareas');
+    req.flush({ detail: 'El texto no puede estar vacío' }, { status: 400, statusText: 'Bad Request' });
+
+    expect(component.tareas.length).toBe(1);
+    expect(component.tareas[0]).toEqual(tareaPreexistente);
+  });
+
+  // ESC-04 (negativo): si el servidor devuelve error, mensajeError se rellena con detail
+  it('ESC-04: asigna el detail del error a mensajeError al recibir 4xx', () => {
+    component.textoNuevaTarea = '';
+    component.mensajeError = '';
+
+    component.anadirTarea();
+
+    const req = httpMock.expectOne('http://localhost:8080/tareas');
+    req.flush({ detail: 'El texto no puede estar vacío' }, { status: 400, statusText: 'Bad Request' });
+
+    expect(component.mensajeError).toBe('El texto no puede estar vacío');
+  });
+});
+
+// TAREA-02: getter tareasPendientes y contador «N/M tareas» en la plantilla (ESC-01 a ESC-06)
+describe('AppComponent · TAREA-02 · tareasPendientes y contador', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let component: AppComponent;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    fixture = TestBed.createComponent(AppComponent);
+    component = fixture.componentInstance;
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  // ESC-03: getter devuelve el número de tareas con completada === false
+  it('ESC-03: tareasPendientes devuelve 2 con 2 pendientes y 1 completada', () => {
+    component.tareas = [
+      { id: 1, texto: 'Pendiente', completada: false },
+      { id: 2, texto: 'Completada', completada: true },
+      { id: 3, texto: 'Pendiente2', completada: false }
+    ];
+    expect(component.tareasPendientes).toBe(2);
+  });
+
+  // ESC-02: getter devuelve 0 cuando no hay tareas
+  it('ESC-02: tareasPendientes devuelve 0 cuando no hay tareas', () => {
+    component.tareas = [];
+    expect(component.tareasPendientes).toBe(0);
+  });
+
+  // ESC-05: tareasPendientes disminuye al completar vía cambiarCompletada()
+  it('ESC-05: tareasPendientes disminuye al completar una tarea vía cambiarCompletada()', () => {
+    component.tareas = [{ id: 1, texto: 'T1', completada: false }];
+    expect(component.tareasPendientes).toBe(1);
+
+    const event = { target: { checked: true } } as unknown as Event;
+    component.cambiarCompletada(component.tareas[0], event);
+
+    const req = httpMock.expectOne('http://localhost:8080/tareas/1');
+    expect(req.request.method).toBe('PATCH');
+    const actualizada: Tarea = { id: 1, texto: 'T1', completada: true };
+    req.flush(actualizada, { status: 200, statusText: 'OK' });
+
+    expect(component.tareasPendientes).toBe(0);
+  });
+
+  // ESC-05: tareasPendientes aumenta al descompletar vía cambiarCompletada()
+  it('ESC-05: tareasPendientes aumenta al descompletar una tarea vía cambiarCompletada()', () => {
+    component.tareas = [{ id: 1, texto: 'T1', completada: true }];
+    expect(component.tareasPendientes).toBe(0);
+
+    const event = { target: { checked: false } } as unknown as Event;
+    component.cambiarCompletada(component.tareas[0], event);
+
+    const req = httpMock.expectOne('http://localhost:8080/tareas/1');
+    expect(req.request.method).toBe('PATCH');
+    const actualizada: Tarea = { id: 1, texto: 'T1', completada: false };
+    req.flush(actualizada, { status: 200, statusText: 'OK' });
+
+    expect(component.tareasPendientes).toBe(1);
+  });
+
+  // ESC-06: tareasPendientes disminuye al borrar una tarea pendiente vía borrarTarea()
+  it('ESC-06: tareasPendientes disminuye al borrar una tarea pendiente vía borrarTarea()', () => {
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: false }
+    ];
+    expect(component.tareasPendientes).toBe(2);
+
+    component.borrarTarea(component.tareas[0]);
+
+    const req = httpMock.expectOne('http://localhost:8080/tareas/1');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(component.tareasPendientes).toBe(1);
+  });
+
+  // ESC-06: tareasPendientes no cambia al borrar una tarea completada vía borrarTarea()
+  it('ESC-06: tareasPendientes no cambia al borrar una tarea completada vía borrarTarea()', () => {
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: true }
+    ];
+    expect(component.tareasPendientes).toBe(1);
+
+    component.borrarTarea(component.tareas[1]);
+
+    const req = httpMock.expectOne('http://localhost:8080/tareas/2');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(component.tareasPendientes).toBe(1);
+  });
+
+  // ESC-04: getter aumenta al añadir una tarea pendiente
+  it('ESC-04: tareasPendientes aumenta al añadir una tarea pendiente al array', () => {
+    component.tareas = [];
+    expect(component.tareasPendientes).toBe(0);
+    component.tareas.push({ id: 1, texto: 'Nueva', completada: false });
+    expect(component.tareasPendientes).toBe(1);
+  });
+
+  // ESC-01: el contador aparece en la plantilla cuando hay al menos una tarea
+  it('ESC-01: el contador aparece en la plantilla cuando hay al menos una tarea', () => {
+    fixture.detectChanges();
+    httpMock.match(req => req.method === 'GET').forEach(req => req.flush([]));
+    component.tareas = [{ id: 1, texto: 'T1', completada: false }];
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toMatch(/\d+\/\d+ tareas/);
+  });
+
+  // ESC-02: el contador no aparece en la plantilla cuando no hay tareas
+  it('ESC-02: el contador no aparece en la plantilla cuando no hay tareas', () => {
+    fixture.detectChanges();
+    httpMock.match(req => req.method === 'GET').forEach(req => req.flush([]));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toMatch(/\d+\/\d+ tareas/);
+  });
+
+  // ESC-03: el texto del contador tiene el formato «N/M tareas»
+  it('ESC-03: el texto del contador tiene el formato «N/M tareas»', () => {
+    fixture.detectChanges();
+    httpMock.match(req => req.method === 'GET').forEach(req => req.flush([]));
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: false },
+      { id: 3, texto: 'T3', completada: true }
+    ];
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('2/3 tareas');
+  });
+});

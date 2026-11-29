@@ -5,6 +5,7 @@
 @if (tareas.length === 0) {
   <p>No hay tareas</p>
 } @else {
+  <p>{{ tareasPendientes }}/{{ tareas.length }} tareas</p>
   <ul>
     @for (tarea of tareas; track tarea.id) {
       <li class="tarea">
