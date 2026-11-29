@@ -87,7 +87,7 @@ Cuando no quede ninguna duda `[ ]`:
 **Si alguna respuesta es cerrar sin fusionar**, después del comentario (y sin mover la tarjeta a Pendiente):
 
 - En el modo interactivo, confirmarlo antes con `AskUserQuestion` («cerrar sin fusionar no se deshace fácilmente»).
-- Lanzar `factory/cerrar.sh N --descartar`, que cierra el issue como «not planned», mueve la tarjeta a Hecho y borra el worktree, la rama local y el sandbox. La rama remota se conserva. Es lo último que se hace: después, el worktree ya no existe.
+- Lanzar `factory/cerrar.sh N --descartar`, que cierra el issue como «not planned», mueve la tarjeta a Hecho y borra el worktree, la rama local y el sandbox. La rama remota se conserva. Es lo último que se hace: después, el worktree ya no existe. Por eso Bash puede decir `Exit code 1` con `pwd: ... getcwd ...` aunque el script haya ido bien: lo que vale es su última línea, `Issue N cerrado sin fusionar; ...`.
 - En el modo respuestas, la última línea es `HUMANO: Cerrado`. Si `cerrar.sh` falla, comentar el motivo, mover la tarjeta a Humano y terminar con `HUMANO: Humano`.
 
 Si la persona para a medias (modo interactivo), se hace el commit de lo resuelto, pero la tarjeta se queda en Humano y se dice qué dudas quedan.
