@@ -245,7 +245,7 @@ resolver_conflicto_en_sandbox() {
   skill_en_marcha=""
   if en_sandbox "! git rev-parse -q --verify MERGE_HEAD >/dev/null && git merge-base --is-ancestor origin/$rama HEAD"; then
     log "Conflicto resuelto por do-factory-fusionar"
-    sandbox repo push "$sb" "issue-$N" || true
+    sandbox repo push "$sb" "issue-$N" || parar "$(texto_push_fallido)"
     traer_rama_del_remoto || parar "no se puede traer origin/issue-$N al worktree"
     return 0
   fi
@@ -318,12 +318,14 @@ trabajar_fase() {
 
 # Lo que haya dejado el skill: los cambios sin commit van a un commit aparte, y
 # una vuelta sin commits deja uno vacío, para que siguiente-fase lo note.
-# Después, push desde el sandbox y la rama al día en el worktree del host.
+# Después, push desde el sandbox y la rama al día en el worktree del host. Si el
+# push falla, el bucle para: si siguiera, la vuelta siguiente decidiría sin ver
+# lo que ha hecho esta.
 recoger_vuelta() {
   en_sandbox "if [ -n \"\$(git status --porcelain)\" ]; then git add -A && git commit -q -m '[$fase] restos sin commit'; fi
 if [ \"\$(git rev-list --count $antes..HEAD)\" -eq 0 ]; then git commit -q --allow-empty -m '[$fase] sin commits'; fi" \
-    || parar "no se puede subir issue-$N desde el sandbox"
-  sandbox repo push "$sb" "issue-$N" || true
+    || parar "no se puede hacer el commit de los restos en el sandbox $sb"
+  sandbox repo push "$sb" "issue-$N" || parar "$(texto_push_fallido)"
   traer_rama_del_remoto || parar "no se puede traer origin/issue-$N al worktree"
   log "Vuelta terminada: $(git -C "$WT" log --oneline -1)"
 }
@@ -417,6 +419,12 @@ claude      # y dentro: /do-factory-cerrar $N
 \`\`\`
 
 Trae \`$rama\`, hace \`git merge --squash\` con el mensaje \`feat(#$N): $(github issue title "$N")\`, vuelve a pasar todas las pruebas antes del push y cierra el issue. Si prefieres que la fábrica siga trabajando, el mismo skill te ayuda a devolverlo."
+}
+
+# Para el log, no para el issue: el sandbox se conserva con sus commits, y al
+# arrancar otra vez el bucle intenta subirlos antes de nada (limpiar_sandboxes).
+texto_push_fallido() {
+  echo "no se puede subir issue-$N desde el sandbox $sb (sus commits siguen en él; ver git -C $R fetch sandbox-$sb, o arreglarlo y relanzar el bucle)"
 }
 
 # texto_verificacion <commit> bien|falla [<log>]

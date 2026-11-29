@@ -1,13 +1,13 @@
 ---
 name: do-factory-fusionar
-description: Resuelve los conflictos de traer la rama de desarrollo a la rama de un issue (git merge en curso), sin preguntar. Si no puede resolverlos con seguridad, cancela el merge para que lo haga la persona. Lo lanza el bucle de la fábrica dentro del sandbox; termina con la línea FUSIÓN.
+description: Resuelve los conflictos de traer la rama de desarrollo a la rama de un issue (git merge en curso), sin preguntar. Si no puede resolverlos con seguridad, cancela el merge para que lo haga la persona. Lo lanza el bucle de la fábrica dentro del sandbox, solo cuando hay conflictos.
 argument-hint: "<carpeta-del-issue>"
 disable-model-invocation: true
 ---
 
 # /do-factory-fusionar <carpeta>
 
-Al empezar cada vuelta, el bucle trae la rama de desarrollo (`factory.rama`) a la rama del issue con `git merge origin/<rama>`, dentro del sandbox. Si git no sabe fusionar algún fichero, el merge se queda a medias y el bucle lanza este skill. El trabajo es **terminar ese merge bien o cancelarlo**: nada más.
+Al empezar cada vuelta, el bucle trae la rama de desarrollo (`factory.rama`) a la rama del issue. Si git puede fusionarla solo, el bucle lo hace en el host y este skill no se lanza. Si hay conflictos, el bucle empieza el merge dentro del sandbox del issue (`git merge origin/<rama>`), que se queda a medias, y lanza este skill. El trabajo es **terminar ese merge bien o cancelarlo**: nada más.
 
 Lee `factory/formatos.md` y, de `factory/contrato.md`, «Al empezar, leer». `N` es el número del issue, sacado de la carpeta.
 
@@ -39,10 +39,5 @@ Si se resuelve:
 1. **`notas.md`**: qué chocaba, cómo se resolvió o por qué se canceló.
 2. Si se resolvió: commit de `notas.md` (`[Fusionando] notas`) y **push** (`git push origin issue-N`). Si se canceló: commit de `notas.md` sobre la rama tal como estaba antes del merge, y push.
 3. **El informe en el issue**, después del push, con el formato de `factory/formatos.md` y la fase `Fusionando`. En **Ha surgido**: `conflicto resuelto: <ficheros>` o `conflicto sin resolver: <ficheros y por qué>`.
-4. La última línea de la respuesta, exactamente una de estas:
-   ```
-   FUSIÓN: resuelta
-   FUSIÓN: no resuelta
-   ```
 
-Con `no resuelta`, el bucle pasa el issue a Humano y la persona lo resuelve con `/do-factory-conflictos N`.
+Lo que haya pasado no se dice con ninguna línea especial: el bucle lo mira en git. Da el conflicto por resuelto si no queda un merge a medias y la rama de desarrollo está dentro de la del issue; si no, cancela lo que quede, pasa el issue a Humano y la persona lo resuelve con `/do-factory-conflictos N`. Por eso, si no se resuelve, el merge se cancela siempre: no se deja a medias.
