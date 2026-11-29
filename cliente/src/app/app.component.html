@@ -1,7 +1,7 @@
 <p>{{ estadoServidor }}</p>
 <input [(ngModel)]="textoNuevaTarea" />
 <div>{{ mensajeError }}</div>
-<button (click)="anadirTarea()">Añadir</button>
+<button (click)="anadirTarea()">Añadir tarea</button>
 @if (tareas.length === 0) {
   <p>No hay tareas</p>
 } @else {
