@@ -78,9 +78,6 @@ La vuelta no ha terminado hasta hacer estos tres pasos, en este orden. Sin ellos
    git commit -m "[Planeando] <unidad de trabajo>: <resumen en una línea>"
    git log -1 --format=%h
    ```
-3. **El informe en el issue**: escribirlo en un fichero temporal con el formato de `factory/formatos.md`, «El informe de vuelta» (primera línea `<!-- factory -->`, con el SHA del paso 2 sin comillas invertidas, para que GitHub lo enlace), y publicarlo:
-   ```bash
-   gh issue comment N --body-file /tmp/informe.md
-   ```
+3. **El informe**: escribirlo en `.factory/informe.md` (crear la carpeta si no existe) con el formato de `factory/formatos.md`, «El informe de vuelta»: primera línea `<!-- factory -->` y el SHA del paso 2 sin comillas invertidas, para que GitHub lo enlace. **No se publica en el issue**: lo publica el bucle después de subir la rama, para que el enlace al commit funcione.
 
-Escribir el informe solo en la respuesta no vale: lo que lee la fábrica es el comentario del issue.
+Escribir el informe solo en la respuesta no vale: lo que llega al issue es `.factory/informe.md`.

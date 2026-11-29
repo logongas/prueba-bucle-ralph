@@ -11,3 +11,6 @@ dist/
 .vscode/
 *.iml
 .DS_Store
+
+# Intercambio de ficheros entre el sandbox y el host (factory/formatos.md)
+.factory/

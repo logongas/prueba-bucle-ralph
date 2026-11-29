@@ -37,6 +37,6 @@ Aunque no se haya podido hacer nada:
 
 1. **`notas.md`**: añadir al final qué se intentó, qué pasó y qué se probaría después.
 2. **Un solo commit** con todo el trabajo de la vuelta: `git add -A` y `git commit` con el mensaje de `factory/formatos.md`, «El commit de la vuelta». Sin más commits en la vuelta.
-3. **El informe de vuelta** en el issue, con el formato de `factory/formatos.md`, «El informe de vuelta», y el SHA corto de ese commit. Tiene que bastar para que `do-factory-siguiente-fase` decida bien la vuelta siguiente: lo que no se dice en el informe no ha pasado.
+3. **El informe de vuelta** en `.factory/informe.md`, con el formato de `factory/formatos.md`, «El informe de vuelta», y el SHA corto de ese commit. Lo publica el bucle en el issue después de subir la rama. Tiene que bastar para que `do-factory-siguiente-fase` decida bien la vuelta siguiente: lo que no se dice en el informe no ha pasado.
 
-Las órdenes se lanzan en la raíz del repositorio y en la rama en la que se está. No se cambia de rama ni se hace push: la rama la recoge el bucle.
+Las órdenes se lanzan en la raíz del repositorio y en la rama en la que se está. No se cambia de rama, no se hace push ni se comenta en el issue: la rama la recoge y la sube el bucle, y el bucle publica el informe.
