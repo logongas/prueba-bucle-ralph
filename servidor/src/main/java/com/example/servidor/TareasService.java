@@ -18,4 +18,8 @@ public class TareasService {
         tareas.add(tarea);
         return tarea;
     }
+
+    public List<Tarea> listarTareas() {
+        return List.copyOf(tareas);
+    }
 }

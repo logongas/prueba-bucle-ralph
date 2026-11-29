@@ -2,6 +2,12 @@ import { Component, OnInit, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 
+export interface Tarea {
+  id: number;
+  texto: string;
+  completada: boolean;
+}
+
 @Component({
   selector: 'app-root',
   imports: [FormsModule],
@@ -12,11 +18,15 @@ export class AppComponent implements OnInit {
   estadoServidor = '';
   textoNuevaTarea = '';
   mensajeError = '';
+  tareas: Tarea[] = [];
   private http = inject(HttpClient);
 
   ngOnInit() {
     this.http.get('http://localhost:8080/health', { responseType: 'text' }).subscribe(r => {
       this.estadoServidor = r;
+    });
+    this.http.get<Tarea[]>('http://localhost:8080/tareas').subscribe(tareas => {
+      this.tareas = tareas;
     });
   }
 

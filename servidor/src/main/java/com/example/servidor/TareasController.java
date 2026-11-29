@@ -1,8 +1,11 @@
 package com.example.servidor;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,6 +20,11 @@ public class TareasController {
 
     public TareasController(TareasService tareasService) {
         this.tareasService = tareasService;
+    }
+
+    @GetMapping("/tareas")
+    public List<Tarea> listarTareas() {
+        return tareasService.listarTareas();
     }
 
     @PostMapping("/tareas")

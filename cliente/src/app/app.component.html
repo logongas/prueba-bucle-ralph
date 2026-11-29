@@ -2,3 +2,12 @@
 <input [(ngModel)]="textoNuevaTarea" />
 <div>{{ mensajeError }}</div>
 <button (click)="anadirTarea()">Añadir</button>
+@if (tareas.length === 0) {
+  <p>No hay tareas</p>
+} @else {
+  <ul>
+    @for (tarea of tareas; track tarea.id) {
+      <li>{{ tarea.texto }}</li>
+    }
+  </ul>
+}
