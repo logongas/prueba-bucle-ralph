@@ -19,60 +19,13 @@ set -euo pipefail
 
 prog="util/kanban.sh"
 
-help_main() {
-  cat <<'EOF'
-Usage: util/kanban.sh <entity> <action> [args]
-
-Entities:
-  board   the project itself
-  field   single-select fields (Status is the board columns)
-  view    views of the project
-  item    the cards (issues) of the board
-
-Environment: KANBAN_OWNER (user or organization), KANBAN_NUMBER (project number).
-EOF
-}
-help_board() {
-  cat <<'EOF'
-util/kanban.sh board create TITLE      create a project for KANBAN_OWNER; prints its number
-util/kanban.sh board exists            0 if KANBAN_NUMBER exists
-util/kanban.sh board url               the web address of the board
-util/kanban.sh board link REPO         link the board to REPO (owner/name)
-util/kanban.sh board is-linked REPO    0 if the board is linked to REPO
-EOF
-}
-help_field() {
-  cat <<'EOF'
-util/kanban.sh field ls                          the fields, "NAME<TAB>TYPE" per line
-util/kanban.sh field exists NAME                 0 if the field exists
-util/kanban.sh field create NAME OPTION...       create a single-select field
-util/kanban.sh field options NAME                the options of a single-select field, one per line
-util/kanban.sh field set-options NAME OPTION...  leave exactly these options, in this order
-    OPTION is NAME or NAME:COLOR (GRAY BLUE GREEN YELLOW ORANGE RED PINK PURPLE).
-    Options that already exist keep their id and description, so cards keep
-    their value; they keep their color too unless a COLOR is given. New options
-    without COLOR are GRAY. Options that are not in the list are deleted only if no
-    card uses them; the ones in use are kept at the end.
-EOF
-}
-help_view() {
-  cat <<'EOF'
-util/kanban.sh view ls                                    "NAME<TAB>LAYOUT" per line
-util/kanban.sh view exists NAME [--layout board|table|roadmap]   0 if it exists (with that layout)
-util/kanban.sh view create NAME [--layout board|table|roadmap]   create a view (board by default)
-util/kanban.sh view rm NAME                               delete the view with that name
-EOF
-}
-help_item() {
-  cat <<'EOF'
-util/kanban.sh item ls REPO [FIELD...]        one JSON line per issue of REPO on the board:
-                                              {"number":3,"id":"PVTI_...","fields":{"Status":"Done"}}
-                                              (FIELD defaults to Status; a missing value is "")
-util/kanban.sh item exists REPO ISSUE         0 if the issue is on the board
-util/kanban.sh item add REPO ISSUE            add the issue (idempotent); prints the card id
-util/kanban.sh item get REPO ISSUE FIELD      the value of a field ("" if not set or not on the board)
-util/kanban.sh item set REPO ISSUE FIELD OPTION   set a single-select field (adds the issue if needed)
-EOF
+main() {
+  local entity="${1:-}"; shift || true
+  case "$entity" in
+    board|field|view|item) "$entity" "$@" ;;
+    ""|-h|--help|help) help_main ;;
+    *) usage "unknown entity: $entity" ;;
+  esac
 }
 
 usage() { echo "$prog: $*" >&2; echo "Run '$prog' for help." >&2; exit 2; }
@@ -297,10 +250,63 @@ item() {
   esac
 }
 
-# --- main --------------------------------------------------------------------
-entity="${1:-}"; shift || true
-case "$entity" in
-  board|field|view|item) "$entity" "$@" ;;
-  ""|-h|--help|help) help_main ;;
-  *) usage "unknown entity: $entity" ;;
-esac
+# =============================================================================
+# Help messages: this block only holds the help texts
+# =============================================================================
+help_main() {
+  cat <<'EOF'
+Usage: util/kanban.sh <entity> <action> [args]
+
+Entities:
+  board   the project itself
+  field   single-select fields (Status is the board columns)
+  view    views of the project
+  item    the cards (issues) of the board
+
+Environment: KANBAN_OWNER (user or organization), KANBAN_NUMBER (project number).
+EOF
+}
+help_board() {
+  cat <<'EOF'
+util/kanban.sh board create TITLE      create a project for KANBAN_OWNER; prints its number
+util/kanban.sh board exists            0 if KANBAN_NUMBER exists
+util/kanban.sh board url               the web address of the board
+util/kanban.sh board link REPO         link the board to REPO (owner/name)
+util/kanban.sh board is-linked REPO    0 if the board is linked to REPO
+EOF
+}
+help_field() {
+  cat <<'EOF'
+util/kanban.sh field ls                          the fields, "NAME<TAB>TYPE" per line
+util/kanban.sh field exists NAME                 0 if the field exists
+util/kanban.sh field create NAME OPTION...       create a single-select field
+util/kanban.sh field options NAME                the options of a single-select field, one per line
+util/kanban.sh field set-options NAME OPTION...  leave exactly these options, in this order
+    OPTION is NAME or NAME:COLOR (GRAY BLUE GREEN YELLOW ORANGE RED PINK PURPLE).
+    Options that already exist keep their id and description, so cards keep
+    their value; they keep their color too unless a COLOR is given. New options
+    without COLOR are GRAY. Options that are not in the list are deleted only if no
+    card uses them; the ones in use are kept at the end.
+EOF
+}
+help_view() {
+  cat <<'EOF'
+util/kanban.sh view ls                                    "NAME<TAB>LAYOUT" per line
+util/kanban.sh view exists NAME [--layout board|table|roadmap]   0 if it exists (with that layout)
+util/kanban.sh view create NAME [--layout board|table|roadmap]   create a view (board by default)
+util/kanban.sh view rm NAME                               delete the view with that name
+EOF
+}
+help_item() {
+  cat <<'EOF'
+util/kanban.sh item ls REPO [FIELD...]        one JSON line per issue of REPO on the board:
+                                              {"number":3,"id":"PVTI_...","fields":{"Status":"Done"}}
+                                              (FIELD defaults to Status; a missing value is "")
+util/kanban.sh item exists REPO ISSUE         0 if the issue is on the board
+util/kanban.sh item add REPO ISSUE            add the issue (idempotent); prints the card id
+util/kanban.sh item get REPO ISSUE FIELD      the value of a field ("" if not set or not on the board)
+util/kanban.sh item set REPO ISSUE FIELD OPTION   set a single-select field (adds the issue if needed)
+EOF
+}
+
+main "$@"; exit

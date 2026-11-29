@@ -14,15 +14,53 @@
 # falta la carpeta. Se lanza desde la raíz del repositorio.
 set -euo pipefail
 
-carpeta="${1:?Uso: $0 <carpeta-del-issue>}"
-carpeta="${carpeta%/}"
-[[ -d "$carpeta" ]] || { echo "No existe la carpeta $carpeta" >&2; exit 2; }
+main() {
+  leer_argumentos "$@"
+  desfasados=0
+  local plan
+  for plan in "$carpeta"/*.md; do
+    [[ -e "$plan" ]] || continue
+    [[ "$(cabecera "$plan" type)" == "plan" ]] || continue
+    revisar_plan "$plan"
+  done
+  echo "desfasados: $desfasados"
+}
+
+# Una línea por source del plan: al día o desfasado. Suma los desfasados en
+# $desfasados.
+revisar_plan() {
+  local plan="$1" nombre revisado src ultimo
+  nombre="$(basename "$plan")"
+  revisado="$(cabecera "$plan" revisado-contra)"
+  while IFS= read -r src; do
+    [[ -n "$src" ]] || continue
+    ultimo="$(git log -1 --format=%H -- "$carpeta/$src" 2>/dev/null || true)"
+    if [[ -z "$ultimo" ]]; then
+      echo "desfasado   $nombre (source $src: no tiene ningún commit)"; desfasados=$((desfasados+1))
+    elif [[ -z "$revisado" ]]; then
+      echo "desfasado   $nombre (source $src: el plan no tiene revisado-contra; último commit ${ultimo:0:7})"; desfasados=$((desfasados+1))
+    elif [[ "$revisado" != "$ultimo" ]]; then
+      echo "desfasado   $nombre (source $src: revisado-contra ${revisado:0:7}, último commit ${ultimo:0:7})"; desfasados=$((desfasados+1))
+    else
+      echo "al día      $nombre (source $src)"
+    fi
+  done < <(sources "$plan")
+}
+
+# --- Bajo nivel ----------------------------------------------------------------------
+leer_argumentos() {
+  case "${1:-}" in -h|--help|help) ayuda; exit 0 ;; esac
+  [[ $# -eq 1 && -n "$1" ]] || { ayuda >&2; exit 2; }
+  carpeta="${1%/}"
+  [[ -d "$carpeta" ]] || { echo "No existe la carpeta $carpeta" >&2; exit 2; }
+}
 
 # Valor de una clave de la cabecera YAML (entre las dos primeras líneas ---).
 cabecera() {
   awk -v k="$2" 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit}
                  NR>1 && index($0, k":")==1 {sub("^"k":[ ]*",""); gsub(/^"|"$/,""); print; exit}' "$1"
 }
+
 # Los resource de sources que son ficheros de la carpeta (sin URL ni "/").
 sources() {
   awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit}
@@ -32,24 +70,17 @@ sources() {
     | grep -Ev '^[A-Za-z][A-Za-z0-9+.-]*:|^/' || true
 }
 
-n=0
-for plan in "$carpeta"/*.md; do
-  [[ -e "$plan" ]] || continue
-  [[ "$(cabecera "$plan" type)" == "plan" ]] || continue
-  nombre="$(basename "$plan")"
-  revisado="$(cabecera "$plan" revisado-contra)"
-  while IFS= read -r src; do
-    [[ -n "$src" ]] || continue
-    ultimo="$(git log -1 --format=%H -- "$carpeta/$src" 2>/dev/null || true)"
-    if [[ -z "$ultimo" ]]; then
-      echo "desfasado   $nombre (source $src: no tiene ningún commit)"; n=$((n+1))
-    elif [[ -z "$revisado" ]]; then
-      echo "desfasado   $nombre (source $src: el plan no tiene revisado-contra; último commit ${ultimo:0:7})"; n=$((n+1))
-    elif [[ "$revisado" != "$ultimo" ]]; then
-      echo "desfasado   $nombre (source $src: revisado-contra ${revisado:0:7}, último commit ${ultimo:0:7})"; n=$((n+1))
-    else
-      echo "al día      $nombre (source $src)"
-    fi
-  done < <(sources "$plan")
-done
-echo "desfasados: $n"
+# =====================================================================================
+# Mensajes de ayuda: en este bloque solo están los textos de ayuda
+# =====================================================================================
+ayuda() {
+  cat <<'FIN'
+Uso: factory/planes-desfasados.sh <carpeta-del-issue>
+
+Dice qué planes de la carpeta de un issue están desfasados: los que tienen un
+revisado-contra distinto del último commit de su source. Una línea por plan con
+source y, al final, "desfasados: N". Se lanza desde la raíz del repositorio.
+FIN
+}
+
+main "$@"; exit

@@ -26,8 +26,6 @@
 # Las opciones que sobran se borran solo si ninguna tarjeta las usa.
 set -euo pipefail
 
-uso() { echo "Uso: $0 [--comprobar | --columna N | --mover N COLUMNA | --anadir N | --listar]" >&2; exit 2; }
-
 main() {
   leer_argumentos "$@"
   preparar
@@ -164,10 +162,12 @@ leer_argumentos() {
     --mover) [[ $# -eq 3 ]] || uso; modo=mover; issue="$2"; columna="$3" ;;
     --anadir) [[ $# -eq 2 ]] || uso; modo=anadir; issue="$2" ;;
     --listar) [[ $# -eq 1 ]] || uso; modo=listar ;;
+    -h|--help|help) ayuda; exit 0 ;;
     "") ;;
     *) uso ;;
   esac
 }
+uso() { ayuda >&2; exit 2; }
 
 preparar() {
   local raiz; raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -187,5 +187,23 @@ preparar() {
 config() { node --input-type=module -e 'const c=(await import(process.cwd()+"/agents.config.js")).default; console.log(JSON.stringify(c))'; }
 kanban() { KANBAN_OWNER="$dueno" KANBAN_NUMBER="$numero" "$U/kanban.sh" "$@"; }
 falla() { fallos+=("$1"); }
+
+# ==============================================================================
+# Mensajes de ayuda: en este bloque solo están los textos de ayuda
+# ==============================================================================
+ayuda() {
+  cat <<'FIN'
+Uso: factory/tablero.sh [--comprobar | --columna N | --mover N COLUMNA | --anadir N | --listar]
+
+El tablero Kanban de la fábrica (factory.tablero en agents.config.js).
+
+  (sin opciones)       crea o completa el tablero: columnas, Agent-ready y la vista Kanban
+  --comprobar          no crea nada: sale con 0 si está todo bien
+  --columna N          escribe la columna del issue N ("" si no está en el tablero)
+  --mover N COLUMNA    pone el issue N en esa columna (lo añade si no está)
+  --anadir N           si el issue N no está, lo añade en Pendiente y con Agent-ready a No
+  --listar             una línea JSON por issue: {"numero":N,"columna":"...","agent_ready":"..."}
+FIN
+}
 
 main "$@"; exit

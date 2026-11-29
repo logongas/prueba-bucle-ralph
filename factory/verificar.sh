@@ -13,8 +13,7 @@ set -euo pipefail
 T_ORDEN=3600   # límite de cada orden, dentro del sandbox
 
 main() {
-  ref="${1:?Uso: $0 <rama> <log>}"
-  log="${2:?Uso: $0 <rama> <log>}"
+  leer_argumentos "$@"
   preparar
   crear_sandbox_limpio
   pasar_pruebas
@@ -58,6 +57,26 @@ pasar_pruebas() {
   echo "Red de seguridad bien" | tee -a "$log"
 }
 
+# --- Bajo nivel ----------------------------------------------------------------------
+leer_argumentos() {
+  case "${1:-}" in -h|--help|help) ayuda; exit 0 ;; esac
+  [[ $# -eq 2 && -n "$1" && -n "$2" ]] || { ayuda >&2; exit 2; }
+  ref="$1"; log="$2"
+}
+
 sandbox() { "$U/sandbox.sh" "$@"; }
+
+# =====================================================================================
+# Mensajes de ayuda: en este bloque solo están los textos de ayuda
+# =====================================================================================
+ayuda() {
+  cat <<'FIN'
+Uso: factory/verificar.sh <rama> <log>
+
+Red de seguridad: pasa todas las pruebas de factory.verificar sobre una rama
+local del host, en un sandbox nuevo (un clon limpio), y lo destruye al acabar.
+Escribe la salida de cada orden en <log>. Sale con 0 si pasan todas.
+FIN
+}
 
 main "$@"; exit

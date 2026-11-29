@@ -27,8 +27,7 @@ set -euo pipefail
 INTENTOS=3
 
 main() {
-  N="${1:?Uso: $0 N [--verificar]}"
-  solo_verificar=0; [[ "${2:-}" == "--verificar" ]] && solo_verificar=1
+  leer_argumentos "$@"
   preparar
   comprobar
   local intento
@@ -129,6 +128,17 @@ cerrar_y_limpiar() {
 }
 
 # --- Bajo nivel ----------------------------------------------------------------------
+leer_argumentos() {
+  case "${1:-}" in -h|--help|help) ayuda; exit 0 ;; esac
+  [[ "${1:-}" =~ ^[0-9]+$ ]] || { ayuda >&2; exit 2; }
+  case "${2:-}" in
+    "") solo_verificar=0 ;;
+    --verificar) solo_verificar=1 ;;
+    *) ayuda >&2; exit 2 ;;
+  esac
+  N="$1"
+}
+
 preparar() {
   local raiz cfg
   raiz="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -147,5 +157,23 @@ paso() { echo "== $*"; }
 falla() { echo "ERROR: $*" >&2; exit 1; }
 github() { "$U/github.sh" "$@"; }
 sandbox() { "$U/sandbox.sh" "$@"; }
+
+# =====================================================================================
+# Mensajes de ayuda: en este bloque solo están los textos de ayuda
+# =====================================================================================
+ayuda() {
+  cat <<'FIN'
+Uso: factory/cerrar.sh N [--verificar]
+
+Cierra el issue N después de que la persona lo haya revisado: trae la rama de
+desarrollo a issue-N, hace git merge --squash, pasa la red de seguridad antes
+del push, sube, cierra el issue y borra su rama, su worktree y su sandbox.
+
+  --verificar   solo trae la rama de desarrollo y pasa las pruebas; no fusiona nada
+
+Se lanza desde la carpeta principal, en la rama de desarrollo. Lo lanza
+/do-factory-cerrar.
+FIN
+}
 
 main "$@"; exit

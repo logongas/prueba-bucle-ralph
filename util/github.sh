@@ -15,55 +15,13 @@ set -euo pipefail
 
 prog="util/github.sh"
 
-help_main() {
-  cat <<'EOF'
-Usage: util/github.sh <entity> <action> [args]
-
-Entities:
-  repo      the repository
-  issue     its issues
-  comment   the comments of an issue
-  label     labels
-  user      people and their permissions
-
-Repository: the one of the current directory, or GH_REPO=owner/name.
-EOF
-}
-help_repo() {
-  cat <<'EOF'
-util/github.sh repo owner      the login of the owner
-util/github.sh repo name       the name, without the owner
-EOF
-}
-help_issue() {
-  cat <<'EOF'
-util/github.sh issue ls [--state open|closed|all] [--label LABEL]
-                                     "NUMBER AUTHOR" per line, from oldest to newest (open by default)
-util/github.sh issue title N         the title
-util/github.sh issue state N         OPEN or CLOSED
-util/github.sh issue blockers N      how many open issues block it (GitHub dependencies)
-util/github.sh issue close N [COMMENT]   close it as completed, with an optional comment
-EOF
-}
-help_comment() {
-  cat <<'EOF'
-util/github.sh comment add N                     add a comment; the body is read from stdin
-util/github.sh comment ls N [--author LOGIN] [--prefix TEXT]
-                                                 one JSON line per comment, oldest first:
-                                                 {"date":"...","author":"...","body":"..."}
-EOF
-}
-help_label() {
-  cat <<'EOF'
-util/github.sh label create NAME COLOR DESCRIPTION   create it, or update it if it exists
-util/github.sh label add N NAME                      put the label on issue N
-util/github.sh label rm N NAME                       take it off (nothing if it does not have it)
-EOF
-}
-help_user() {
-  cat <<'EOF'
-util/github.sh user can-write LOGIN    0 if LOGIN has write or admin permission on the repository
-EOF
+main() {
+  local entity="${1:-}"; shift || true
+  case "$entity" in
+    repo|issue|comment|label|user) "$entity" "$@" ;;
+    ""|-h|--help|help) help_main ;;
+    *) usage "unknown entity: $entity" ;;
+  esac
 }
 
 usage() { echo "$prog: $*" >&2; echo "Run '$prog' for help." >&2; exit 2; }
@@ -165,10 +123,58 @@ user() {
   esac
 }
 
-# --- main --------------------------------------------------------------------
-entity="${1:-}"; shift || true
-case "$entity" in
-  repo|issue|comment|label|user) "$entity" "$@" ;;
-  ""|-h|--help|help) help_main ;;
-  *) usage "unknown entity: $entity" ;;
-esac
+# =============================================================================
+# Help messages: this block only holds the help texts
+# =============================================================================
+help_main() {
+  cat <<'EOF'
+Usage: util/github.sh <entity> <action> [args]
+
+Entities:
+  repo      the repository
+  issue     its issues
+  comment   the comments of an issue
+  label     labels
+  user      people and their permissions
+
+Repository: the one of the current directory, or GH_REPO=owner/name.
+EOF
+}
+help_repo() {
+  cat <<'EOF'
+util/github.sh repo owner      the login of the owner
+util/github.sh repo name       the name, without the owner
+EOF
+}
+help_issue() {
+  cat <<'EOF'
+util/github.sh issue ls [--state open|closed|all] [--label LABEL]
+                                     "NUMBER AUTHOR" per line, from oldest to newest (open by default)
+util/github.sh issue title N         the title
+util/github.sh issue state N         OPEN or CLOSED
+util/github.sh issue blockers N      how many open issues block it (GitHub dependencies)
+util/github.sh issue close N [COMMENT]   close it as completed, with an optional comment
+EOF
+}
+help_comment() {
+  cat <<'EOF'
+util/github.sh comment add N                     add a comment; the body is read from stdin
+util/github.sh comment ls N [--author LOGIN] [--prefix TEXT]
+                                                 one JSON line per comment, oldest first:
+                                                 {"date":"...","author":"...","body":"..."}
+EOF
+}
+help_label() {
+  cat <<'EOF'
+util/github.sh label create NAME COLOR DESCRIPTION   create it, or update it if it exists
+util/github.sh label add N NAME                      put the label on issue N
+util/github.sh label rm N NAME                       take it off (nothing if it does not have it)
+EOF
+}
+help_user() {
+  cat <<'EOF'
+util/github.sh user can-write LOGIN    0 if LOGIN has write or admin permission on the repository
+EOF
+}
+
+main "$@"; exit

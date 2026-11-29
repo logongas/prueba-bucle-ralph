@@ -445,7 +445,8 @@ leer_argumentos() {
     case "$a" in
       --dry-run) seco=1 ;;
       --una) una=1 ;;
-      *) echo "Uso: $0 [--una | --dry-run]" >&2; exit 2 ;;
+      -h|--help|help) ayuda; exit 0 ;;
+      *) ayuda >&2; exit 2 ;;
     esac
   done
 }
@@ -530,6 +531,25 @@ github() { "$U/github.sh" "$@"; }
 kanban() { KANBAN_OWNER="$dueno" KANBAN_NUMBER="$tablero" "$U/kanban.sh" "$@"; }
 sandbox() { "$U/sandbox.sh" "$@"; }
 en_sandbox() { sandbox sandbox exec "$sb" bash -c "$1"; }
+
+# =================================================================================
+# Mensajes de ayuda: en este bloque solo están los textos de ayuda
+# =================================================================================
+ayuda() {
+  cat <<'FIN'
+Uso: factory/factory.sh [--una | --dry-run]
+
+El bucle de la fábrica: lleva los issues por sus fases, una vuelta tras otra.
+
+  (sin opciones)  sin fin: cuando no hay issues, duerme 10 min
+  --una           una sola vuelta y termina
+  --dry-run       arranque y una vuelta hasta siguiente-fase, sin lanzar el
+                  skill de fase ni tocar GitHub
+
+Se lanza desde la carpeta principal, en la rama de desarrollo y sin cambios.
+Un solo bucle a la vez. Ver factory/README.md.
+FIN
+}
 
 # Todo en una línea: bash lee el script mientras lo ejecuta, y así ya ha leído
 # hasta el final antes de empezar.
