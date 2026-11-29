@@ -62,12 +62,23 @@ log "Arranque bien: rama $rama, plantilla $plantilla, tablero $(jq -r .factory.t
 if (( ! seco )); then
   gh label create "$ETIQUETA" --color D93F0B --force \
     --description "Hay un agente de la fábrica trabajando en este issue ahora mismo" >/dev/null
-  # Limpieza: con un solo bucle, toda etiqueta y todo sandbox de la fábrica son restos de una caída.
+  # Limpieza: con un solo bucle, toda etiqueta es un resto de una caída. Los sandboxes
+  # issue-N se conservan si el issue sigue en el bucle (abierto, fuera de Humano y Hecho)
+  # y no tienen cambios sin commit: así --una no obliga a crear uno nuevo en cada vuelta.
   for n in $(gh issue list --label "$ETIQUETA" --state all --json number --jq '.[].number'); do
     gh issue edit "$n" --remove-label "$ETIQUETA" >/dev/null; log "Limpieza: quitada la etiqueta del issue $n"
   done
+  tablero_ini="$(factory/tablero.sh --listar)"
   for sb in $(sbx ls 2>/dev/null | awk 'NR>1 {print $1}' | grep -E '^(issue|verificar|cierre)-' || true); do
-    [[ "$sb" == issue-* ]] && sbx exec "$sb" bash -c "cd '$R' && git push -q origin '$sb'" >/dev/null 2>&1 || true
+    if [[ "$sb" == issue-* ]]; then
+      sbx exec "$sb" bash -c "cd '$R' && git push -q origin '$sb'" >/dev/null 2>&1 || true
+      n="${sb#issue-}"
+      if [[ "$(gh issue view "$n" --json state --jq .state 2>/dev/null)" == "OPEN" ]] \
+        && jq -e --argjson n "$n" 'select(.numero==$n and .columna!="Humano" and .columna!="Hecho")' <<<"$tablero_ini" >/dev/null \
+        && sbx exec "$sb" bash -c "cd '$R' && [ -z \"\$(git status --porcelain)\" ]" >/dev/null 2>&1; then
+        log "Limpieza: se conserva el sandbox $sb"; continue
+      fi
+    fi
     sbx rm --force "$sb" >/dev/null 2>&1 || true; log "Limpieza: destruido el sandbox $sb"
   done
   for n in $(gh issue list --state open --json number --jq '.[].number'); do
@@ -81,7 +92,17 @@ mover() { (( seco )) || factory/tablero.sh --mover "$N" "$1" >/dev/null; }
 en_sb() { sbx exec "$sb" bash -c "cd '$R' && $1"; }
 destruir_sb() { sbx ls | awk '{print $1}' | grep -cx "$sb" >/dev/null && sbx rm --force "$sb" >/dev/null 2>&1 || true; }
 quitar_etiqueta() { [[ -n "$N" ]] && (( ! seco )) && gh issue edit "$N" --remove-label "$ETIQUETA" >/dev/null 2>&1 || true; }
-trap quitar_etiqueta EXIT
+# Al salir (también con kill o Ctrl+C), matar todos los descendientes: si no, el subshell
+# de siguiente-fase y su claude -p siguen vivos. Lo que corre dentro del sandbox no muere
+# al matar sbx exec, así que si había un skill en marcha se para el sandbox.
+matar_hijos() { local p; for p in $(pgrep -P "$1" 2>/dev/null); do matar_hijos "$p"; kill -TERM "$p" 2>/dev/null || true; done; }
+skill_en_marcha=""
+al_salir() {
+  matar_hijos $$
+  [[ -n "$skill_en_marcha" ]] && sbx stop "$skill_en_marcha" >/dev/null 2>&1
+  quitar_etiqueta
+}
+trap al_salir EXIT
 
 # Si el autor del issue puede escribir en el repositorio. El repositorio es
 # público: cualquiera puede abrir un issue y editar su cuerpo cuando quiera,
@@ -114,6 +135,20 @@ elegir() {
     echo "$n"; return 0
   done < <(gh issue list --state open --limit 500 --json number,author --jq '.[] | "\(.number) \(.author.login)"' | sort -n)
   return 1
+}
+
+# Crea el sandbox del issue si no existe y le lleva la rama issue-N del host. Solo se
+# llama cuando hace falta: antes del skill de fase o para resolver un conflicto.
+asegurar_sb() {
+  if ! sbx ls | awk '{print $1}' | grep -cx "$sb" >/dev/null; then
+    sbx --no-input create --clone --name "$sb" -t "$plantilla" --pull never --no-progress claude . >/dev/null \
+      || parar "no se puede crear el sandbox $sb"
+    sbx exec "$sb" git config --global user.name factory
+    sbx exec "$sb" git config --global user.email factory@localhost
+    log "Creado el sandbox $sb"
+  fi
+  en_sb "git fetch -q /run/sandbox/source issue-$N && (git switch -q issue-$N 2>/dev/null || git switch -q -c issue-$N FETCH_HEAD) && git merge -q --ff-only FETCH_HEAD" \
+    || parar "no se puede llevar issue-$N al sandbox"
 }
 
 # Pasa el issue a Humano con un comentario que menciona a la persona.
@@ -151,22 +186,14 @@ vuelta() {
   else
     if ! git show-ref -q --verify "refs/heads/issue-$N"; then
       if git show-ref -q --verify "refs/remotes/origin/issue-$N"; then git branch -q "issue-$N" "origin/issue-$N"
-      else git branch -q "issue-$N" "origin/$rama"; git push -q origin "issue-$N" 2>&1 | grep -v '^remote:' || true; fi
+      else git branch -q --no-track "issue-$N" "origin/$rama"; git push -q origin "issue-$N" 2>&1 | grep -v '^remote:' || true
+           git fetch -q origin "issue-$N"; fi
     fi
+    # La rama sigue a origin/issue-N, no a la de desarrollo (si no, git status confunde)
+    git branch -q --set-upstream-to="origin/issue-$N" "issue-$N"
     [[ -d "$WT" ]] || git worktree add -q "$WT" "issue-$N"
     [[ -z "$(git -C "$WT" status --porcelain)" ]] || parar "el worktree $WT tiene cambios sin commit"
     git -C "$WT" merge -q --ff-only "origin/issue-$N" 2>/dev/null || true
-
-    # 2. Sandbox del issue, con la rama al día
-    if ! sbx ls | awk '{print $1}' | grep -cx "$sb" >/dev/null; then
-      sbx --no-input create --clone --name "$sb" -t "$plantilla" --pull never --no-progress claude . >/dev/null \
-        || parar "no se puede crear el sandbox $sb"
-      sbx exec "$sb" git config --global user.name factory
-      sbx exec "$sb" git config --global user.email factory@localhost
-      log "Creado el sandbox $sb"
-    fi
-    en_sb "git fetch -q /run/sandbox/source issue-$N && (git switch -q issue-$N 2>/dev/null || git switch -q -c issue-$N FETCH_HEAD) && git merge -q --ff-only FETCH_HEAD" \
-      || parar "no se puede llevar issue-$N al sandbox"
   fi
 
   carpeta="$(cd "$WT" && ls -d agents_plans/"$N"-*/ 2>/dev/null | head -1 || true)"; carpeta="${carpeta%/}"
@@ -175,16 +202,26 @@ vuelta() {
     carpeta="agents_plans/$N-$(iconv -f utf8 -t ascii//TRANSLIT <<<"$titulo" | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')"
   fi
 
-  # 3. Traer la rama de desarrollo, dentro del sandbox
-  if (( ! seco )); then
-    if ! en_sb "git fetch -q origin $rama && git merge -q --no-edit origin/$rama" >/dev/null 2>&1; then
+  # 2. Traer la rama de desarrollo. Sin conflictos, en el worktree del host (no hace
+  #    falta sandbox); con conflictos, dentro del sandbox, con do-factory-fusionar.
+  if (( ! seco )) && ! git merge-base --is-ancestor "origin/$rama" "issue-$N"; then
+    if git merge-tree --write-tree "issue-$N" "origin/$rama" >/dev/null 2>&1; then
+      git -C "$WT" merge -q --no-edit "origin/$rama" || parar "no se puede traer $rama al worktree"
+      git -C "$WT" push -q origin "issue-$N" 2>&1 | grep -v '^remote:' || true
+      log "Traída $rama, sin conflictos"
+    else
+      asegurar_sb
+      en_sb "git fetch -q origin $rama && git merge -q --no-edit origin/$rama" >/dev/null 2>&1 || true
       log "Conflicto al traer $rama: lanzando /do-factory-fusionar"
+      skill_en_marcha="$sb"
       sbx exec "$sb" timeout 3600 claude -p "/do-factory-fusionar $carpeta" --dangerously-skip-permissions \
         < /dev/null > "$SES/$ts-$N-fusionar.txt" 2>&1 || true
+      skill_en_marcha=""
       if en_sb "! git rev-parse -q --verify MERGE_HEAD >/dev/null && git merge-base --is-ancestor origin/$rama HEAD"; then
         log "Conflicto resuelto por do-factory-fusionar"
       else
         en_sb "git merge --abort 2>/dev/null; git push -q origin issue-$N" >/dev/null 2>&1 || true
+        git fetch -q origin "issue-$N"; git -C "$WT" merge -q --ff-only "origin/issue-$N" || true
         a_humano "Conflicto: falta tu ayuda" "al traer \`$rama\` a \`issue-$N\` hay conflictos que la fábrica no ha sabido resolver (lo que ha visto está en \`notas.md\`). En el worktree del issue:
 
 \`\`\`
@@ -193,12 +230,12 @@ claude      # y dentro: /do-factory-conflictos $N
 \`\`\`"
         return 0
       fi
+      en_sb "git push -q origin issue-$N" 2>&1 | grep -v '^remote:' || true
+      git fetch -q origin "issue-$N"; git -C "$WT" merge -q --ff-only "origin/issue-$N" || parar "no se puede traer origin/issue-$N al worktree"
     fi
-    en_sb "git push -q origin issue-$N" 2>&1 | grep -v '^remote:' || true
-    git fetch -q origin "issue-$N"; git -C "$WT" merge -q --ff-only "origin/issue-$N" || parar "no se puede traer origin/issue-$N al worktree"
   fi
 
-  # 4. siguiente-fase, en el worktree
+  # 3. siguiente-fase, en el worktree
   local actual salida fase motivo skill rc t0 antes
   actual="$(factory/tablero.sh --columna "$N")"; actual="${actual:-Pendiente}"
   log "siguiente-fase ($carpeta, ahora en $actual)"
@@ -277,18 +314,19 @@ $(tail -40 "$vlog")
   [[ -n "$skill" ]] || parar "siguiente-fase devuelve una fase que no existe: $fase"
   [[ "$fase" != "$actual" ]] && mover "$fase"
 
-  # 5. El skill de la fase, en el sandbox
+  # 4. El skill de la fase, en el sandbox
+  asegurar_sb
   antes="$(sbx exec "$sb" git -C "$R" rev-parse HEAD)"
   log "Lanzando /$skill"; t0=$(date +%s)
-  set +e
+  set +e; skill_en_marcha="$sb"
   timeout 7500 sbx exec "$sb" timeout 7200 claude -p "/$skill $carpeta \"${motivo//\"/\'}\"" --dangerously-skip-permissions \
     < /dev/null > "$SES/$ts-$N-$skill.txt" 2>&1
-  rc=$?; set -e
+  rc=$?; skill_en_marcha=""; set -e
   (( rc == 124 )) && sbx stop "$sb" >/dev/null 2>&1 || true
   log "/$skill terminó con $rc en $(( ($(date +%s)-t0)/60 )) min (salida en $SES/$ts-$N-$skill.txt)"
   (( rc == 0 )) || parar "/$skill ha fallado con $rc"
 
-  # 6. Restos sin commit, push y recoger en el host
+  # 5. Restos sin commit, push y recoger en el host
   en_sb "if [ -n \"\$(git status --porcelain)\" ]; then git add -A && git commit -q -m '[$fase] restos sin commit'; fi
 if [ \"\$(git rev-list --count $antes..HEAD)\" -eq 0 ]; then git commit -q --allow-empty -m '[$fase] sin commits'; fi
 git push -q origin issue-$N 2>&1 | grep -v '^remote:' || true" || parar "no se puede subir issue-$N desde el sandbox"

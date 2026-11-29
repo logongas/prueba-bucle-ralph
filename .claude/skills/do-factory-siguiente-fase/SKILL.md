@@ -79,3 +79,4 @@ FASE: <nombre>
 
 - `<nombre>` es exactamente uno de la lista `factory.fases`, `Humano`, `Terminado` o `Error`.
 - El `MOTIVO` se le pasa tal cual al skill de la fase, así que tiene que decirle qué hacer: «falta spec.md», «TAREA-03 sin hacer», «el último informe dice que SaludApiTest falla con 404», «el commit a1b2c3d toca SaludController.java y no hay informe que diga si compila».
+- **El `MOTIVO` pide una sola unidad de trabajo**: la siguiente. Si quedan más, se pueden nombrar como contexto («después quedan diseno.md y tareas.md»), pero nunca como encargo («aplicar C-01 y C-02 y después escribir tareas.md»): el skill de fase hace lo que se le pide, y una vuelta con varias unidades es más difícil de juzgar en la vuelta siguiente.
