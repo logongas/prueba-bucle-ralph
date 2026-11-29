@@ -104,7 +104,8 @@ gh issue close "$N" -r completed -c "<!-- factory -->
 - **Fusionado en \`$rama\`**: $sha $mensaje
 - **Red de seguridad** (\`factory.verificar\`, en un clon limpio, antes del push): bien." >/dev/null
 factory/tablero.sh --mover "$N" Hecho >/dev/null
-git worktree remove "$wt"
+if [[ -d "$wt" ]]; then git worktree remove "$wt"; fi
+git worktree prune
 git branch -q -D "issue-$N"
 git push -q origin --delete "issue-$N" 2>&1 | grep -v '^remote:' || true
 sbx ls | awk '{print $1}' | grep -qx "issue-$N" && sbx rm --force "issue-$N" >/dev/null || true
