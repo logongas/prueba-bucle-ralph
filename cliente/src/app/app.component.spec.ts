@@ -498,3 +498,149 @@ describe('AppComponent · Issue 14 · TAREA-01 · <h1> «Lista de tareas»', () 
     expect(siguiente!.tagName).toBe('P');
   });
 });
+
+// Issue 15 · TAREA-01: placeholder «Escribe una tarea nueva» en el campo de la tarea nueva
+// (el <input [(ngModel)]="textoNuevaTarea" />, el único <input> que no es checkbox).
+// Se prueba en caja negra: solo el DOM renderizado.
+describe('AppComponent · Issue 15 · TAREA-01 · placeholder del campo de tarea nueva', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    fixture = TestBed.createComponent(AppComponent);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  // Arranca el componente y responde con [] a los GET iniciales, para que el DOM quede estable.
+  function iniciar(): HTMLElement {
+    fixture.detectChanges();
+    httpMock.match(req => req.method === 'GET').forEach(req => req.flush([]));
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  // Los <input> de la plantilla que no son checkbox: el de la tarea nueva.
+  function inputsDeTexto(raiz: HTMLElement): HTMLInputElement[] {
+    return (Array.from(raiz.querySelectorAll('input')) as HTMLInputElement[])
+      .filter(input => input.type !== 'checkbox');
+  }
+
+  // TAREA-01: hay exactamente un <input> que no es checkbox (el de la tarea nueva)
+  it('hay exactamente un <input> que no es checkbox', () => {
+    const raiz = iniciar();
+    expect(inputsDeTexto(raiz).length).toBe(1);
+  });
+
+  // TAREA-01: ese <input> lleva el atributo placeholder con el texto exacto «Escribe una tarea nueva»
+  it('el <input> de la tarea nueva lleva placeholder="Escribe una tarea nueva"', () => {
+    const raiz = iniciar();
+    const campo = inputsDeTexto(raiz)[0];
+    expect(campo).toBeDefined();
+    expect(campo.hasAttribute('placeholder')).toBe(true);
+    expect(campo.getAttribute('placeholder')).toBe('Escribe una tarea nueva');
+  });
+
+  // TAREA-01: el placeholder sigue ahí con tareas en la lista (los checkbox no son el campo de este issue)
+  it('con tareas en la lista, el único <input> no checkbox sigue llevando el placeholder', () => {
+    const raiz = iniciar();
+    const component = fixture.componentInstance;
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: true }
+    ];
+    fixture.detectChanges();
+
+    const campos = inputsDeTexto(raiz);
+    expect(campos.length).toBe(1);
+    expect(campos[0].getAttribute('placeholder')).toBe('Escribe una tarea nueva');
+    expect(raiz.querySelectorAll('input[type="checkbox"]').length).toBe(2);
+  });
+});
+
+describe('AppComponent · Issue 15 · TAREA-02 · aria-label del campo de tarea nueva', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    fixture = TestBed.createComponent(AppComponent);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  // Arranca el componente y responde con [] a los GET iniciales, para que el DOM quede estable.
+  function iniciar(): HTMLElement {
+    fixture.detectChanges();
+    httpMock.match(req => req.method === 'GET').forEach(req => req.flush([]));
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  // Los <input> de la plantilla que no son checkbox: el de la tarea nueva.
+  function inputsDeTexto(raiz: HTMLElement): HTMLInputElement[] {
+    return (Array.from(raiz.querySelectorAll('input')) as HTMLInputElement[])
+      .filter(input => input.type !== 'checkbox');
+  }
+
+  // TAREA-02: el <input> de la tarea nueva (el que no es checkbox) lleva aria-label con el texto exacto «Escribe una tarea nueva»
+  it('el <input> de la tarea nueva lleva aria-label="Escribe una tarea nueva"', () => {
+    const raiz = iniciar();
+    const campos = inputsDeTexto(raiz);
+    expect(campos.length).toBe(1);
+    const campo = campos[0];
+    expect(campo.hasAttribute('aria-label')).toBe(true);
+    expect(campo.getAttribute('aria-label')).toBe('Escribe una tarea nueva');
+  });
+
+  // TAREA-02: el aria-label lleva el mismo texto que el placeholder
+  it('el aria-label del <input> de la tarea nueva coincide con su placeholder', () => {
+    const raiz = iniciar();
+    const campo = inputsDeTexto(raiz)[0];
+    expect(campo).toBeDefined();
+    expect(campo.getAttribute('aria-label')).toBe(campo.getAttribute('placeholder'));
+    expect(campo.getAttribute('aria-label')).toBe('Escribe una tarea nueva');
+  });
+
+  // TAREA-02: con tareas en la lista, los checkbox no llevan aria-label con ese texto; solo el campo de la tarea nueva
+  it('con tareas en la lista, los checkbox no llevan aria-label="Escribe una tarea nueva"', () => {
+    const raiz = iniciar();
+    const component = fixture.componentInstance;
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: true }
+    ];
+    fixture.detectChanges();
+
+    const checkboxes = Array.from(raiz.querySelectorAll('input[type="checkbox"]')) as HTMLInputElement[];
+    expect(checkboxes.length).toBe(2);
+    checkboxes.forEach(checkbox => {
+      expect(checkbox.getAttribute('aria-label')).not.toBe('Escribe una tarea nueva');
+    });
+
+    const conAriaLabel = Array.from(raiz.querySelectorAll('input[aria-label="Escribe una tarea nueva"]')) as HTMLInputElement[];
+    expect(conAriaLabel.length).toBe(1);
+    expect(conAriaLabel[0].type).not.toBe('checkbox');
+  });
+});

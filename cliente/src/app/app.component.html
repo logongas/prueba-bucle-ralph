@@ -1,6 +1,6 @@
 <h1>Lista de tareas</h1>
 <p>{{ estadoServidor }}</p>
-<input [(ngModel)]="textoNuevaTarea" />
+<input [(ngModel)]="textoNuevaTarea" placeholder="Escribe una tarea nueva" aria-label="Escribe una tarea nueva" />
 <div>{{ mensajeError }}</div>
 <button (click)="anadirTarea()">Añadir tarea</button>
 @if (tareas.length === 0) {
