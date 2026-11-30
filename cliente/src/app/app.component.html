@@ -6,6 +6,7 @@
   <p>No hay tareas</p>
 } @else {
   <p>{{ tareasPendientes }}/{{ tareas.length }} tareas</p>
+  <button (click)="borrarCompletadas()" [disabled]="!hayCompletadas">Borrar completadas</button>
   <ul>
     @for (tarea of tareas; track tarea.id) {
       <li class="tarea">

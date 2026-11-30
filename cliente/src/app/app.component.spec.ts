@@ -232,3 +232,205 @@ describe('AppComponent · TAREA-02 · tareasPendientes y contador', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('2/3 tareas');
   });
 });
+
+// Issue 11 · TAREA-01: getter hayCompletadas y método borrarCompletadas() en AppComponent.
+// hayCompletadas indica si hay alguna tarea completada; borrarCompletadas() borra de golpe
+// todas las completadas invocando borrarTarea() (DELETE /tareas/{id}, que quita cada tarea
+// del array local al recibir 204).
+describe('AppComponent · Issue 11 · TAREA-01 · hayCompletadas y borrarCompletadas()', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let component: AppComponent;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    fixture = TestBed.createComponent(AppComponent);
+    component = fixture.componentInstance;
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  // TAREA-01 (hayCompletadas): false cuando no hay ninguna tarea
+  it('hayCompletadas es false cuando el array está vacío', () => {
+    component.tareas = [];
+    expect(component.hayCompletadas).toBe(false);
+  });
+
+  // TAREA-01 (hayCompletadas): false cuando hay tareas pero ninguna completada
+  it('hayCompletadas es false cuando hay tareas pero ninguna está completada', () => {
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: false }
+    ];
+    expect(component.hayCompletadas).toBe(false);
+  });
+
+  // TAREA-01 (hayCompletadas): true cuando al menos una está completada
+  it('hayCompletadas es true cuando al menos una tarea está completada', () => {
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: true },
+      { id: 3, texto: 'T3', completada: false }
+    ];
+    expect(component.hayCompletadas).toBe(true);
+  });
+
+  // TAREA-01 (hayCompletadas): true cuando todas están completadas
+  it('hayCompletadas es true cuando todas las tareas están completadas', () => {
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: true },
+      { id: 2, texto: 'T2', completada: true }
+    ];
+    expect(component.hayCompletadas).toBe(true);
+  });
+
+  // TAREA-01 (borrarCompletadas): emite un DELETE /tareas/{id} por cada completada
+  // y, al recibir 204, deja en el array solo las pendientes
+  it('borrarCompletadas() borra las completadas (DELETE por cada una) y conserva las pendientes', () => {
+    component.tareas = [
+      { id: 1, texto: 'Pendiente', completada: false },
+      { id: 2, texto: 'Completada A', completada: true },
+      { id: 3, texto: 'Pendiente 2', completada: false },
+      { id: 4, texto: 'Completada B', completada: true }
+    ];
+
+    component.borrarCompletadas();
+
+    const reqA = httpMock.expectOne('http://localhost:8080/tareas/2');
+    expect(reqA.request.method).toBe('DELETE');
+    const reqB = httpMock.expectOne('http://localhost:8080/tareas/4');
+    expect(reqB.request.method).toBe('DELETE');
+    reqA.flush(null, { status: 204, statusText: 'No Content' });
+    reqB.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(component.tareas.length).toBe(2);
+    expect(component.tareas.map(t => t.id)).toEqual([1, 3]);
+    expect(component.tareas.some(t => t.completada)).toBe(false);
+  });
+
+  // TAREA-01 (borrarCompletadas): sin completadas no emite ninguna petición ni cambia el array
+  it('borrarCompletadas() no emite ninguna petición cuando no hay completadas', () => {
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: false }
+    ];
+
+    component.borrarCompletadas();
+
+    httpMock.expectNone(() => true);
+    expect(component.tareas.length).toBe(2);
+    expect(component.tareas.map(t => t.id)).toEqual([1, 2]);
+  });
+
+  // TAREA-01 (borrarCompletadas): si todas están completadas, el array queda vacío tras los 204
+  it('borrarCompletadas() vacía el array cuando todas las tareas están completadas', () => {
+    component.tareas = [
+      { id: 5, texto: 'T5', completada: true },
+      { id: 6, texto: 'T6', completada: true }
+    ];
+
+    component.borrarCompletadas();
+
+    const req5 = httpMock.expectOne('http://localhost:8080/tareas/5');
+    expect(req5.request.method).toBe('DELETE');
+    const req6 = httpMock.expectOne('http://localhost:8080/tareas/6');
+    expect(req6.request.method).toBe('DELETE');
+    req5.flush(null, { status: 204, statusText: 'No Content' });
+    req6.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(component.tareas.length).toBe(0);
+  });
+});
+
+// Issue 11 · TAREA-02: botón «Borrar completadas» en app.component.html.
+// El botón aparece dentro del bloque @else (cuando hay tareas), se desactiva con
+// [disabled]="!hayCompletadas" y al pulsarlo invoca borrarCompletadas(). Se prueba
+// en caja negra: solo lo que se ve del DOM renderizado.
+describe('AppComponent · Issue 11 · TAREA-02 · botón «Borrar completadas»', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let component: AppComponent;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    fixture = TestBed.createComponent(AppComponent);
+    component = fixture.componentInstance;
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  // Localiza el botón por su texto, sin depender de su posición en la plantilla.
+  function botonBorrarCompletadas(): HTMLButtonElement | undefined {
+    const botones = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button')
+    ) as HTMLButtonElement[];
+    return botones.find(b => b.textContent?.trim() === 'Borrar completadas');
+  }
+
+  // Arranca el componente, responde al GET inicial de tareas y fija la lista dada.
+  function iniciarCon(tareas: Tarea[]): void {
+    fixture.detectChanges();
+    httpMock.match(req => req.method === 'GET').forEach(req => req.flush([]));
+    component.tareas = tareas;
+    fixture.detectChanges();
+  }
+
+  // TAREA-02: el botón se renderiza cuando hay tareas
+  it('el botón «Borrar completadas» se renderiza cuando hay tareas', () => {
+    iniciarCon([{ id: 1, texto: 'T1', completada: false }]);
+    expect(botonBorrarCompletadas()).toBeTruthy();
+  });
+
+  // TAREA-02: desactivado cuando hay tareas pero ninguna está completada
+  it('el botón está desactivado cuando ninguna tarea está completada', () => {
+    iniciarCon([
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: false }
+    ]);
+    const boton = botonBorrarCompletadas();
+    expect(boton).toBeTruthy();
+    expect(boton!.disabled).toBe(true);
+  });
+
+  // TAREA-02: se activa cuando al menos una tarea está completada
+  it('el botón se activa cuando al menos una tarea está completada', () => {
+    iniciarCon([
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: true }
+    ]);
+    const boton = botonBorrarCompletadas();
+    expect(boton).toBeTruthy();
+    expect(boton!.disabled).toBe(false);
+  });
+
+  // TAREA-02: al pulsarlo (con el botón activo) invoca borrarCompletadas() una vez
+  it('al pulsar el botón se invoca borrarCompletadas()', () => {
+    const espia = spyOn(component, 'borrarCompletadas');
+    iniciarCon([{ id: 1, texto: 'T1', completada: true }]);
+    const boton = botonBorrarCompletadas();
+    expect(boton).toBeTruthy();
+    expect(boton!.disabled).toBe(false);
+    boton!.click();
+    expect(espia).toHaveBeenCalledTimes(1);
+  });
+});

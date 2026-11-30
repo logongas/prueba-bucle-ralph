@@ -64,6 +64,14 @@ export class AppComponent implements OnInit {
     return this.tareas.filter(t => !t.completada).length;
   }
 
+  get hayCompletadas(): boolean {
+    return this.tareas.some(t => t.completada);
+  }
+
+  borrarCompletadas() {
+    this.tareas.filter(t => t.completada).forEach(t => this.borrarTarea(t));
+  }
+
   borrarTarea(tarea: Tarea) {
     this.http.delete(`http://localhost:8080/tareas/${tarea.id}`, { observe: 'response' })
       .subscribe({
