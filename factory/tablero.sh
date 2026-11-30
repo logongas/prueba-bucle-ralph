@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Prepara lo que necesita la fábrica en GitHub, o comprueba que está bien. Es
 # una fachada para la persona y para el arranque del bucle: el tablero lo hace
-# lib/kanban_manager.sh, y lo que el repositorio necesita para los issues (las
-# etiquetas), lib/issue_manager.sh. Es idempotente.
+# lib/kanban_manager.sh, y lo que el repositorio necesita para los issues (la
+# etiqueta), lib/issue_manager.sh. Es idempotente.
 # El uso, en ayuda() (al final) o con --help.
 #
 # Códigos de salida: 0 bien, 1 falla (con --comprobar: algo está mal), 2 uso incorrecto.
@@ -31,10 +31,10 @@ ayuda() {
 Uso: factory/tablero.sh [--comprobar]
 
 Lo que necesita la fábrica en GitHub: el tablero Kanban (factory.tablero en
-agents.config.js) y las etiquetas del repositorio.
+agents.config.js) y la etiqueta del repositorio.
 
-  (sin opciones)   crea o completa el tablero (columnas y vista Kanban) y las
-                   etiquetas agent-ready y agente trabajando
+  (sin opciones)   crea o completa el tablero (columnas y vista Kanban) y la
+                   etiqueta agente trabajando
   --comprobar      no crea nada: sale con 0 si el tablero está bien
 
 Mover issues o leer su estado: factory/lib/issue_manager.sh.

@@ -12,8 +12,8 @@
 # escribe su número en factory.tablero.
 #
 # Columnas: el campo Status de serie del proyecto, con una opción por estado de
-# la fábrica (lista_estados, en lib/comun.sh): Pendiente, una por fase, Hecho,
-# Humano y Respondido. Al cambiar las opciones se borran las de serie (Todo, In
+# la fábrica (lista_estados, en lib/comun.sh): Backlog, Pendiente, una por
+# fase, Hecho, Humano y Respondido. Al cambiar las opciones se borran las de serie (Todo, In
 # Progress, Done), y GitHub desactiva las automatizaciones que las usaban.
 # Se usa Status y no un campo propio porque la API solo crea vistas de
 # tablero agrupadas por Status.
@@ -102,6 +102,7 @@ asegurar_columnas() {
   for f in "${estados[@]}"; do
     nombres+=("$f")
     case "$f" in
+      Backlog)    colores+=(GRAY) ;;
       Pendiente)  colores+=(GRAY) ;;
       Hecho)      colores+=(GREEN) ;;
       Humano)     colores+=(RED) ;;

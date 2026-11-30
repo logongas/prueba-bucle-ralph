@@ -151,11 +151,11 @@ apuntar_red() {
 }
 
 # --- Los estados de un issue ----------------------------------------------------
-# Pendiente, una por fase de factory.fases, Hecho, Humano y Respondido, en este
-# orden: son las columnas del tablero (kanban_manager.sh) y los estados que
-# entiende issue_manager.sh. Necesita cargar_config.
+# Backlog, Pendiente, una por fase de factory.fases, Hecho, Humano y Respondido,
+# en este orden: son las columnas del tablero (kanban_manager.sh) y los estados
+# que entiende issue_manager.sh. Necesita cargar_config.
 lista_estados() {
-  echo Pendiente
+  printf '%s\n' Backlog Pendiente
   config_de '.factory.fases[]'
   printf '%s\n' Hecho Humano Respondido
 }

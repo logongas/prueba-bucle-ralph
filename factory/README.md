@@ -12,7 +12,7 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 | `cerrar.sh N [--verificar \| --descartar]` | Cierra un issue revisado: trae la rama de desarrollo, hace el `git merge --squash` (con la copia de la telemetría), pasa la red de seguridad **antes del push**, sube, cierra el issue con las tablas de telemetría y borra su rama y su worktree. Sale con 3 si hay conflicto y con 4 si falla la red de seguridad. Con `--descartar`, lo cierra sin fusionar («not planned») y conserva la rama remota. Lo lanzan `/do-factory-cerrar` y `/do-factory-dudas` |
 | `telemetria.sh N [CARPETA]` | El bloque de telemetría del comentario «Cerrado»: tablas por sesión y por fase, con totales (ver [Telemetría](#telemetría)) |
 | `planes-desfasados.sh <carpeta>` | Qué planes de un issue están desfasados respecto a su source (`revisado-contra`) |
-| `tablero.sh` | Crea o comprueba lo que la fábrica necesita en GitHub: el tablero y las etiquetas (ver [Tablero](#tablero)) |
+| `tablero.sh` | Crea o comprueba lo que la fábrica necesita en GitHub: el tablero y la etiqueta (ver [Tablero](#tablero)) |
 | `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
 
 Todo lo del issue (su estado, sus comentarios, las rondas de Humano, cerrarlo) pasa por [`lib/issue_manager.sh`](#el-issue-libissue_managersh), y el tablero lo crea [`lib/kanban_manager.sh`](#lib-y-sus-capas). Por debajo, lo que hablan con GitHub y con sbx lo hacen las herramientas de [`util/`](#herramientas-de-util). Todos tienen la misma forma: ver [Cómo están escritos los scripts](#cómo-están-escritos-los-scripts).
@@ -95,14 +95,23 @@ sbx rm --force prueba
 
 ### 9. Los issues
 
-Los issues abiertos entran solos en el tablero, en **Pendiente**, en la vuelta siguiente del bucle. Cada issue lleva en su cuerpo una sección `## Planes` con los planes que necesita, en orden (por ejemplo `spec.md` y `tareas.md`). La persona le pone la etiqueta **`agent-ready`** cuando el issue está listo para que lo coja la fábrica; si se la quita, la fábrica deja de cogerlo. Solo pueden poner etiquetas las cuentas con permiso `triage` o más. La fábrica solo coge issues cuyo **autor tiene permiso de escritura** en el repositorio (`write` o `admin`): en un repositorio público cualquiera puede abrir un issue y editar su cuerpo después de que se apruebe. Para trabajar la idea de alguien de fuera, la persona abre un issue propio con ese contenido.
+Los issues abiertos entran solos en el tablero, en **Backlog**, en la vuelta siguiente del bucle (o al momento, con las automatizaciones del paso 10). Cada issue lleva en su cuerpo una sección `## Planes` con los planes que necesita, en orden (por ejemplo `spec.md` y `tareas.md`). La persona **mueve la tarjeta a Pendiente** cuando el issue está listo para que lo coja la fábrica; si la devuelve a Backlog, la fábrica deja de cogerlo, y al volver a Pendiente sigue donde lo dejó (la fase sale de los planes y la rama). Un issue sin tarjeta, o con la tarjeta sin columna, está en Backlog: ante la duda, la fábrica no lo coge. Solo pueden mover tarjetas las cuentas con permiso de escritura en el proyecto (en un proyecto de usuario, el dueño y quien invite en *Settings → Manage access*; ser público no da permiso de escritura): invitar solo a quien también aprobaría issues. La fábrica solo coge issues cuyo **autor tiene permiso de escritura** en el repositorio (`write` o `admin`): en un repositorio público cualquiera puede abrir un issue y editar su cuerpo después de que se apruebe. Para trabajar la idea de alguien de fuera, la persona abre un issue propio con ese contenido.
+
+### 10. Opcional: que los issues nuevos entren en Backlog al momento
+
+Sin esto, un issue nuevo entra en el tablero en la vuelta siguiente del bucle (`sincronizar`); mientras tanto ya está en Backlog para la fábrica, aunque no se vea. Para verlo al momento, en la web del proyecto (*⋯ → Workflows*), activar dos automatizaciones de GitHub. La API no deja configurarlas: se hace a mano.
+
+1. **Auto-add to project**: *Edit*, el repositorio y el filtro `is:issue is:open`, *Save and turn on*. Solo actúa con los issues que se crean o se modifican a partir de ese momento.
+2. **Item added to project**: *Edit*, *When* «Item added to the project» solo con *Issues*, *Set* `Status` → `Backlog`, *Save and turn on*.
+
+GitHub las desactiva solas si se borra la opción que usan (por ejemplo, al cambiar las columnas); la fábrica no depende de ellas.
 
 ## Claves de `agents.config.js` que lee
 
 Todas van dentro de `factory`:
 
 - `plantilla`: nombre de la plantilla de sbx con la que se crea el sandbox de cada issue (`issue-1`, `issue-2`...). Se construye con `factory/sandbox/construir.sh`.
-- `fases`: los nombres de las fases que tienen skill, que son también los de sus columnas en el tablero. Pendiente, Hecho, Humano y Respondido existen siempre y no van en la lista. El skill de cada fase se llama `do-factory-fase-<fase>`, con el nombre sin acentos, en minúsculas y con guiones (`Creando tests` → `do-factory-fase-creando-tests`), y se lanza con la carpeta del issue y el motivo de `do-factory-siguiente-fase` como argumentos.
+- `fases`: los nombres de las fases que tienen skill, que son también los de sus columnas en el tablero. Backlog, Pendiente, Hecho, Humano y Respondido existen siempre y no van en la lista. El skill de cada fase se llama `do-factory-fase-<fase>`, con el nombre sin acentos, en minúsculas y con guiones (`Creando tests` → `do-factory-fase-creando-tests`), y se lanza con la carpeta del issue y el motivo de `do-factory-siguiente-fase` como argumentos.
 - `rama`: rama de desarrollo. De ella salen las ramas de los issues (`issue-N`) y en ella se fusionan, con `git merge --squash`. No es la rama principal del repositorio.
 - `tablero`: número del tablero Kanban. Lo escribe `factory/tablero.sh` al crearlo.
 - `verificar`: todas las pruebas que tienen que pasar (unitarios, API y e2e cuando los haya), en un clon limpio y desde la raíz. Es la red de seguridad: se pasa antes de dejar un issue terminado en Humano y, al cerrarlo, antes del push. Por ejemplo `cd servidor && ./mvnw -q verify` y `cd cliente && npm ci && npm run build`.
@@ -116,16 +125,16 @@ La fábrica no toca la rama principal del repositorio (`master`): trabaja solo c
 ## Tablero
 
 ```bash
-factory/tablero.sh                    # crea o completa el tablero y las etiquetas
+factory/tablero.sh                    # crea o completa el tablero y la etiqueta
 factory/tablero.sh --comprobar        # no crea nada: dice si el tablero está bien (lo usa factory.sh al arrancar)
 ```
 
-Es una fachada: el tablero lo hace `lib/kanban_manager.sh crear` (o `comprobar`), y las etiquetas, `lib/issue_manager.sh preparar`. Crea el tablero en la cuenta dueña del repositorio, con el nombre del repositorio, lo enlaza a él y guarda su número en `factory.tablero`. Es idempotente: hay que relanzarlo cuando cambian las fases. Para mover un issue o leer su estado está `lib/issue_manager.sh` (`mover N ESTADO`, `estado N`).
+Es una fachada: el tablero lo hace `lib/kanban_manager.sh crear` (o `comprobar`), y la etiqueta, `lib/issue_manager.sh preparar`. Crea el tablero en la cuenta dueña del repositorio, con el nombre del repositorio, lo enlaza a él y guarda su número en `factory.tablero`. Es idempotente: hay que relanzarlo cuando cambian las fases. Para mover un issue o leer su estado está `lib/issue_manager.sh` (`mover N ESTADO`, `estado N`).
 
-- **Columnas**: las opciones del campo `Status` de serie del proyecto, una por estado de la fábrica (`lista_estados`, en `lib/comun.sh`): Pendiente, una por fase, Hecho, Humano y Respondido. Las tarjetas las mueve la fábrica, salvo de Humano a **Respondido**, que lo hace la persona cuando ha respondido en el issue. `--comprobar` exige todas. Al cambiar las opciones se borran las de serie (Todo, In Progress, Done), y GitHub desactiva las automatizaciones que las usaban. No es un campo `Fase` propio porque la API de GitHub solo crea vistas de tablero agrupadas por `Status`, y `Status` no se puede renombrar.
+- **Columnas**: las opciones del campo `Status` de serie del proyecto, una por estado de la fábrica (`lista_estados`, en `lib/comun.sh`): Backlog, Pendiente, una por fase, Hecho, Humano y Respondido. Las tarjetas las mueve la fábrica, salvo de Backlog a **Pendiente** (la persona aprueba el issue) y de Humano a **Respondido** (la persona ha respondido en el issue). `--comprobar` exige todas. Al cambiar las opciones se borran las de serie (Todo, In Progress, Done), y GitHub desactiva las automatizaciones que las usaban. No es un campo `Fase` propio porque la API de GitHub solo crea vistas de tablero agrupadas por `Status`, y `Status` no se puede renombrar.
 - **Opciones que sobran** (una fase quitada de la configuración): se borran solo si ninguna tarjeta las usa; si no, se quedan al final. Las que siguen conservan su id, así que las tarjetas no pierden la columna.
 - **Vista `Kanban`**: de tablero, agrupada por `Status`. La vista de tabla "View 1" que trae todo proyecto se deja; para borrarla está la función `borrar_vista_por_defecto` de `lib/kanban_manager.sh`, que no llama nadie.
-- **Etiquetas** `agent-ready` y `agente trabajando`: no son del tablero, son del repositorio, pero las crea también este script (y el bucle al arrancar). `agent-ready` la pone y la quita solo la persona; `agente trabajando`, el bucle.
+- **Etiqueta** `agente trabajando`: no es del tablero, es del repositorio, pero la crea también este script (y el bucle al arrancar). La pone y la quita el bucle.
 - **La sincronización del proyecto con el issue status** de GitHub (en los ajustes del proyecto) se deja **apagada**: solo actúa si las columnas se llaman como los status, y las automatizaciones moverían tarjetas sin que la fábrica lo sepa.
 
 ## El issue status
@@ -134,15 +143,15 @@ GitHub enseña en la cabecera de cada issue su **issue status** (Backlog, Todo, 
 
 | Estado de la fábrica | Issue status |
 | --- | --- |
-| Pendiente, sin `agent-ready` | Backlog |
-| Pendiente, con `agent-ready` | Todo |
+| Backlog (o sin tarjeta) | Backlog |
+| Pendiente | Todo |
 | Una fase (Planeando, Implementando, Creando tests, Depurando) | In progress |
 | Respondido | In progress |
 | Humano (dudas, tope, conflicto o revisión final) | In review |
 | Hecho, fusionado (`cerrar.sh N`) | Done (lo pone GitHub al cerrar) |
 | Hecho, sin fusionar (`cerrar.sh N --descartar`) | Not planned (lo pone GitHub al cerrar) |
 
-- Lo pone `issue_manager.sh mover` cada vez que cambia el estado. La etiqueta `agent-ready` la pone y la quita la persona, y Respondido lo pone la persona moviendo la tarjeta: los dos los nota `issue_manager.sh sincronizar`, que el bucle lanza **al principio de cada vuelta** y que pone Backlog o Todo a los de Pendiente e In progress a los de Respondido. Solo escribe lo que ha cambiado.
+- Lo pone `issue_manager.sh mover` cada vez que cambia el estado. Lo que mueve la persona (de Backlog a Pendiente, de Humano a Respondido) lo nota `issue_manager.sh sincronizar`, que el bucle lanza **al principio de cada vuelta** y que pone Backlog a los de Backlog, Todo a los de Pendiente e In progress a los de Respondido. Solo escribe lo que ha cambiado.
 - **El tablero manda.** El status es un reflejo: si no se puede poner (la función está en *preview*), `issue_manager.sh` avisa por stderr y sigue. Si una automatización de GitHub lo cambia (asignar a alguien pasa a Todo, enlazar un PR a In review), el siguiente `mover` lo vuelve a poner bien.
 - A un issue cerrado no se le cambia: poner un status abierto lo reabriría.
 - Se escribe con la mutación GraphQL `setIssueStatus`, con los ids de `planningStatuses` del repositorio (`util/github.sh issue set-status N STATUS`).
@@ -163,7 +172,7 @@ La persona responde de una de dos formas:
 
 ### La vuelta de respuesta
 
-El bucle coge antes los issues de **Respondido** que los demás, con los mismos filtros (etiqueta `agent-ready`, autor con permiso de escritura, sin bloqueos: los candidatos de `issue_manager.sh candidatos`). Con ellos hace una vuelta propia, que no cuenta para el tope de vueltas, no crea sandbox y no trae la rama de desarrollo:
+El bucle coge antes los issues de **Respondido** que los demás, con los mismos filtros (autor con permiso de escritura, sin bloqueos: los candidatos de `issue_manager.sh candidatos`). Con ellos hace una vuelta propia, que no cuenta para el tope de vueltas, no crea sandbox y no trae la rama de desarrollo:
 
 1. **Recoge** las respuestas, en bash y sin interpretarlas (`recoger_respuestas`). `issue_manager.sh respuesta N` busca la última ronda de la fábrica y comprueba que es de este issue y que todas las ediciones de su comentario son de cuentas con `write` o `admin`; da su texto y los comentarios posteriores de cuentas con permiso que no son de la fábrica. El bucle comprueba lo suyo: que el SHA de la ronda es **exactamente** HEAD de `issue-N` (si alguien ha hecho commits después, la ronda ya no vale) y que existe el skill `do-factory-<tipo>`. Lo escribe todo en `.factory/issue-N/respuestas.md`. Si algo no cuadra, el issue vuelve a Humano con un comentario que dice qué ha fallado.
 2. **Aplica** las respuestas con `claude -p "/do-factory-<tipo> --respuestas <fichero>"`, en el worktree del issue y con el modelo por defecto. El skill deja el issue igual que en modo interactivo (los mismos ficheros, commit, push, tarjeta y comentario) y termina con la línea `HUMANO: Pendiente`, `HUMANO: Humano` o `HUMANO: Cerrado`, que el bucle apunta en el log. Si falta algo (una pregunta sin casilla o con dos, «Otra» sin su comentario), comenta solo lo que falta y deja el issue en Humano con la misma ronda: la persona corrige sus casillas y vuelve a mover la tarjeta.
@@ -240,15 +249,15 @@ Para decidir dónde va una función: si te la llevarías a otro proyecto, va a `
 
 ### El issue: `lib/issue_manager.sh`
 
-`factory/lib/issue_manager.sh <orden> [argumentos] [--dry-run]`; sin orden, la ayuda. Habla de **estados** (Pendiente, una fase, Humano, Respondido, Hecho), nunca de columnas, etiquetas, marcas ni status de GitHub.
+`factory/lib/issue_manager.sh <orden> [argumentos] [--dry-run]`; sin orden, la ayuda. Habla de **estados** (Backlog, Pendiente, una fase, Humano, Respondido, Hecho), nunca de columnas, etiquetas, marcas ni status de GitHub.
 
 | Orden | Qué hace | Quién la usa |
 | --- | --- | --- |
-| `preparar` | Crea o actualiza las etiquetas `agent-ready` y `agente trabajando` | `tablero.sh`, el bucle al arrancar |
-| `sincronizar` | Los issues abiertos sin estado pasan a Pendiente; los de Pendiente y Respondido reciben su issue status | el bucle, en cada vuelta |
-| `candidatos` | `N ESTADO` por issue que puede coger la fábrica: abierto, con `agent-ready`, autor con permiso de escritura y sin bloqueos, del más antiguo al más nuevo. Por stderr, los que salta | el bucle |
+| `preparar` | Crea o actualiza la etiqueta `agente trabajando` | `tablero.sh`, el bucle al arrancar |
+| `sincronizar` | Los issues abiertos sin estado pasan a Backlog; los de Backlog, Pendiente y Respondido reciben su issue status | el bucle, en cada vuelta |
+| `candidatos` | `N ESTADO` por issue que puede coger la fábrica: abierto, fuera de Backlog, autor con permiso de escritura y sin bloqueos, del más antiguo al más nuevo. Por stderr, los que salta (salvo los de Backlog) | el bucle |
 | `estados` | `N ESTADO` por issue que tiene estado | el bucle (limpieza de sandboxes) |
-| `estado N` | Su estado; Pendiente si no tiene | el bucle, `dudas`, `cerrar`, `conflictos` |
+| `estado N` | Su estado; Backlog si no tiene | el bucle, `dudas`, `cerrar`, `conflictos` |
 | `mover N ESTADO` | Le pone el estado y su issue status | el bucle, `dudas`, `cerrar`, `conflictos` |
 | `abierto N`, `titulo N` | Si está abierto (0/1) y su título | el bucle, `cerrar.sh`, `lib/comun.sh` |
 | `leer N` | Título y cuerpo (de cualquier issue) | todos los skills |
@@ -267,6 +276,8 @@ Para decidir dónde va una función: si te la llevarías a otro proyecto, va a `
 - Sale con 0 si va bien (o «sí»), 1 «no» o «no vale», 2 uso incorrecto y 3 error.
 
 **Decisión: todo lo del issue pasa por `issue_manager.sh`.** *Contexto*: el estado de un issue está repartido en GitHub (columna del tablero, etiquetas, issue status, marcas en los comentarios), y cambiar cómo se guarda una cosa (Agent-ready, de campo del proyecto a etiqueta) obligaba a tocar el bucle, los scripts y los skills. *Decisión*: los scripts y los skills preguntan y cambian el estado del issue, leen y escriben comentarios y recogen las respuestas solo con `factory/lib/issue_manager.sh`, en términos de la fábrica; solo él usa `util/github.sh` y `util/kanban.sh` para issues. Es un ejecutable con órdenes, y no una biblioteca para `source`, porque los skills sin nadie delante solo pueden lanzar órdenes literales de su lista de permisos. *Consecuencias*: un cambio de almacenamiento solo toca `issue_manager.sh`; una orden nueva que usen los skills hay que añadirla también a las listas de permisos de `factory.sh`.
+
+**Decisión: «listo para la fábrica» es la columna Pendiente, no una etiqueta.** *Contexto*: con la etiqueta `agent-ready`, un issue en Pendiente podía estar parado o listo, y en el tablero no se veía cuál; el issue status (Backlog o Todo) dependía de columna y etiqueta a la vez. *Decisión*: hay una columna **Backlog** delante de Pendiente; la persona aprueba un issue moviendo su tarjeta a Pendiente. Sin tarjeta, o sin columna, el issue está en Backlog: un fallo deja el issue fuera de la fábrica, nunca dentro. *Consecuencias*: cada columna tiene un solo issue status; el tablero dice qué está aprobado; aprobar exige permiso de escritura en el proyecto, en vez de `triage` en el repositorio, así que solo se invita al proyecto a quien aprobaría issues. El filtro de autor con permiso de escritura no cambia. Deja sitio para una fase de triaje entre Backlog y Pendiente.
 
 ## Cómo están escritos los scripts
 

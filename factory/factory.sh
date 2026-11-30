@@ -174,7 +174,7 @@ limpiar_restos() {
 }
 
 # Los sandboxes issue-N se conservan si el issue sigue en el bucle (abierto, fuera
-# de Humano, Respondido y Hecho) y no tienen cambios sin commit: así --una no obliga a crear
+# de Backlog, Humano, Respondido y Hecho) y no tienen cambios sin commit: así --una no obliga a crear
 # uno nuevo en cada vuelta. Antes se sube su rama, por si tenía commits sin subir.
 limpiar_sandboxes() {
   local estados s n e
@@ -195,9 +195,9 @@ limpiar_sandboxes() {
 }
 
 # --- En cada vuelta ----------------------------------------------------------------
-# Los issues nuevos entran en Pendiente y el issue status de GitHub se pone al
-# día con la etiqueta agent-ready, que pone y quita la persona. No para el bucle:
-# si falla, se apunta y se sigue.
+# Los issues nuevos entran en Backlog y el issue status de GitHub se pone al día
+# con lo que ha movido la persona (de Backlog a Pendiente, de Humano a
+# Respondido). No para el bucle: si falla, se apunta y se sigue.
 sincronizar() {
   local salida l rc=0
   salida="$(issue sincronizar "${DRY[@]}" 2>&1)" || rc=$?
@@ -206,7 +206,7 @@ sincronizar() {
 }
 
 # --- Elegir el issue -------------------------------------------------------------
-# Entre los candidatos de issue_manager.sh (abiertos, con agent-ready, de un
+# Entre los candidatos de issue_manager.sh (abiertos, fuera de Backlog, de un
 # autor con permiso de escritura y sin bloqueos, del más antiguo al más nuevo),
 # primero los de Respondido (la persona está esperando) y, si no hay, los que
 # están en el bucle. Escribe "N respuesta" o "N fase"; sale con 1 si no hay
@@ -798,9 +798,9 @@ al_salir() {
 matar_hijos() { local p; for p in $(pgrep -P "$1" 2>/dev/null); do matar_hijos "$p"; kill -TERM "$p" 2>/dev/null || true; done; }
 
 # --- El estado del issue ----------------------------------------------------------
-# en_el_bucle ESTADO: si un issue en ESTADO es de la fábrica (fuera de Humano,
-# Respondido y Hecho, donde espera a la persona o ha terminado).
-en_el_bucle() { [[ ! "$1" =~ ^(Humano|Respondido|Hecho)$ ]]; }
+# en_el_bucle ESTADO: si un issue en ESTADO es de la fábrica (fuera de Backlog,
+# Humano, Respondido y Hecho, donde espera a la persona o ha terminado).
+en_el_bucle() { [[ ! "$1" =~ ^(Backlog|Humano|Respondido|Hecho)$ ]]; }
 
 # --- Git en el host --------------------------------------------------------------
 # Push de issue-N desde el worktree. Un fallo no para.

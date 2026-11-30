@@ -7,13 +7,15 @@
 #
 # Cómo se guarda (nadie más lo sabe):
 #   - El estado es la columna del tablero (campo Status del proyecto). Sin
-#     columna, el issue está en Pendiente.
+#     tarjeta, o con la tarjeta sin columna, el issue está en Backlog: ante la
+#     duda, la fábrica no lo coge. Solo la persona lo pasa de Backlog a Pendiente
+#     («listo para la fábrica»), moviendo la tarjeta; mover tarjetas exige permiso
+#     de escritura en el proyecto.
 #   - El issue status de GitHub (Backlog, Todo, In progress, In review...) es un
-#     reflejo del estado: lo pone «mover» (y «sincronizar» en Pendiente y
-#     Respondido) según la tabla de status_de. El tablero manda: si falla el
+#     reflejo del estado: lo pone «mover» (y «sincronizar» en Backlog, Pendiente
+#     y Respondido) según la tabla de status_de. El tablero manda: si falla el
 #     status, se avisa y se sigue. Al cerrar, Done o Not planned lo pone GitHub.
-#   - «Listo para la fábrica» es la etiqueta agent-ready, que pone la persona; «hay
-#     un agente trabajando», la etiqueta «agente trabajando».
+#   - «Hay un agente trabajando» es la etiqueta «agente trabajando».
 #   - Un comentario es de la fábrica si es de la cuenta dueña del repositorio y
 #     empieza por la marca <!-- factory -->. Una ronda de Humano lleva además, en
 #     la segunda línea, <!-- factory:humano:TIPO:N:SHA -->, y después «### TÍTULO» y
@@ -40,7 +42,6 @@ trap 'e=$?; [[ $e -eq 2 ]] || e=3; exit "$e"' ERR
 source "$(dirname "$0")/comun.sh"
 
 readonly PROG="factory/lib/issue_manager.sh"
-readonly LISTO="agent-ready"
 readonly TRABAJANDO="agente trabajando"
 readonly MARCA="<!-- factory -->"
 # jq: el texto de un comentario sin la marca de la fábrica ni la de ronda.
@@ -75,32 +76,30 @@ main() {
 # --- El repositorio ------------------------------------------------------------------
 o_preparar() {
   sin_args "$@"
-  if (( SECO )); then seco "se crearían o actualizarían las etiquetas $LISTO y $TRABAJANDO"; return 0; fi
-  github label create "$LISTO" 0E8A16 "Listo para que lo coja la fábrica"
+  if (( SECO )); then seco "se crearía o actualizaría la etiqueta $TRABAJANDO"; return 0; fi
   github label create "$TRABAJANDO" D93F0B "Hay un agente de la fábrica trabajando en este issue ahora mismo"
 }
 
 # --- El estado -----------------------------------------------------------------------
-# Los issues abiertos sin estado pasan a Pendiente, y los de Pendiente y Respondido
+# Los issues abiertos sin estado pasan a Backlog, y los de Backlog, Pendiente y Respondido
 # tienen el issue status que les toca. Solo escribe lo que cambia. Una línea por
 # stdout por cada cambio.
 o_sincronizar() {
   sin_args "$@"
   con_tablero
-  local abiertos tarjetas listos n autor e st actual
+  local abiertos tarjetas n autor e st actual
   abiertos="$(github issue ls)"
   tarjetas="$(tarjetas)"
-  listos="$(numeros_con "$LISTO" open)"
   while read -r n autor; do
     [[ -n "$n" ]] || continue
     e="$(estado_en "$tarjetas" "$n")"
     if [[ -z "$e" ]]; then
-      e=Pendiente
-      if (( SECO )); then seco "el issue $n entraría en el tablero, en Pendiente"
-      else kanban item set "$REPO" "$n" Status Pendiente; echo "Issue $n añadido al tablero (Pendiente)"; fi
+      e=Backlog
+      if (( SECO )); then seco "el issue $n pasaría a Backlog en el tablero"
+      else kanban item set "$REPO" "$n" Status Backlog; echo "Issue $n en el tablero, en Backlog"; fi
     fi
-    [[ "$e" == Pendiente || "$e" == Respondido ]] || continue
-    st="$(status_de "$e" "$(en_lista "$n" "$listos" && echo 1 || echo 0)")"
+    [[ "$e" == Backlog || "$e" == Pendiente || "$e" == Respondido ]] || continue
+    st="$(status_de "$e")"
     if ! actual="$(github issue status "$n")"; then
       aviso "no se puede leer el issue status del issue $n"; continue
     fi
@@ -112,27 +111,28 @@ o_sincronizar() {
 }
 
 # Los issues que puede coger la fábrica, del más antiguo al más nuevo, con su
-# estado: abiertos, con agent-ready, de un autor con permiso y sin bloqueos
-# abiertos. El repositorio es público: cualquiera puede abrir un issue y editar
-# su cuerpo cuando quiera, también después de que la persona le ponga
-# agent-ready; con permiso de escritura solo lo editan el autor y otros con
-# escritura.
+# estado: abiertos, fuera de Backlog (sin estado es Backlog), de un autor con
+# permiso y sin bloqueos abiertos. El repositorio es público: cualquiera puede
+# abrir un issue y editar su cuerpo cuando quiera, también después de que la
+# persona lo pase a Pendiente; con permiso de escritura solo lo editan el autor
+# y otros con escritura. Los de Backlog se saltan sin decirlo: son la mayoría.
 o_candidatos() {
   sin_args "$@"
   con_tablero
-  local listos tarjetas n autor b e
-  listos="$(github issue ls --label "$LISTO")"
+  local abiertos tarjetas n autor b e
+  abiertos="$(github issue ls)"
   tarjetas="$(tarjetas)"
   while read -r n autor; do
     [[ -n "$n" ]] || continue
+    e="$(estado_en "$tarjetas" "$n")"
+    [[ -n "$e" && "$e" != Backlog ]] || continue
     if ! tiene_permiso "$autor"; then
       echo "Issue $n saltado: su autor ($autor) no tiene permiso de escritura en el repositorio" >&2; continue
     fi
     b="$(github issue blockers "$n")"
     if (( b > 0 )); then echo "Issue $n saltado: lo bloquean $b issues abiertos" >&2; continue; fi
-    e="$(estado_en "$tarjetas" "$n")"
-    echo "$n ${e:-Pendiente}"
-  done <<<"$listos"
+    echo "$n $e"
+  done <<<"$abiertos"
 }
 
 o_estados() {
@@ -145,7 +145,7 @@ o_estado() {
   args 1 "$@"; numero "$1"
   con_tablero
   local e; e="$(kanban item get "$REPO" "$1" Status)"
-  echo "${e:-Pendiente}"
+  echo "${e:-Backlog}"
 }
 
 o_mover() {
@@ -344,11 +344,12 @@ estado_valido() {
   lista_estados | grep -cxF -- "$1" >/dev/null || uso "estado desconocido: $1 (son: $(lista_estados | paste -sd, | sed 's/,/, /g'))"
 }
 
-# status_de ESTADO LISTO: el issue status que le toca a un issue abierto en
-# ESTADO (LISTO es 1 si tiene agent-ready); "" si no se toca.
+# status_de ESTADO: el issue status que le toca a un issue abierto en ESTADO;
+# "" si no se toca.
 status_de() {
   case "$1" in
-    Pendiente) if (( $2 )); then echo Todo; else echo Backlog; fi ;;
+    Backlog)   echo Backlog ;;
+    Pendiente) echo Todo ;;
     Humano)    echo "In review" ;;
     Hecho)     echo "" ;;                         # lo pone GitHub al cerrar
     *)         echo "In progress" ;;              # las fases y Respondido
@@ -359,7 +360,7 @@ status_de() {
 # status. Si falla el tablero, falla; si falla el status, avisa y sigue.
 mover() {
   local n="$1" e="$2" st
-  st="$(status_de "$e" "$(en_lista "$n" "$(numeros_con "$LISTO" all)" && echo 1 || echo 0)")"
+  st="$(status_de "$e")"
   if (( SECO )); then seco "el issue $n pasaría a $e (tablero: $e; issue status: ${st:-sin cambiar})"; return 0; fi
   kanban item set "$REPO" "$n" Status "$e"
   reflejar_status "$n" "$st"
@@ -450,20 +451,21 @@ ayuda() {
   cat <<'FIN'
 Uso: factory/lib/issue_manager.sh <orden> [argumentos] [--dry-run]
 
-Todo lo del issue, en el idioma de la fábrica. Un ESTADO es Pendiente, una fase
-de factory.fases, Humano, Respondido o Hecho.
+Todo lo del issue, en el idioma de la fábrica. Un ESTADO es Backlog, Pendiente,
+una fase de factory.fases, Humano, Respondido o Hecho.
 
 El repositorio
-  preparar                    crea o actualiza las etiquetas que necesita la fábrica
+  preparar                    crea o actualiza la etiqueta que necesita la fábrica
 
 El estado (en el host)
-  sincronizar                 los issues abiertos sin estado pasan a Pendiente, y los de
-                              Pendiente y Respondido reciben su issue status de GitHub
-  candidatos                  "N ESTADO" por issue que puede coger la fábrica (abierto, con
-                              agent-ready, autor con permiso, sin bloqueos), del más
+  sincronizar                 los issues abiertos sin estado pasan a Backlog, y los de
+                              Backlog, Pendiente y Respondido reciben su issue status
+  candidatos                  "N ESTADO" por issue que puede coger la fábrica (abierto,
+                              fuera de Backlog, autor con permiso, sin bloqueos), del más
                               antiguo al más nuevo; por stderr, los que salta y por qué
+                              (salvo los de Backlog)
   estados                     "N ESTADO" por issue que tiene estado
-  estado N                    su estado (Pendiente si no tiene)
+  estado N                    su estado (Backlog si no tiene)
   mover N ESTADO              le pone ese estado (y su issue status de GitHub)
 
 El issue
