@@ -360,8 +360,18 @@ Una línea JSON por sesión (aquí partida para leerla):
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | opus-5-5 | 38 min 10 s | 19 800 | 58 300 | 4 900 000 | 330 000 | 10,40 $ |
 | sonnet-5-5 | 9 min 55 s | 6 200 | 16 250 | 1 200 000 | 72 000 | 2,19 $ |
+| Sin modelo | 2 min 30 s | — | — | — | — | — |
+| **Total** | **50 min 35 s** | **26 000** | **74 550** | **6 100 000** | **402 000** | **12,59 $** |
 
 \* Coste estimado con el precio de lista de la API; no es lo que se paga con suscripción.
+
+<details><summary>Los datos en JSON</summary>
+
+```json
+{"version":1,"total":{…},"por_fase":[…],"por_modelo":[…],"sesiones":[…]}
+```
+
+</details>
 ```
 
 - Una fila por sesión, ordenadas por `inicio_ms`. La fecha es la local, día-mes y hora.
@@ -369,8 +379,10 @@ Una línea JSON por sesión (aquí partida para leerla):
 - Las redes de seguridad con `dentro_de_sesion: true` salen con «(dentro de la sesión)» y la duración entre paréntesis, y **no se suman** en ninguna duración; sí cuentan como sesión.
 - En la tabla por fase, el coste de `siguiente-fase` cuenta en la fase que eligió. Los totales de las dos tablas pueden no coincidir (una vuelta con Fusionando y Planeando cuenta como vuelta en las dos filas).
 - El modelo va sin el prefijo `claude-`.
-- La tabla por modelo tiene una fila por modelo, de más a menos coste. Los tokens y el coste suman lo de ese modelo en todas las sesiones (subagentes incluidos, de `modelos`). La duración no se puede partir por modelo: es la de las sesiones en las que es el modelo principal, sin las redes de seguridad «dentro de la sesión». Por eso las duraciones no suman el total: las sesiones sin modelo (redes de seguridad, timeouts) no están en ninguna fila. Sin datos de modelos, no sale la tabla.
-- El bloque ocupa como mucho **60 000 bytes** (así el comentario no pasa de los 65 536 caracteres de GitHub, ni el argumento de `gh issue close -c` de 128 KiB). Si no cabe, la tabla por sesión pierde sus primeras filas, que se cambian por una fila «… N sesiones anteriores (en `<carpeta>/telemetria.jsonl`)»; los totales y la tabla por fase se hacen siempre con todas.
+- Los tokens de cada sesión son la suma de los de todos sus modelos (`modelos`, subagentes incluidos), como el coste; solo si no hay `modelos` se usan los de `tokens` (el `usage` de claude, que no siempre lo cuenta todo). Así los totales de las tres tablas coinciden.
+- La tabla por modelo tiene una fila por modelo, de más a menos coste, y una fila «Sin modelo» al final para las sesiones sin `modelos` (redes de seguridad, timeouts), si las hay. Los tokens y el coste suman lo de ese modelo en todas las sesiones. La duración no se puede partir por modelo: la de cada sesión va entera a su modelo principal (el de más coste). Así cada columna suma lo mismo que su **Total**, que es el de las otras tablas (en el coste puede haber un céntimo de diferencia por el redondeo).
+- **El JSON**, plegado al final del bloque, lleva los mismos datos sin formatear, en una sola línea: `version` (1), `total` (`sesiones`, `vueltas`, `turnos`, `duracion_ms`, `entrada`, `salida`, `cache_leida`, `cache_escrita`, `coste_usd`), `por_fase` (una por fase, con `fase`, `vueltas`, `sesiones` y las mismas sumas), `por_modelo` (una por fila de la tabla, con `modelo` con el prefijo `claude-`, `null` en «Sin modelo») y `sesiones` (una por sesión: `vuelta`, `fecha`, `fase`, `sesion`, `donde`, `resultado`, `rc`, `error`, `dentro_de_sesion`, `modelo`, `duracion_ms`, `turnos`, los tokens y `coste_usd`). Lo que no se sabe va a `null`; los costes, con 6 decimales. Para leerlo: lo que va entre la línea `` ```json `` y la siguiente `` ``` `` después de la marca.
+- El bloque ocupa como mucho **60 000 bytes** (así el comentario no pasa de los 65 536 caracteres de GitHub, ni el argumento de `gh issue close -c` de 128 KiB). Si no cabe, primero el JSON va sin las sesiones (`"sesiones": null` y `"sesiones_en": "<carpeta>/telemetria.jsonl"`) y, si aún no cabe, la tabla por sesión pierde sus primeras filas, que se cambian por una fila «… N sesiones anteriores (en `<carpeta>/telemetria.jsonl`)»; los totales y las tablas por fase y por modelo se hacen siempre con todas.
 
 Cuando cierra el bucle (una vuelta de respuesta cuya sesión lanza `cerrar.sh`), al acabar la sesión apunta su línea, vuelve a generar el bloque y **edita** el último «Cerrado» de la fábrica creado después del inicio de la sesión, desde la marca (o al final, si no la tiene). Lo hace si el issue ha quedado cerrado, aunque la sesión acabe mal. Si cierra la persona a mano, las tablas quedan sin su sesión, que es interactiva y no da datos. Las líneas de la sesión de cierre y de la red de seguridad del cierre no llegan a la copia de la rama de desarrollo (se copia en el squash, antes): solo están en «Cerrado» y en `.factory/`.
 
