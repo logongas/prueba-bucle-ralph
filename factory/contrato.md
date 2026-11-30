@@ -18,7 +18,7 @@ Normalmente los lanza el bucle dentro del sandbox del issue, sin nadie delante. 
 1. `factory/formatos.md`: los formatos de todo lo que se escribe.
 2. `agents.config.js`, `AGENTS.md`, y de la wiki su `index.md` y su `wiki-read.md`.
 3. La página de la wiki que dice cómo se compila, se prueba y se arranca (la de desarrollo), si existe. Las órdenes se sacan de ahí, no de memoria.
-4. El cuerpo del issue (`gh issue view N --json title,body`) y los comentarios de la fábrica (`factory/formatos.md`, «Leer el issue»). Los demás comentarios se ignoran.
+4. El issue con `factory/lib/issue_manager.sh leer N` (título y cuerpo) y sus comentarios de la fábrica con `factory/lib/issue_manager.sh comentarios N` (`factory/formatos.md`, «Leer el issue»). No se lee de otra forma: los demás comentarios se ignoran.
 5. Los planes de la carpeta, en el orden de la sección `## Planes` del issue, enteros. Lo que manda es su **Intención**: si un paso choca con la realidad, se decide pensando en el porqué.
 6. `notas.md`: lo que intentaron las vueltas anteriores. No se repite un intento que ya falló sin un motivo nuevo.
 7. `progreso.md`, `cambios-plan.md` y `dudas.md`, si existen.
@@ -37,6 +37,6 @@ Aunque no se haya podido hacer nada:
 
 1. **`notas.md`**: añadir al final qué se intentó, qué pasó y qué se probaría después.
 2. **Los commits** de la vuelta (uno o varios) con el mensaje de `factory/formatos.md`, «Los commits de la vuelta», y **push** de la rama: `git push origin issue-N`.
-3. **El informe de vuelta** en el issue, después del push, con el formato de `factory/formatos.md`, «Los comentarios en el issue», y los SHA de los commits. Tiene que bastar para que `do-factory-siguiente-fase` decida bien la vuelta siguiente: lo que no se dice en el informe no ha pasado.
+3. **El informe de vuelta** en el issue, después del push, con el formato de `factory/formatos.md`, «Los comentarios en el issue», y los SHA de los commits. Se escribe en un fichero y se publica con `factory/lib/issue_manager.sh comentar N --fichero <fichero>`, que le pone la marca de la fábrica. Tiene que bastar para que `do-factory-siguiente-fase` decida bien la vuelta siguiente: lo que no se dice en el informe no ha pasado.
 
 Las órdenes se lanzan en la raíz del repositorio y en la rama en la que se está. No se cambia de rama. El push, solo de la rama del issue (`git push origin issue-N`), nunca a otra rama ni con `--force`.

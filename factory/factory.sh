@@ -6,8 +6,10 @@
 # El script está en tres niveles, de arriba abajo:
 #   1. Alto nivel: el algoritmo (main, bucle y vuelta).
 #   2. Nivel medio: cada paso de la vuelta.
-#   3. Bajo nivel: lo que solo usa este script (log, efectos sobre GitHub, git).
-#      Lo que comparte con los otros scripts está en lib/comun.sh.
+#   3. Bajo nivel: lo que solo usa este script (log, sesiones de Claude, git).
+#      Lo que comparte con los otros scripts está en lib/comun.sh, y todo lo del
+#      issue en GitHub (estado, comentarios, rondas, etiquetas) lo hace
+#      lib/issue_manager.sh, con la función issue de lib/comun.sh.
 # Los textos de los comentarios en el issue están aparte, en «Textos».
 #
 # Códigos de salida: 0 bien (--una, --dry-run o sin issues), 1 se para, 2 uso incorrecto.
@@ -17,7 +19,6 @@ shopt -s inherit_errexit
 # shellcheck source=lib/comun.sh
 source "$(dirname "$0")/lib/comun.sh"
 
-readonly ETIQUETA="agente trabajando"
 readonly TOPE=30          # vueltas seguidas en un issue antes de pasarlo a Humano
 readonly ESPERA=600       # segundos que duerme cuando no hay issues
 readonly T_SIGUIENTE=900  # límite de siguiente-fase
@@ -28,9 +29,10 @@ readonly ESTADO="$HOME/.local/state/factory"
 readonly SES="$ESTADO/sesiones"   # la salida de cada claude -p
 readonly LOG="$ESTADO/factory.log"
 
-# Globales. En MAYÚSCULAS, las que no cambian después del arranque: SECO y UNA
-# (leer_argumentos) y las de lib/comun.sh (PRINCIPAL, CONFIG, RAMA, PLANTILLA,
-# TABLERO, DUENO, REPO). En minúsculas, el estado de la vuelta:
+# Globales. En MAYÚSCULAS, las que no cambian después del arranque: SECO, UNA y
+# DRY (leer_argumentos; DRY es "--dry-run" para issue_manager.sh, o nada) y las de
+# lib/comun.sh (PRINCIPAL, CONFIG, RAMA, PLANTILLA, TABLERO, DUENO, REPO). En
+# minúsculas, el estado de la vuelta:
 #   N                     el issue en el que está ("" si ninguno)
 #   wt, sb, ts, carpeta   su worktree, su sandbox, la hora de la vuelta y su carpeta de planes
 #   vuelta_n              el número de vuelta del issue, para la telemetría (preparar_vuelta)
@@ -39,7 +41,6 @@ readonly LOG="$ESTADO/factory.log"
 #   en_humano             1 si traer_desarrollo lo ha pasado a Humano
 #   tipo, no_cuadra       la ronda de la vuelta de respuesta y, si no vale, por qué (recoger_respuestas)
 #   skill_en_marcha       el sandbox con un skill corriendo, para pararlo al salir
-#   puede_escribir        caché de autor_de_confianza
 #   ses_*                 la última sesión de Claude (lanzar_claude)
 N=""; skill_en_marcha=""
 
@@ -62,16 +63,17 @@ bucle() {
   local anterior="" vueltas=0 eleccion clase
   while true; do
     N=""
+    sincronizar
     if ! eleccion="$(elegir_issue)"; then
       if (( SECO || UNA )); then log "Sin issues disponibles"; exit 0; fi
       log "Sin issues disponibles, duerme 10 min"; sleep "$ESPERA"; continue
     fi
     read -r N clase <<<"$eleccion"
-    log "Issue elegido: $(github issue title "$N")$([[ "$clase" == respuesta ]] && echo ' (Respondido)')"
+    log "Issue elegido: $(issue titulo "$N")$([[ "$clase" == respuesta ]] && echo ' (Respondido)')"
     if [[ "$clase" == respuesta ]]; then              # no cuenta para el tope
-      marcar_trabajando
+      issue trabajando "$N" "${DRY[@]}"
       vuelta_respuesta
-      quitar_etiqueta
+      issue libre "$N" "${DRY[@]}"
       (( SECO || UNA )) && exit 0
       continue
     fi
@@ -80,9 +82,9 @@ bucle() {
     if (( vueltas > TOPE && ! SECO )); then
       parar_por_tope; vueltas=0; continue
     fi
-    marcar_trabajando
+    issue trabajando "$N" "${DRY[@]}"
     vuelta
-    quitar_etiqueta
+    issue libre "$N" "${DRY[@]}"
     (( SECO || UNA )) && exit 0
   done
 }
@@ -100,7 +102,7 @@ vuelta() {
   if (( SECO )); then informar_dry_run; return 0; fi
   [[ "$fase" == "Error" ]] && falla "siguiente-fase devuelve Error: $motivo"
   subir_rama_host                                   # el commit de Humano, si lo hay
-  comentar "$(texto_fase)"
+  issue comentar "$N" "${DRY[@]}" <<<"$(texto_fase)"
   case "$fase" in
     Humano)    a_humano dudas "Dudas: falta tu respuesta" "$(texto_dudas)" ;;
     Terminado) verificar_y_entregar ;;
@@ -119,7 +121,7 @@ vuelta_respuesta() {
   if [[ -n "$no_cuadra" ]]; then
     log "Respondido: no se recogen las respuestas: $no_cuadra"
     if (( SECO )); then git worktree remove --force "$wt"; return 0; fi
-    comentar "$(texto_no_recogida)"; mover Humano
+    issue comentar "$N" "${DRY[@]}" <<<"$(texto_no_recogida)"; issue mover "$N" Humano "${DRY[@]}"
     return 0
   fi
   log "Respondido: recogidas las respuestas (tipo $tipo) en $f"
@@ -161,29 +163,29 @@ comprobar_entorno() {
 }
 
 # Con un solo bucle, todo lo que quede de una ejecución anterior es un resto de
-# una caída: etiquetas, sandboxes e issues que todavía no están en el tablero.
+# una caída: issues marcados con un agente trabajando y sandboxes. Los issues
+# que todavía no tienen estado los coge sincronizar, en cada vuelta.
 limpiar_restos() {
-  github label create "$ETIQUETA" D93F0B "Hay un agente de la fábrica trabajando en este issue ahora mismo"
-  local n tarjetas
-  for n in $(github issue ls --state all --label "$ETIQUETA" | cut -d' ' -f1); do
-    github label rm "$n" "$ETIQUETA"; log "Limpieza: quitada la etiqueta del issue $n"
-  done
-  tarjetas="$(tarjetas)"
-  limpiar_sandboxes "$tarjetas"
-  anadir_al_tablero "$tarjetas"
+  local libres n
+  issue preparar
+  libres="$(issue liberar-todos)"
+  for n in $libres; do log "Limpieza: el issue $n ya no está marcado con un agente trabajando"; done
+  limpiar_sandboxes
 }
 
 # Los sandboxes issue-N se conservan si el issue sigue en el bucle (abierto, fuera
 # de Humano, Respondido y Hecho) y no tienen cambios sin commit: así --una no obliga a crear
 # uno nuevo en cada vuelta. Antes se sube su rama, por si tenía commits sin subir.
 limpiar_sandboxes() {
-  local tarjetas="$1" s n
+  local estados s n e
+  estados="$(issue estados)"
   for s in $(sandbox sandbox ls | grep -E '^(issue|verificar|cierre)-' || true); do
     if [[ "$s" == issue-* ]]; then
       sandbox repo push "$s" "$s" >/dev/null 2>&1 || true
       n="${s#issue-}"
-      if [[ "$(github issue state "$n" 2>/dev/null)" == "OPEN" ]] \
-        && en_el_bucle "$tarjetas" "$n" \
+      e="$(awk -v n="$n" '$1 == n { sub(/^[0-9]+ /, ""); print; exit }' <<<"$estados")"
+      if [[ -n "$e" ]] && en_el_bucle "$e" \
+        && issue abierto "$n" 2>/dev/null \
         && sandbox repo is-clean "$s" >/dev/null 2>&1; then
         log "Limpieza: se conserva el sandbox $s"; continue
       fi
@@ -192,58 +194,39 @@ limpiar_sandboxes() {
   done
 }
 
-# Los issues abiertos que no están en el tablero entran en Pendiente, con
-# Agent-ready a No: los pone en Yes la persona.
-anadir_al_tablero() {
-  local tarjetas="$1" n
-  for n in $(github issue ls | cut -d' ' -f1); do
-    jq -e --argjson n "$n" 'select(.numero==$n)' <<<"$tarjetas" >/dev/null && continue
-    anadir_tarjeta "$n"
-    log "Issue $n añadido al tablero (Pendiente, Agent-ready No)"
-  done
+# --- En cada vuelta ----------------------------------------------------------------
+# Los issues nuevos entran en Pendiente y el issue status de GitHub se pone al
+# día con la etiqueta agent-ready, que pone y quita la persona. No para el bucle:
+# si falla, se apunta y se sigue.
+sincronizar() {
+  local salida l rc=0
+  salida="$(issue sincronizar "${DRY[@]}" 2>&1)" || rc=$?
+  if [[ -n "$salida" ]]; then while IFS= read -r l; do log "$l"; done <<<"$salida"; fi
+  (( rc == 0 )) || log "AVISO: issue sincronizar ha salido con $rc"
 }
 
 # --- Elegir el issue -------------------------------------------------------------
-# Primero los issues en Respondido (la persona está esperando) y, si no hay, los
-# que están en el bucle (fuera de Humano, Respondido y Hecho). En los dos casos,
-# el abierto más antiguo con Agent-ready en Yes, de un autor con permiso de
-# escritura y sin bloqueos abiertos. Escribe "N respuesta" o "N fase"; sale con 1
-# si no hay ninguno.
+# Entre los candidatos de issue_manager.sh (abiertos, con agent-ready, de un
+# autor con permiso de escritura y sin bloqueos, del más antiguo al más nuevo),
+# primero los de Respondido (la persona está esperando) y, si no hay, los que
+# están en el bucle. Escribe "N respuesta" o "N fase"; sale con 1 si no hay
+# ninguno. Corre dentro de "$(...)": lo que apunta en el log va por stderr.
 elegir_issue() {
-  local tarjetas n
-  tarjetas="$(tarjetas)"
-  if n="$(primero_que "$tarjetas" '.columna == "Respondido"')"; then echo "$n respuesta"; return 0; fi
-  if n="$(primero_que "$tarjetas" '(.columna | IN("Humano", "Respondido", "Hecho") | not)')"; then echo "$n fase"; return 0; fi
-  return 1
-}
-
-# primero_que TARJETAS FILTRO: el issue más antiguo que cumple los filtros de
-# siempre y, además, el FILTRO de jq sobre su tarjeta.
-primero_que() {
-  local tarjetas="$1" filtro="$2" n autor
-  while read -r n autor; do
-    [[ -n "$n" ]] || continue
-    jq -e --argjson n "$n" "select(.numero == \$n and .agent_ready == \"Yes\" and $filtro)" \
-      <<<"$tarjetas" >/dev/null || continue
-    if ! autor_de_confianza "$autor"; then
-      log "Issue $n saltado: su autor ($autor) no tiene permiso de escritura en el repositorio" >&2; continue
-    fi
-    (( $(github issue blockers "$n") == 0 )) || continue
-    echo "$n"; return 0
-  done < <(github issue ls)
-  return 1
-}
-
-# El repositorio es público: cualquiera puede abrir un issue y editar su cuerpo
-# cuando quiera, también después de que la persona lo ponga en Agent-ready. Con
-# permiso de escritura solo editan el cuerpo el autor y otros con escritura.
-declare -A puede_escribir=()
-autor_de_confianza() {
-  local a="$1"
-  if [[ -z "${puede_escribir[$a]+x}" ]]; then
-    if github user can-write "$a"; then puede_escribir[$a]=1; else puede_escribir[$a]=0; fi
+  local candidatos err n e
+  err="$(mktemp)"
+  if ! candidatos="$(issue candidatos 2>"$err")"; then
+    while IFS= read -r e; do log "$e" >&2; done < "$err"; rm -f "$err"
+    log "AVISO: issue candidatos falla: no se elige ningún issue" >&2
+    return 1
   fi
-  (( puede_escribir[$a] ))
+  while IFS= read -r e; do log "$e" >&2; done < "$err"; rm -f "$err"
+  n="$(awk '$2 == "Respondido" { print $1; exit }' <<<"$candidatos")"
+  if [[ -n "$n" ]]; then echo "$n respuesta"; return 0; fi
+  while read -r n e; do
+    [[ -n "$n" ]] || continue
+    if en_el_bucle "$e"; then echo "$n fase"; return 0; fi
+  done <<<"$candidatos"
+  return 1
 }
 
 # Demasiadas vueltas seguidas en el mismo issue: se apunta como duda y a Humano.
@@ -325,14 +308,15 @@ resolver_conflicto_en_sandbox() {
 # (salvo la carpeta de planes y los commits). Deja la fase en $fase y el motivo
 # en $motivo; para el bucle si no devuelve la línea FASE.
 decidir_fase() {
-  actual="$(kanban item get "$REPO" "$N" Status)"; actual="${actual:-Pendiente}"
+  actual="$(issue estado "$N")"
   log "siguiente-fase ($carpeta, ahora en $actual)"
   lanzar_claude siguiente-fase "$wt" timeout "$T_SIGUIENTE" \
     claude -p "/do-factory-siguiente-fase $carpeta $actual" --model sonnet --output-format json \
     --permission-mode default --strict-mcp-config --tools "Read,Grep,Glob,Bash,Edit,Write,Agent,Skill" \
     --allowedTools "Read" "Grep" "Glob" "Agent" "Skill" "Edit(/agents_plans/**)" \
       "Bash(git log:*)" "Bash(git show:*)" "Bash(git diff:*)" "Bash(git status:*)" "Bash(git branch:*)" \
-      "Bash(git add:*)" "Bash(git commit:*)" "Bash(gh issue view:*)" "Bash(gh api:*)" "Bash(gh repo view:*)" \
+      "Bash(git add:*)" "Bash(git commit:*)" \
+      "Bash(factory/lib/issue_manager.sh leer $N)" "Bash(factory/lib/issue_manager.sh comentarios $N)" \
       "Bash(factory/planes-desfasados.sh:*)"
   fase="$(grep -E '^FASE: ' "$ses_txt" 2>/dev/null | tail -1 | sed 's/^FASE: //; s/[*` ]*$//' || true)"
   motivo="$(grep -E '^MOTIVO: ' "$ses_txt" 2>/dev/null | tail -1 | sed 's/^MOTIVO: //' || true)"
@@ -347,45 +331,36 @@ decidir_fase() {
 }
 
 # --- La vuelta de respuesta ------------------------------------------------------
-# recoger_respuestas FICHERO: busca la ronda (el último comentario del dueño con
-# la marca de Humano), comprueba que vale y escribe en FICHERO lo respondido
-# (formatos.md, «Responder desde GitHub»). Deja el tipo en $tipo o, si la ronda
-# no vale, el motivo en $no_cuadra. No interpreta las respuestas: eso es del skill.
-# Solo lee GitHub: también se hace en --dry-run.
+# recoger_respuestas FICHERO: la ronda vigente y lo respondido después, según
+# issue_manager.sh (que la ronda sea de este issue y que la hayan editado solo
+# cuentas con permiso). Aquí se comprueba lo de la fábrica: que su SHA sea HEAD
+# de issue-N y que exista el skill de su tipo. Escribe en FICHERO lo respondido
+# (formatos.md, «Responder desde GitHub») y deja el tipo en $tipo o, si la ronda
+# no vale, el motivo en $no_cuadra. No interpreta las respuestas: eso es del
+# skill. Solo lee GitHub: también se hace en --dry-run.
 recoger_respuestas() {
-  local f="$1" comentarios ronda marca n sha id e c a
+  local f="$1" json rc=0 sha
   tipo=""; no_cuadra=""
-  comentarios="$(github comment ls "$N" | jq -c '.body |= gsub("\r"; "")')"
-  ronda="$(jq -sc --arg d "$DUENO" '[.[] | select(.author == $d and (.body | startswith("<!-- factory -->\n<!-- factory:humano:")))] | last // empty' <<<"$comentarios")"
-  [[ -n "$ronda" ]] || { no_cuadra="no hay ningún comentario de Humano con marca de ronda"; return 0; }
-  marca="$(jq -r '.body | split("\n")[1] | capture("^<!-- factory:humano:(?<t>[a-z][a-z-]*):(?<n>[0-9]+):(?<s>[0-9a-f]{40}) -->$") | "\(.t) \(.n) \(.s)"' <<<"$ronda" 2>/dev/null || true)"
-  [[ -n "$marca" ]] || { no_cuadra="la marca de ronda del último comentario de Humano está mal formada"; return 0; }
-  read -r tipo n sha <<<"$marca"
-  id="$(jq -r .id <<<"$ronda")"
-  if [[ "$n" != "$N" ]]; then no_cuadra="la ronda es del issue $n, no de este"
-  elif [[ "$sha" != "$(git -C "$wt" rev-parse HEAD)" ]]; then
+  json="$(issue respuesta "$N")" || rc=$?
+  if (( rc == 1 )); then no_cuadra="$json"; return 0; fi
+  (( rc == 0 )) || falla "no se puede leer la ronda del issue (issue respuesta sale con $rc)"
+  tipo="$(jq -r .tipo <<<"$json")"; sha="$(jq -r .sha <<<"$json")"
+  if [[ "$sha" != "$(git -C "$wt" rev-parse HEAD)" ]]; then
     no_cuadra="la rama issue-$N ha cambiado desde la ronda (era ${sha:0:7} y ahora es $(git -C "$wt" rev-parse --short HEAD))"
   elif [[ ! -f "$wt/.claude/skills/do-factory-$tipo/SKILL.md" ]]; then no_cuadra="no existe el skill do-factory-$tipo"
   fi
   [[ -z "$no_cuadra" ]] || return 0
-  while read -r e; do
-    [[ -n "$e" ]] || continue
-    autor_de_confianza "$e" || { no_cuadra="el comentario de la ronda lo ha editado $e, que no tiene permiso de escritura"; return 0; }
-  done < <(github comment editors "$id")
 
   mkdir -p "$(dirname "$f")"
   {
     printf -- '- tipo: %s\n- issue: %s\n- carpeta: %s\n- sha: %s\n- comentario: %s\n\n' \
-      "$tipo" "$N" "$carpeta" "$sha" "$(jq -r .url <<<"$ronda")"
-    printf '## Comentario de la ronda\n%s\n\n## Comentarios posteriores\n' "$(jq -r .body <<<"$ronda")"
-    local hay=0
-    while IFS= read -r c; do
-      a="$(jq -r .author <<<"$c")"
-      autor_de_confianza "$a" || continue
-      printf '### %s · %s\n%s\n\n' "$(jq -r .date <<<"$c")" "$a" "$(jq -r .body <<<"$c")"; hay=1
-    done < <(jq -c --arg d "$(jq -r .date <<<"$ronda")" \
-               'select(.date > $d and (.body | startswith("<!-- factory -->") | not))' <<<"$comentarios")
-    (( hay )) || echo "Ninguno."
+      "$tipo" "$N" "$carpeta" "$sha" "$(jq -r .url <<<"$json")"
+    printf '## Comentario de la ronda\n%s\n\n## Comentarios posteriores\n' "$(jq -r .texto <<<"$json")"
+    if jq -e '.comentarios | length > 0' <<<"$json" >/dev/null; then
+      jq -r '.comentarios[] | "### \(.fecha) · \(.autor)\n\(.texto)\n"' <<<"$json"
+    else
+      echo "Ninguno."
+    fi
   } > "$f"
 }
 
@@ -393,7 +368,7 @@ recoger_respuestas() {
 # host, con una lista cerrada de permisos. Para el bucle si la sesión falla o no
 # devuelve la línea HUMANO.
 aplicar_respuestas() {
-  local f="$1" linea sin="" estado
+  local f="$1" linea sin="" abierto=0 IM=factory/lib/issue_manager.sh
   log "Lanzando /do-factory-$tipo --respuestas"
   # FACTORY_VUELTA llega al Bash de la sesión: cerrar.sh la usa para su telemetría
   lanzar_claude "$tipo-respuestas" "$wt" env FACTORY_VUELTA="$vuelta_n" timeout "$T_RESPUESTA" \
@@ -403,10 +378,9 @@ aplicar_respuestas() {
       "Bash(git log:*)" "Bash(git show:*)" "Bash(git diff:*)" "Bash(git status:*)" "Bash(git rev-parse:*)" \
       "Bash(git branch --show-current)" "Bash(git add:*)" "Bash(git commit:*)" \
       "Bash(git push origin issue-$N)" "Bash(git push -q origin issue-$N)" \
-      "Bash(gh issue view $N:*)" "Bash(gh issue comment $N --body-file:*)" "Bash(gh repo view:*)" \
-      "Bash(gh api repos/{owner}/{repo}/issues/$N/comments:*)" \
-      "Bash(factory/tablero.sh --columna $N)" "Bash(factory/tablero.sh --mover $N Pendiente)" \
-      "Bash(factory/tablero.sh --mover $N Humano)" \
+      "Bash($IM leer $N)" "Bash($IM comentarios $N)" "Bash($IM persona)" "Bash($IM estado $N)" \
+      "Bash($IM mover $N Pendiente)" "Bash($IM mover $N Humano)" \
+      "Bash($IM comentar $N --fichero:*)" "Bash($IM abrir-ronda $N conflictos:*)" \
       "Bash(factory/cerrar.sh $N)" "Bash(factory/cerrar.sh $N --descartar)"
   # shellcheck disable=SC2016  # las comillas invertidas son del markdown, no de bash
   linea="$(awk 'NF { l = $0 } END { print l }' "$ses_txt" 2>/dev/null | sed 's/^[*` ]*//; s/[*` ]*$//' || true)"
@@ -414,10 +388,10 @@ aplicar_respuestas() {
   apuntar_sesion Respondido "$tipo-respuestas" host "$sin" || true
   # Si el issue ha quedado cerrado, «Cerrado» se completa con esta sesión, aunque
   # la sesión haya acabado mal (cerrar.sh le borra la carpeta en la que corre).
-  estado="$(github issue state "$N" 2>/dev/null || true)"
-  if [[ -z "$estado" ]]; then
+  issue abierto "$N" 2>/dev/null || abierto=$?
+  if (( abierto > 1 )); then
     log "telemetría: no se puede leer el estado del issue; no se completa «Cerrado»"
-  elif [[ "$estado" == CLOSED ]]; then
+  elif (( abierto == 1 )); then
     [[ "$linea" == "HUMANO: Cerrado" ]] \
       || log "AVISO: el issue está cerrado, pero la sesión no ha terminado con HUMANO: Cerrado (${linea:-sin línea})"
     completar_cerrado || log "telemetría: no se ha podido completar «Cerrado» con la sesión de respuesta"
@@ -449,10 +423,10 @@ verificar_y_entregar() {
     log "telemetría: no se ha podido medir la red de seguridad"
   fi
   if (( rc == 0 )); then
-    comentar "$(texto_verificacion "$corto" bien)"
+    issue comentar "$N" "${DRY[@]}" <<<"$(texto_verificacion "$corto" bien)"
     a_humano cerrar "Terminado: falta tu revisión" "$(texto_terminado)"
   else
-    comentar "$(texto_verificacion "$corto" falla "$vlog")"
+    issue comentar "$N" "${DRY[@]}" <<<"$(texto_verificacion "$corto" falla "$vlog")"
     log "Terminado, pero la red de seguridad falla: sigue en el bucle"
   fi
 }
@@ -462,7 +436,7 @@ trabajar_fase() {
   local skill
   skill="$(skill_de "$fase")"
   [[ -n "$skill" ]] || falla "siguiente-fase devuelve una fase que no existe: $fase"
-  [[ "$fase" != "$actual" ]] && mover "$fase"
+  [[ "$fase" != "$actual" ]] && issue mover "$N" "$fase" "${DRY[@]}"
   asegurar_sandbox
   antes="$(sandbox sandbox exec "$sb" git rev-parse HEAD)"
   log "Lanzando /$skill"
@@ -490,18 +464,14 @@ if [ \"\$(git rev-list --count $antes..HEAD)\" -eq 0 ]; then git commit -q --all
 }
 
 # --- Humano ----------------------------------------------------------------------
-# a_humano TIPO TÍTULO TEXTO: pasa el issue a Humano con un comentario que
-# menciona a la persona y abre una ronda (formatos.md, «Los comentarios de
-# Humano»): TIPO es el sufijo del skill que aplicará las respuestas
-# (do-factory-TIPO), y la ronda vale mientras HEAD de issue-N sea el de ahora,
-# que ya está subido.
+# a_humano TIPO TÍTULO TEXTO: abre una ronda de Humano (formatos.md, «Los
+# comentarios de Humano»), que pasa el issue a Humano, y borra el sandbox. TIPO
+# es el sufijo del skill que aplicará las respuestas (do-factory-TIPO), y la
+# ronda vale mientras HEAD de issue-N sea el de ahora, que ya está subido.
 a_humano() {
   local tipo="$1" titulo="$2" texto="$3"
-  comentar "<!-- factory -->
-<!-- factory:humano:$tipo:$N:$(git -C "$wt" rev-parse HEAD) -->
-### $titulo
-@$DUENO, $texto"
-  mover Humano; sandbox sandbox rm "$sb" >/dev/null 2>&1 || true
+  issue abrir-ronda "$N" "$tipo" "$(git -C "$wt" rev-parse HEAD)" "$titulo" "${DRY[@]}" <<<"$texto"
+  sandbox sandbox rm "$sb" >/dev/null 2>&1 || true
   log "a Humano: $titulo"
 }
 
@@ -542,8 +512,7 @@ asegurar_sandbox() {
 # =================================================================================
 
 texto_fase() {
-  echo "<!-- factory -->
-### Fase: $fase
+  echo "### Fase: $fase
 - **Antes**: $actual
 - **Motivo**: $motivo"
 }
@@ -585,7 +554,7 @@ $(git log --reverse --format='- %h %s' "origin/$RAMA..issue-$N")
 $(git diff --stat=200 "origin/$RAMA...issue-$N")
 \`\`\`
 
-**Mensaje de la fusión**: \`feat(#$N): $(github issue title "$N")\`. Al cerrar, se trae \`$RAMA\`, se hace \`git merge --squash\`, se vuelven a pasar todas las pruebas antes del push y se cierra el issue.
+**Mensaje de la fusión**: \`feat(#$N): $(issue titulo "$N")\`. Al cerrar, se trae \`$RAMA\`, se hace \`git merge --squash\`, se vuelven a pasar todas las pruebas antes del push y se cierra el issue.
 
 - [ ] Acepto cerrar
 - [ ] Que la fábrica siga (lo explico en un comentario)
@@ -636,8 +605,7 @@ dudas_abiertas() {
 
 # La ronda no vale: lo que ha fallado y cómo seguir. Sin marca de ronda.
 texto_no_recogida() {
-  echo "<!-- factory -->
-### Respuesta no recogida
+  echo "### Respuesta no recogida
 @$DUENO, no he recogido tus respuestas: $no_cuadra. Si ya lo has resuelto con Claude, o la ronda ya no vale, mueve la tarjeta a **Pendiente**: la fábrica seguirá y, si hace falta, abrirá una ronda nueva."
 }
 
@@ -649,8 +617,7 @@ texto_push_fallido() {
 
 # texto_verificacion <commit> bien|falla [<log>]
 texto_verificacion() {
-  echo "<!-- factory -->
-### Verificación
+  echo "### Verificación
 - **Rama**: issue-$N en $1
 - **Resultado**: $2"
   if [[ "$2" == falla ]]; then
@@ -667,17 +634,17 @@ $(tail -40 "$3")
 
 # --- Argumentos y configuración --------------------------------------------------
 leer_argumentos() {
-  SECO=0; UNA=0
+  SECO=0; UNA=0; DRY=()
   local a
   for a in "$@"; do
     case "$a" in
-      --dry-run) SECO=1 ;;
+      --dry-run) SECO=1; DRY=(--dry-run) ;;
       --una) UNA=1 ;;
       -h|--help|help) ayuda; exit 0 ;;
       *) ayuda >&2; exit 2 ;;
     esac
   done
-  readonly SECO UNA
+  readonly SECO UNA DRY
 }
 
 # La de lib/comun.sh y, además, factory.verificar (la usa la red de seguridad).
@@ -798,25 +765,20 @@ apuntar_sesion() {
 # «Cerrado» que ha publicado cerrar.sh. Se llama con ||, así que cada paso se
 # comprueba a mano: si algo falla, el comentario se queda como estaba.
 completar_cerrado() {
-  local comentarios c num bloque nuevo
-  [[ -n "$ses_inicio_ms" ]] || return 1
-  comentarios="$(github comment ls "$N")" || return 1
-  # El último «Cerrado» de la fábrica creado después de empezar la sesión
-  c="$(jq -sc --arg d "$DUENO" --argjson ms "$ses_inicio_ms" '
-    [.[] | .body |= gsub("\r"; "")
-     | select(.author == $d and (.body | startswith("<!-- factory -->\n### Cerrado"))
-              and ((.date | fromdateiso8601) >= ($ms / 1000 | floor)))] | last // empty' <<<"$comentarios")" \
-    || return 1
-  [[ -n "$c" ]] || { log "telemetría: no hay un comentario «Cerrado» de esta sesión"; return 1; }
-  num="$(jq -r '.num' <<<"$c")" || return 1
-  [[ "$num" =~ ^[0-9]+$ ]] || return 1
+  local c id texto bloque nuevo
+  [[ -n "$ses_inicio" ]] || return 1
+  c="$(issue ultimo "$N" Cerrado --desde "$ses_inicio")" \
+    || { log "telemetría: no hay un comentario «Cerrado» de esta sesión"; return 1; }
+  id="$(jq -r '.id' <<<"$c")" || return 1
+  [[ "$id" =~ ^[0-9]+$ ]] || return 1
+  texto="$(jq -r '.texto' <<<"$c")" || return 1
   bloque="$(factory/telemetria.sh "$N" "$carpeta")" || return 1
   [[ "$bloque" == "<!-- factory:telemetria -->"* ]] || return 1
   # Desde la marca hasta el final, el bloque nuevo; sin marca, al final
-  nuevo="$(jq -r --arg b "$bloque" '(.body | split("<!-- factory:telemetria -->")[0] | sub("\\s+$"; "")) + "\n\n" + $b' <<<"$c")" \
+  nuevo="$(jq -rn --arg t "$texto" --arg b "$bloque" '($t | split("<!-- factory:telemetria -->")[0] | sub("\\s+$"; "")) + "\n\n" + $b')" \
     || return 1
-  [[ "$nuevo" == "<!-- factory -->"$'\n'"### Cerrado"* && "$nuevo" == *"<!-- factory:telemetria -->"* ]] || return 1
-  github comment edit "$num" <<<"$nuevo" || return 1
+  [[ "$nuevo" == "### Cerrado"* && "$nuevo" == *"<!-- factory:telemetria -->"* ]] || return 1
+  issue editar "$id" <<<"$nuevo" || return 1
   log "telemetría: «Cerrado» completado con la sesión de respuesta"
 }
 
@@ -831,21 +793,14 @@ falla() { log "SE PARA: $*"; exit 1; }
 al_salir() {
   matar_hijos $$
   [[ -n "$skill_en_marcha" ]] && sandbox sandbox stop "$skill_en_marcha" >/dev/null 2>&1
-  quitar_etiqueta
+  if [[ -n "$N" ]]; then issue libre "$N" "${DRY[@]}" >/dev/null 2>&1 || true; fi
 }
 matar_hijos() { local p; for p in $(pgrep -P "$1" 2>/dev/null); do matar_hijos "$p"; kill -TERM "$p" 2>/dev/null || true; done; }
 
-# --- Efectos sobre GitHub (en --dry-run no hacen nada) ------------------------------
-comentar() { (( SECO )) || github comment add "$N" <<<"$1"; }
-mover() { (( SECO )) || kanban item set "$REPO" "$N" Status "$1"; }
-marcar_trabajando() { (( SECO )) || github label add "$N" "$ETIQUETA"; }
-quitar_etiqueta() {
-  if [[ -n "$N" ]] && (( ! SECO )); then github label rm "$N" "$ETIQUETA" >/dev/null 2>&1 || true; fi
-}
-
-# --- El tablero ------------------------------------------------------------------
-# Si el issue está en el tablero fuera de Humano, Respondido y Hecho.
-en_el_bucle() { jq -e --argjson n "$2" 'select(.numero == $n and (.columna | IN("Humano", "Respondido", "Hecho") | not))' <<<"$1" >/dev/null; }
+# --- El estado del issue ----------------------------------------------------------
+# en_el_bucle ESTADO: si un issue en ESTADO es de la fábrica (fuera de Humano,
+# Respondido y Hecho, donde espera a la persona o ha terminado).
+en_el_bucle() { [[ ! "$1" =~ ^(Humano|Respondido|Hecho)$ ]]; }
 
 # --- Git en el host --------------------------------------------------------------
 # Push de issue-N desde el worktree. Un fallo no para.

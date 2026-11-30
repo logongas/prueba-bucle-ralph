@@ -15,8 +15,8 @@
 #   4. Push. Si lo rechazan porque alguien ha subido algo entre medias, se
 #      deshace el squash y se vuelve al paso 1 (tres intentos).
 #   5. Comprobar la fusión: origin/<rama> e issue-N no se diferencian.
-#   6. Solo entonces: cerrar el issue, tarjeta a Hecho, borrar el worktree y la
-#      rama issue-N (local y remota) y el sandbox issue-N.
+#   6. Solo entonces: cerrar el issue (lib/issue_manager.sh lo pasa a Hecho),
+#      borrar el worktree y la rama issue-N (local y remota) y el sandbox issue-N.
 # Si falla algo antes del 6, el issue y su rama se quedan como están, y la
 # rama de desarrollo, como en el remoto.
 #
@@ -89,8 +89,8 @@ preparar() {
   ir_a_principal
   cargar_config
   exigir_principal_limpia
-  [[ "$(github issue state "$N")" == "OPEN" ]] || falla "el issue $N no está abierto"
-  MENSAJE="feat(#$N): $(github issue title "$N")"
+  issue abierto "$N" || falla "el issue $N no está abierto"
+  MENSAJE="feat(#$N): $(issue titulo "$N")"
   WT="$(ruta_worktree "$N")"
   LOGS=".factory/issue-$N"; mkdir -p "$LOGS"
   # Como cerrar.sh corre con set -u, FACTORY_VUELTA se lee siempre con :-
@@ -203,8 +203,7 @@ comprobar_fusion() {
 # Paso 6: lo único que no se hace hasta que la fusión está comprobada.
 cerrar_y_limpiar() {
   local tablas; tablas="$(bloque_telemetria)"
-  github issue close "$N" "<!-- factory -->
-### Cerrado
+  issue cerrar "$N" <<<"### Cerrado
 - **Fusionado en \`$RAMA\`**: $SHA $MENSAJE
 - **Red de seguridad** (\`factory.verificar\`, en un clon limpio, antes del push): bien.
 
@@ -219,8 +218,7 @@ descartar() {
   [[ ! -d "$WT" || -z "$(git -C "$WT" status --porcelain)" ]] || falla "el worktree $WT tiene cambios sin commit"
   calcular_carpeta
   local tablas; tablas="$(bloque_telemetria)"
-  github issue close "$N" --not-planned "<!-- factory -->
-### Cerrado sin fusionar
+  issue cerrar "$N" --descartar <<<"### Cerrado sin fusionar
 - La persona ha pedido cerrarlo sin fusionar. La rama \`issue-$N\` se conserva en GitHub.
 
 $tablas"
@@ -239,9 +237,8 @@ bloque_telemetria() {
   printf '%s\n%s\n' '<!-- factory:telemetria -->' '_(No se ha podido generar la telemetría.)_'
 }
 
-# Tarjeta a Hecho y fuera el worktree, la rama local y el sandbox.
+# Fuera el worktree, la rama local y el sandbox (el issue ya está en Hecho).
 limpiar() {
-  factory/tablero.sh --mover "$N" Hecho >/dev/null
   if [[ -d "$WT" ]]; then git worktree remove "$WT"; fi
   git worktree prune
   if existe_ref "refs/heads/issue-$N"; then git branch -q -D "issue-$N"; fi

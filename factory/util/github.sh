@@ -60,6 +60,10 @@ issue() {
       gh issue view "$1" --json state --jq .state ;;
     blockers) need_number "${1:-}"
       gh api "repos/{owner}/{repo}/issues/$1" --jq '.issue_dependencies_summary.blocked_by // 0' ;;
+    status) need_number "${1:-}"
+      gh api "repos/{owner}/{repo}/issues/$1" --jq '.status.name // ""' ;;
+    set-status) need_number "${1:-}"; need_args 2 "$@"
+      issue_set_status "$@" ;;
     close) need_number "${1:-}"
       local n="$1" reason=completed; shift
       if [[ "${1:-}" == --not-planned ]]; then reason="not planned"; shift; fi
@@ -68,6 +72,25 @@ issue() {
     "") help_issue ;;
     *) usage "unknown action: issue $a" ;;
   esac
+}
+
+# The issue status (Backlog, Todo, In progress...) is set by its node id, which
+# is different in every repository: GraphQL gives both ids in one query.
+# shellcheck disable=SC2016  # los $ de las comillas simples son variables de GraphQL, no de bash
+issue_set_status() {
+  local r iid sid
+  r="$(gh api graphql -F owner='{owner}' -F name='{repo}' -F n="$1" -f query='
+      query($owner:String!,$name:String!,$n:Int!){ repository(owner:$owner,name:$name){
+        issue(number:$n){ id status{ name } } planningStatuses(first:50){ nodes{ id name } } } }' \
+    --jq '.data.repository')" || die "cannot read the statuses of issue $1"
+  iid="$(jq -r '.issue.id // empty' <<<"$r")"
+  [[ -n "$iid" ]] || die "issue $1 does not exist"
+  [[ "$(jq -r '.issue.status.name // ""' <<<"$r")" != "$2" ]] || return 0
+  sid="$(jq -r --arg s "$2" '.planningStatuses.nodes[] | select(.name == $s) | .id' <<<"$r" | head -1)"
+  [[ -n "$sid" ]] || die "the repository has no issue status called $2"
+  gh api graphql -f i="$iid" -f s="$sid" -f query='mutation($i:ID!,$s:ID!){
+      setIssueStatus(input:{issueId:$i, statusId:$s}){ clientMutationId } }' >/dev/null \
+    || die "cannot set the status of issue $1"
 }
 
 # --- comment -----------------------------------------------------------------
@@ -164,6 +187,12 @@ factory/util/github.sh issue ls [--state open|closed|all] [--label LABEL]
 factory/util/github.sh issue title N         the title
 factory/util/github.sh issue state N         OPEN or CLOSED
 factory/util/github.sh issue blockers N      how many open issues block it (GitHub dependencies)
+factory/util/github.sh issue status N        its issue status (Backlog, Todo, In progress, In review,
+                                             Done, Not planned, Duplicate); "" if it has none
+factory/util/github.sh issue set-status N STATUS
+                                             set the issue status by name (nothing if it already
+                                             has it). A closed status closes the issue and an open
+                                             one reopens it
 factory/util/github.sh issue close N [--not-planned] [COMMENT]
                                              close it as completed (or not planned), with an
                                              optional comment

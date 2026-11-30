@@ -14,15 +14,17 @@ El bucle pasa un issue a **Humano** cuando hace falta una respuesta que solo pue
 
 Los dos modos acaban igual (puntos 4 y 5). Los formatos están en `factory/formatos.md`, sobre todo «dudas.md», «Los comentarios de Humano» y «Responder desde GitHub». `N` es el número del issue, sacado del nombre de la carpeta.
 
+Todo lo del issue en GitHub (leer, comentar, su estado, abrir una ronda) se hace con `factory/lib/issue_manager.sh`, con las órdenes sueltas y tal cual: los comentarios se escriben en un fichero de `.factory/issue-N/` del worktree (está en `.gitignore`) y se publican con `factory/lib/issue_manager.sh comentar N --fichero <fichero>`, que les pone la marca de la fábrica. Donde un texto lleva `@<persona>`, la cuenta sale de `factory/lib/issue_manager.sh persona`.
+
 ## 1. Preparar
 
 - Se trabaja en el **worktree del issue**, `../<repositorio>-wt-issue-N`, al lado de la carpeta principal, que no sale nunca de la rama de desarrollo.
-- Leer el cuerpo del issue, los comentarios de la fábrica, los planes, `notas.md`, `cambios-plan.md` y `dudas.md`.
+- Leer el issue (`factory/lib/issue_manager.sh leer N`), los comentarios de la fábrica (`factory/lib/issue_manager.sh comentarios N`), los planes, `notas.md`, `cambios-plan.md` y `dudas.md`.
 
 **Modo interactivo:**
 
 - Si no se está en el worktree, decirlo y proponer abrir Claude allí (`cd ../<repositorio>-wt-issue-N`); si no existe, crearlo desde la carpeta principal con `git worktree add ../<repositorio>-wt-issue-N issue-N`. Antes, `git merge --ff-only origin/issue-N`.
-- Comprobar que el bucle no está en este issue: el issue no tiene la etiqueta `agente trabajando` y su columna es **Humano** (`factory/tablero.sh --columna N`). **Si no es Humano, decirlo y no seguir**: en Respondido, el bucle ya va a recoger lo respondido desde GitHub; en otra columna, el issue está en el bucle.
+- Comprobar que el bucle no está en este issue: no hay un agente trabajando en él (`factory/lib/issue_manager.sh trabajando N --ver` sale con 1) y su estado es **Humano** (`factory/lib/issue_manager.sh estado N`). **Si no es Humano, decirlo y no seguir**: en Respondido, el bucle ya va a recoger lo respondido desde GitHub; en otro estado, el issue está en el bucle.
 
 **Modo respuestas:**
 
@@ -50,7 +52,7 @@ En el «Comentario de la ronda» del fichero, cada duda es un bloque `## D-nn ·
   - Si está marcada «Otra», la respuesta es el texto del comentario, y es obligatorio.
   - Si está marcada otra opción y además hay comentario, el comentario es un matiz de la respuesta: se apunta con ella.
 
-**Falta algo** si alguna duda abierta tiene cero casillas o más de una, si tiene «Otra» sin su comentario `D-nn:`, si no aparece en el comentario de la ronda, o si el comentario de una respuesta no se entiende o contradice la opción marcada. Entonces **no se apunta nada**: ni `dudas.md`, ni commit. Se comenta solo lo que falta, con el formato «Falta algo en tu respuesta» de `factory/formatos.md` (una línea por duda, y el enlace al comentario de la ronda), se mueve la tarjeta a Humano (`factory/tablero.sh --mover N Humano`) y se termina con la línea `HUMANO: Humano`. Las dudas que están bien no se repiten.
+**Falta algo** si alguna duda abierta tiene cero casillas o más de una, si tiene «Otra» sin su comentario `D-nn:`, si no aparece en el comentario de la ronda, o si el comentario de una respuesta no se entiende o contradice la opción marcada. Entonces **no se apunta nada**: ni `dudas.md`, ni commit. Se comenta solo lo que falta, con el formato «Falta algo en tu respuesta» de `factory/formatos.md` (una línea por duda, y el enlace al comentario de la ronda), se pasa el issue a Humano (`factory/lib/issue_manager.sh mover N Humano`) y se termina con la línea `HUMANO: Humano`. Las dudas que están bien no se repiten.
 
 Si no falta nada, se apunta cada respuesta (punto 4).
 
@@ -71,10 +73,9 @@ Cuando no quede ninguna duda `[ ]`:
    git push origin issue-N
    ```
    El commit es lo que le dice a `do-factory-siguiente-fase` que las respuestas son de la persona; el push, para que se vea en GitHub.
-2. **Mover la tarjeta a Pendiente**: `factory/tablero.sh --mover N Pendiente`. Así el bucle vuelve a coger el issue.
-3. **Comentarlo en el issue**, después del push. El cuerpo, en un fichero de `.factory/issue-N/` del worktree (está en `.gitignore`), y `gh issue comment N --body-file .factory/issue-N/dudas-resueltas.md`:
+2. **Pasar el issue a Pendiente**: `factory/lib/issue_manager.sh mover N Pendiente`. Así el bucle vuelve a cogerlo.
+3. **Comentarlo en el issue**, después del push. El cuerpo, en `.factory/issue-N/dudas-resueltas.md` del worktree, y `factory/lib/issue_manager.sh comentar N --fichero .factory/issue-N/dudas-resueltas.md`:
    ```markdown
-   <!-- factory -->
    ### Dudas resueltas
    - D-01 · <pregunta> → <respuesta>
    - ...
@@ -84,10 +85,10 @@ Cuando no quede ninguna duda `[ ]`:
 4. El worktree se queda: el bucle también trabaja en él. Solo tiene que quedar sin cambios sin commit.
 5. En el modo respuestas, la última línea de la salida es `HUMANO: Pendiente`.
 
-**Si alguna respuesta es cerrar sin fusionar**, después del comentario (y sin mover la tarjeta a Pendiente):
+**Si alguna respuesta es cerrar sin fusionar**, después del comentario (y sin pasar el issue a Pendiente):
 
 - En el modo interactivo, confirmarlo antes con `AskUserQuestion` («cerrar sin fusionar no se deshace fácilmente»).
-- Lanzar `factory/cerrar.sh N --descartar`, que cierra el issue como «not planned», mueve la tarjeta a Hecho y borra el worktree, la rama local y el sandbox. La rama remota se conserva. Es lo último que se hace: después, el worktree ya no existe. Por eso Bash puede decir `Exit code 1` con `pwd: ... getcwd ...` aunque el script haya ido bien: lo que vale es su última línea, `Issue N cerrado sin fusionar; ...`.
-- En el modo respuestas, la última línea es `HUMANO: Cerrado`. Si `cerrar.sh` falla, comentar el motivo, mover la tarjeta a Humano y terminar con `HUMANO: Humano`.
+- Lanzar `factory/cerrar.sh N --descartar`, que cierra el issue como «not planned», lo pasa a Hecho y borra el worktree, la rama local y el sandbox. La rama remota se conserva. Es lo último que se hace: después, el worktree ya no existe. Por eso Bash puede decir `Exit code 1` con `pwd: ... getcwd ...` aunque el script haya ido bien: lo que vale es su última línea, `Issue N cerrado sin fusionar; ...`.
+- En el modo respuestas, la última línea es `HUMANO: Cerrado`. Si `cerrar.sh` falla, comentar el motivo, pasar el issue a Humano (`factory/lib/issue_manager.sh mover N Humano`) y terminar con `HUMANO: Humano`.
 
-Si la persona para a medias (modo interactivo), se hace el commit de lo resuelto, pero la tarjeta se queda en Humano y se dice qué dudas quedan.
+Si la persona para a medias (modo interactivo), se hace el commit de lo resuelto, pero el issue se queda en Humano y se dice qué dudas quedan.

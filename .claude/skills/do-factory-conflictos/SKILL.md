@@ -16,13 +16,15 @@ Los comentarios de Humano de un conflicto llevan marca de ronda de tipo `conflic
 
 Aquí sí hay alguien delante. Se trabaja en el **worktree del issue**, `../<repositorio>-wt-issue-N` (al lado de la carpeta principal): la carpeta principal no sale nunca de la rama de desarrollo. Los formatos están en `factory/formatos.md`.
 
+Todo lo del issue en GitHub (leer, comentar, su estado, abrir una ronda) se hace con `factory/lib/issue_manager.sh`, con las órdenes sueltas y tal cual: los comentarios se escriben en un fichero de `.factory/issue-N/` del worktree (está en `.gitignore`) y se publican con `factory/lib/issue_manager.sh comentar N --fichero <fichero>`, que les pone la marca de la fábrica. Donde un texto lleva `@<persona>`, la cuenta sale de `factory/lib/issue_manager.sh persona`.
+
 ## 1. Preparar
 
 - Crear el worktree si no existe: `git worktree add ../<repositorio>-wt-issue-N issue-N` (desde la carpeta principal, después de `git fetch --prune origin`). Si existe, trabajar en él.
-- La tarjeta del issue tiene que estar en **Humano** (`factory/tablero.sh --columna N`) y el issue sin la etiqueta `agente trabajando`. **Si no, decirlo y no seguir**: el issue está en el bucle.
+- El issue tiene que estar en **Humano** (`factory/lib/issue_manager.sh estado N`) y sin un agente trabajando (`factory/lib/issue_manager.sh trabajando N --ver` sale con 1). **Si no, decirlo y no seguir**: el issue está en el bucle.
 - El worktree no tiene que tener cambios sin commit. Si los tiene, decirlo y preguntar qué hacer con ellos.
 - Traer lo último: `git merge --ff-only origin/issue-N` en el worktree.
-- Leer el cuerpo del issue, sus planes, `notas.md` (ahí `do-factory-fusionar` dejó qué chocaba y por qué no lo resolvió) y los comentarios de la fábrica.
+- Leer el issue (`factory/lib/issue_manager.sh leer N`), sus planes, `notas.md` (ahí `do-factory-fusionar` dejó qué chocaba y por qué no lo resolvió) y los comentarios de la fábrica (`factory/lib/issue_manager.sh comentarios N`).
 
 ## 2. ¿Ya está resuelto?
 
@@ -38,15 +40,15 @@ Si algo falla, decir qué y seguir con el punto 3. Si todo está bien, saltar al
 ## 3. Resolver con la persona
 
 1. `git merge origin/<rama>` en el worktree.
-2. Por cada fichero en conflicto (`git diff --name-only --diff-filter=U`): enseñar los dos lados y qué quería cada uno (nuestro issue y el `feat(#M)` que trae la rama de desarrollo, leyendo el issue M), proponer cómo queda y preguntar con `AskUserQuestion`, con la propuesta como primera opción «(Recomendado)». La persona también puede editarlo ella.
+2. Por cada fichero en conflicto (`git diff --name-only --diff-filter=U`): enseñar los dos lados y qué quería cada uno (nuestro issue y el `feat(#M)` que trae la rama de desarrollo, leyendo el issue M con `factory/lib/issue_manager.sh leer M`), proponer cómo queda y preguntar con `AskUserQuestion`, con la propuesta como primera opción «(Recomendado)». La persona también puede editarlo ella.
 3. Cuando no quede ninguno: comprobar que no quedan marcas y que compila, `git add` y `git merge --continue` (o `git commit`) con el mensaje `[Humano] trae <rama>: conflictos en <ficheros>`.
 
 ## 4. Devolverlo
 
 1. `git push origin issue-N`.
-2. Comentar en el issue, con la marca `<!-- factory -->`, qué chocaba y cómo se ha resuelto, con el SHA del commit sin comillas invertidas.
+2. Comentar en el issue (`factory/lib/issue_manager.sh comentar N --fichero <fichero>`) qué chocaba y cómo se ha resuelto, con el SHA del commit sin comillas invertidas.
 3. Según de dónde venía:
-   - **Del bucle**: `factory/tablero.sh --mover N Pendiente`. La vuelta siguiente lo verá: el merge trae código que nadie ha probado en esta rama, así que irá a Depurando.
+   - **Del bucle**: `factory/lib/issue_manager.sh mover N Pendiente`. La vuelta siguiente lo verá: el merge trae código que nadie ha probado en esta rama, así que irá a Depurando.
    - **Del cierre**: decir que ya se puede volver a lanzar `/do-factory-cerrar N`.
 
 ## Modo respuestas
@@ -54,15 +56,14 @@ Si algo falla, decir qué y seguir con el punto 3. Si todo está bien, saltar al
 `/do-factory-conflictos --respuestas <fichero>`, en el worktree del issue, sin nadie delante: **no se pregunta nada ni se toca la rama**.
 
 1. Leer la cabecera del fichero (`tipo`, `issue`, `url` del comentario de la ronda). Si el tipo no es `conflictos`, no tocar nada y terminar sin la línea `HUMANO:` (el bucle se para).
-2. Comentar en el issue, sin marca de ronda (la ronda sigue siendo la misma). El cuerpo, en un fichero de `.factory/issue-N/` del worktree (está en `.gitignore`), y `gh issue comment N --body-file <fichero>`:
+2. Comentar en el issue con `comentar` (no con `abrir-ronda`: la ronda sigue siendo la misma). El cuerpo, en un fichero de `.factory/issue-N/` del worktree, y `factory/lib/issue_manager.sh comentar N --fichero <fichero>`:
    ~~~markdown
-   <!-- factory -->
    ### Conflicto: se resuelve con Claude
-   @<dueño>, un conflicto no se puede resolver desde GitHub: hace falta alguien delante. En el worktree del issue:
+   @<persona>, un conflicto no se puede resolver desde GitHub: hace falta alguien delante. En el worktree del issue:
 
    ```
    cd <worktree>
    claude      # y dentro: /do-factory-conflictos N
    ```
    ~~~
-3. Mover la tarjeta a Humano (`factory/tablero.sh --mover N Humano`) y terminar con la última línea `HUMANO: Humano`.
+3. Pasar el issue a Humano (`factory/lib/issue_manager.sh mover N Humano`) y terminar con la última línea `HUMANO: Humano`.

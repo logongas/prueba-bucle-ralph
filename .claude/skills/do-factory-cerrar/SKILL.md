@@ -14,13 +14,15 @@ Cuando `do-factory-siguiente-fase` da un issue por terminado, el bucle trae la r
 
 Lo irreversible lo hace siempre el script `factory/cerrar.sh`, igual cada vez. Los formatos están en `factory/formatos.md`, sobre todo «Los comentarios de Humano» y «Responder desde GitHub».
 
+Todo lo del issue en GitHub (leer, comentar, su estado, abrir una ronda) se hace con `factory/lib/issue_manager.sh`, con las órdenes sueltas y tal cual: los comentarios se escriben en un fichero de `.factory/issue-N/` del worktree (está en `.gitignore`) y se publican con `factory/lib/issue_manager.sh comentar N --fichero <fichero>`, que les pone la marca de la fábrica. Donde un texto lleva `@<persona>`, la cuenta sale de `factory/lib/issue_manager.sh persona`.
+
 `factory/cerrar.sh N` sale con **0** si ha cerrado el issue, **3** si hay conflicto al traer la rama de desarrollo, **4** si falla la red de seguridad y **1** con cualquier otro fallo. Si falla, no ha subido ni cerrado nada (para antes y deja la rama de desarrollo como en el remoto). Tarda unos minutos (la red de seguridad, en un sandbox nuevo): lanzarlo con el tiempo máximo de Bash, 10 minutos.
 
 ## Modo interactivo
 
 ### 1. Comprobar
 
-- El issue `N` está abierto y su tarjeta está en **Humano** (`factory/tablero.sh --columna N`). **Si no, decirlo y no seguir**: en Respondido, el bucle ya va a recoger lo marcado en GitHub; en otra columna, el issue está en el bucle.
+- El issue `N` está abierto y su estado es **Humano** (`factory/lib/issue_manager.sh estado N`). **Si no, decirlo y no seguir**: en Respondido, el bucle ya va a recoger lo marcado en GitHub; en otro estado, el issue está en el bucle.
 - Se está en la carpeta principal y en la rama de desarrollo. Si se está en el worktree del issue, decir que hay que lanzarlo desde la carpeta principal.
 - Ni la carpeta principal ni el worktree del issue tienen cambios sin commit (`git status --short` en los dos). Si los tienen, decirlo: hay que hacer commit en `issue-N` o descartarlos. No se hace nada por la persona sin preguntar.
 - Si la rama local `issue-N` tiene commits que no están en `origin/issue-N`, se subirán (lo hace el script).
@@ -61,19 +63,17 @@ Preguntar con `AskUserQuestion`, diciendo que fusionar y cerrar no se deshace f�
 
 ### 2. ¿Falta algo?
 
-Falta algo si no hay ninguna casilla marcada, si están marcadas las dos, o si está marcada «Que la fábrica siga» y en los «Comentarios posteriores» no hay ninguno que diga qué quiere la persona. Entonces no se hace nada más: se comenta solo lo que falta, con el formato «Falta algo en tu respuesta» de `factory/formatos.md` (y el enlace al comentario de la ronda), se mueve la tarjeta a Humano (`factory/tablero.sh --mover N Humano`) y se termina con `HUMANO: Humano`.
-
-Los comentarios, en un fichero de `.factory/issue-N/` del worktree (está en `.gitignore`), y `gh issue comment N --body-file <fichero>`.
+Falta algo si no hay ninguna casilla marcada, si están marcadas las dos, o si está marcada «Que la fábrica siga» y en los «Comentarios posteriores» no hay ninguno que diga qué quiere la persona. Entonces no se hace nada más: se comenta solo lo que falta, con el formato «Falta algo en tu respuesta» de `factory/formatos.md` (y el enlace al comentario de la ronda), se pasa el issue a Humano (`factory/lib/issue_manager.sh mover N Humano`) y se termina con `HUMANO: Humano`.
 
 ### 3. «Acepto cerrar»
 
 Lanzar `factory/cerrar.sh N` (sirve desde el worktree: el script va solo a la carpeta principal).
 
-- **0**: el script ya ha cerrado el issue, movido la tarjeta a Hecho y borrado el worktree. No se hace nada más (el worktree ya no existe): terminar con `HUMANO: Cerrado`.
+- **0**: el script ya ha cerrado el issue, lo ha pasado a Hecho y ha borrado el worktree. No se hace nada más (el worktree ya no existe): terminar con `HUMANO: Cerrado`.
   - Como el script borra el directorio en el que corre la sesión, Bash puede decir `Exit code 1` con `pwd: ... getcwd ...` aunque el script haya ido bien: ese error es de la sesión, no del script. **Lo que vale es la última línea del script**: si es `Issue N cerrado: <SHA> <mensaje>`, ha ido bien.
-- **3, conflicto** al traer la rama de desarrollo: comentar una **ronda nueva** de tipo `conflictos`, con el formato de «Los comentarios de Humano»: la primera línea `<!-- factory -->`, la segunda `<!-- factory:humano:conflictos:N:<SHA> -->` con el SHA completo de `git rev-parse HEAD`, el título `### Conflicto: falta tu ayuda` y `@<dueño>, al cerrar, traer <rama> a issue-N da conflictos. Esto no se puede responder desde GitHub: hay que resolverlo con Claude, en el worktree del issue`, con la orden `/do-factory-conflictos N`. Mover la tarjeta a Humano y terminar con `HUMANO: Humano`.
-- **4, red de seguridad**: comentar con el formato «La verificación» de `factory/formatos.md` (`### Verificación`, **Rama**: `<rama>` con el squash de issue-N, en `<SHA corto de HEAD>`, **Resultado**: falla, y en **Salida** las últimas líneas de `.factory/issue-N/verificar.log` de la **carpeta principal**). Mover la tarjeta a **Pendiente** y terminar con `HUMANO: Pendiente`: la vuelta siguiente irá a Depurando con esa salida y, cuando vuelva a estar terminado, habrá una ronda de cierre nueva.
-- **1**: comentar el motivo (lo que ha escrito el script), mover la tarjeta a Humano y terminar con `HUMANO: Humano`.
+- **3, conflicto** al traer la rama de desarrollo: abrir una **ronda nueva** de tipo `conflictos` (formato en «Los comentarios de Humano»). El texto, en un fichero de `.factory/issue-N/`: `al cerrar, traer <rama> a issue-N da conflictos. Esto no se puede responder desde GitHub: hay que resolverlo con Claude, en el worktree del issue`, con la orden `/do-factory-conflictos N`. Se publica con `factory/lib/issue_manager.sh abrir-ronda N conflictos <SHA> "Conflicto: falta tu ayuda" --fichero <fichero>`, con el SHA completo de `git rev-parse HEAD`: pone las marcas, el título y la mención a la persona, y pasa el issue a Humano. Terminar con `HUMANO: Humano`.
+- **4, red de seguridad**: comentar con el formato «La verificación» de `factory/formatos.md` (`### Verificación`, **Rama**: `<rama>` con el squash de issue-N, en `<SHA corto de HEAD>`, **Resultado**: falla, y en **Salida** las últimas líneas de `.factory/issue-N/verificar.log` de la **carpeta principal**). Pasar el issue a **Pendiente** (`factory/lib/issue_manager.sh mover N Pendiente`) y terminar con `HUMANO: Pendiente`: la vuelta siguiente irá a Depurando con esa salida y, cuando vuelva a estar terminado, habrá una ronda de cierre nueva.
+- **1**: comentar el motivo (lo que ha escrito el script), pasar el issue a Humano (`factory/lib/issue_manager.sh mover N Humano`) y terminar con `HUMANO: Humano`.
 
 ### 4. «Que la fábrica siga»
 
@@ -85,5 +85,5 @@ Si la persona prefiere que la fábrica siga trabajando:
 
 1. En el worktree del issue, apuntar lo que falta en la carpeta del issue: un cambio `[ ]` en `cambios-plan.md` (si es de un plan, con `· Aprobado por la persona` si toca `prd.md`) o una nota en `notas.md` (si es de código). Formatos en `factory/formatos.md`.
 2. Commit `[Humano] Revisión: <resumen>` y `git push origin issue-N`.
-3. `factory/tablero.sh --mover N Pendiente`. El worktree se queda: lo usa también el bucle.
-4. Comentar en el issue, con la marca `<!-- factory -->` y después del push, qué se ha pedido y el SHA del commit sin comillas invertidas. `do-factory-siguiente-fase` lo leerá en la vuelta siguiente.
+3. `factory/lib/issue_manager.sh mover N Pendiente`. El worktree se queda: lo usa también el bucle.
+4. Comentar en el issue (`factory/lib/issue_manager.sh comentar N --fichero <fichero>`), después del push, qué se ha pedido y el SHA del commit sin comillas invertidas. `do-factory-siguiente-fase` lo leerá en la vuelta siguiente.

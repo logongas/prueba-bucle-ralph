@@ -51,9 +51,9 @@ La vuelta no ha terminado hasta hacer estos pasos, en este orden. Sin ellos, la 
    git push origin issue-N
    git log --format='%h %s' <primer commit de la vuelta>^..HEAD
    ```
-3. **El informe en el issue**, después del push: escribirlo en un fichero temporal con el formato de `factory/formatos.md`, «Los comentarios en el issue» (primera línea `<!-- factory -->`, y los SHA de los commits de la vuelta sin comillas invertidas, para que GitHub los enlace), y publicarlo:
+3. **El informe en el issue**, después del push: escribirlo en un fichero temporal con el formato de `factory/formatos.md`, «Los comentarios en el issue» (con los SHA de los commits de la vuelta sin comillas invertidas, para que GitHub los enlace; sin la marca de la fábrica, que la pone `issue_manager.sh`), y publicarlo:
    ```bash
-   gh issue comment N --body-file /tmp/informe.md
+   factory/lib/issue_manager.sh comentar N --fichero /tmp/informe.md
    ```
 
 Escribir el informe solo en la respuesta no vale: lo que lee la fábrica es el comentario del issue.

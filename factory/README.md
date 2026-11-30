@@ -12,10 +12,10 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 | `cerrar.sh N [--verificar \| --descartar]` | Cierra un issue revisado: trae la rama de desarrollo, hace el `git merge --squash` (con la copia de la telemetría), pasa la red de seguridad **antes del push**, sube, cierra el issue con las tablas de telemetría y borra su rama y su worktree. Sale con 3 si hay conflicto y con 4 si falla la red de seguridad. Con `--descartar`, lo cierra sin fusionar («not planned») y conserva la rama remota. Lo lanzan `/do-factory-cerrar` y `/do-factory-dudas` |
 | `telemetria.sh N [CARPETA]` | El bloque de telemetría del comentario «Cerrado»: tablas por sesión y por fase, con totales (ver [Telemetría](#telemetría)) |
 | `planes-desfasados.sh <carpeta>` | Qué planes de un issue están desfasados respecto a su source (`revisado-contra`) |
-| `tablero.sh` | Crea, comprueba y mueve tarjetas del tablero (ver [Tablero](#tablero)) |
+| `tablero.sh` | Crea o comprueba lo que la fábrica necesita en GitHub: el tablero y las etiquetas (ver [Tablero](#tablero)) |
 | `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
 
-Lo que hablan con GitHub y con sbx lo hacen a través de las herramientas de [`util/`](#herramientas-de-util), y lo que comparten entre ellos está en [`lib/`](#funciones-comunes-de-lib). Todos tienen la misma forma: ver [Cómo están escritos los scripts](#cómo-están-escritos-los-scripts).
+Todo lo del issue (su estado, sus comentarios, las rondas de Humano, cerrarlo) pasa por [`lib/issue_manager.sh`](#el-issue-libissue_managersh), y el tablero lo crea [`lib/kanban_manager.sh`](#lib-y-sus-capas). Por debajo, lo que hablan con GitHub y con sbx lo hacen las herramientas de [`util/`](#herramientas-de-util). Todos tienen la misma forma: ver [Cómo están escritos los scripts](#cómo-están-escritos-los-scripts).
 
 Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`fase-planeando`, `fase-implementando`, `fase-creando-tests`, `fase-depurando`) y `fusionar` (resuelve los conflictos de traer la rama de desarrollo, o los deja para la persona). La persona lanza, en la fase Humano: `dudas` (responder lo que la fábrica no puede decidir), `conflictos` (resolver los conflictos que la fábrica no ha sabido resolver) y `cerrar` (fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo). Los tres los lanza también el bucle con `--respuestas`, cuando la persona ha respondido desde GitHub (ver [Humano: responder desde GitHub](#humano-responder-desde-github)).
 
@@ -88,13 +88,14 @@ El agente del sandbox lleva un token propio, limitado a este repositorio: con é
 factory/tablero.sh --comprobar
 sbx --no-input create --clone --name prueba -t <factory.plantilla> --pull never claude .
 sbx exec prueba gh issue view 1 --json title          # lee issues con el token
+sbx exec prueba factory/lib/issue_manager.sh leer 1   # y la fábrica también (sin node ni configuración)
 sbx exec prueba claude -p "Responde OK" --model haiku  # Claude tiene sesión
 sbx rm --force prueba
 ```
 
 ### 9. Los issues
 
-Cada issue lleva en su cuerpo una sección `## Planes` con los planes que necesita, en orden (por ejemplo `spec.md` y `tareas.md`). La persona pone **Agent-ready** en **Yes** en el tablero cuando el issue está listo para que lo coja la fábrica. La fábrica solo coge issues cuyo **autor tiene permiso de escritura** en el repositorio (`write` o `admin`): en un repositorio público cualquiera puede abrir un issue y editar su cuerpo después de que se apruebe. Para trabajar la idea de alguien de fuera, la persona abre un issue propio con ese contenido.
+Los issues abiertos entran solos en el tablero, en **Pendiente**, en la vuelta siguiente del bucle. Cada issue lleva en su cuerpo una sección `## Planes` con los planes que necesita, en orden (por ejemplo `spec.md` y `tareas.md`). La persona le pone la etiqueta **`agent-ready`** cuando el issue está listo para que lo coja la fábrica; si se la quita, la fábrica deja de cogerlo. Solo pueden poner etiquetas las cuentas con permiso `triage` o más. La fábrica solo coge issues cuyo **autor tiene permiso de escritura** en el repositorio (`write` o `admin`): en un repositorio público cualquiera puede abrir un issue y editar su cuerpo después de que se apruebe. Para trabajar la idea de alguien de fuera, la persona abre un issue propio con ese contenido.
 
 ## Claves de `agents.config.js` que lee
 
@@ -115,18 +116,36 @@ La fábrica no toca la rama principal del repositorio (`master`): trabaja solo c
 ## Tablero
 
 ```bash
-factory/tablero.sh                    # crea o completa el tablero
-factory/tablero.sh --comprobar        # no crea nada: dice si está bien (lo usa factory.sh al arrancar)
-factory/tablero.sh --columna N        # la columna del issue N ("" si no está en el tablero)
-factory/tablero.sh --mover N COLUMNA  # pone el issue N en esa columna (lo añade si no está)
+factory/tablero.sh                    # crea o completa el tablero y las etiquetas
+factory/tablero.sh --comprobar        # no crea nada: dice si el tablero está bien (lo usa factory.sh al arrancar)
 ```
 
-Crea el tablero en la cuenta dueña del repositorio, con el nombre del repositorio, lo enlaza a él y guarda su número en `factory.tablero`. Es idempotente: hay que relanzarlo cuando cambian las fases.
+Es una fachada: el tablero lo hace `lib/kanban_manager.sh crear` (o `comprobar`), y las etiquetas, `lib/issue_manager.sh preparar`. Crea el tablero en la cuenta dueña del repositorio, con el nombre del repositorio, lo enlaza a él y guarda su número en `factory.tablero`. Es idempotente: hay que relanzarlo cuando cambian las fases. Para mover un issue o leer su estado está `lib/issue_manager.sh` (`mover N ESTADO`, `estado N`).
 
-- **Columnas**: las opciones del campo `Status` de serie del proyecto, que son Pendiente, una por fase, Hecho, Humano y Respondido. Las tarjetas las mueve la fábrica, salvo de Humano a **Respondido**, que lo hace la persona cuando ha respondido en el issue. `--comprobar` exige todas. Al cambiar las opciones se borran las de serie (Todo, In Progress, Done), y GitHub desactiva las automatizaciones que las usaban. No es un campo `Fase` propio porque la API de GitHub solo crea vistas de tablero agrupadas por `Status`, y `Status` no se puede renombrar.
+- **Columnas**: las opciones del campo `Status` de serie del proyecto, una por estado de la fábrica (`lista_estados`, en `lib/comun.sh`): Pendiente, una por fase, Hecho, Humano y Respondido. Las tarjetas las mueve la fábrica, salvo de Humano a **Respondido**, que lo hace la persona cuando ha respondido en el issue. `--comprobar` exige todas. Al cambiar las opciones se borran las de serie (Todo, In Progress, Done), y GitHub desactiva las automatizaciones que las usaban. No es un campo `Fase` propio porque la API de GitHub solo crea vistas de tablero agrupadas por `Status`, y `Status` no se puede renombrar.
 - **Opciones que sobran** (una fase quitada de la configuración): se borran solo si ninguna tarjeta las usa; si no, se quedan al final. Las que siguen conservan su id, así que las tarjetas no pierden la columna.
-- **Agent-ready**: campo de selección única con Yes y No. Lo cambia solo la persona.
-- **Vista `Kanban`**: de tablero, agrupada por `Status`. La vista de tabla "View 1" que trae todo proyecto se deja; para borrarla está la función `borrar_vista_por_defecto` del script, que no llama nadie.
+- **Vista `Kanban`**: de tablero, agrupada por `Status`. La vista de tabla "View 1" que trae todo proyecto se deja; para borrarla está la función `borrar_vista_por_defecto` de `lib/kanban_manager.sh`, que no llama nadie.
+- **Etiquetas** `agent-ready` y `agente trabajando`: no son del tablero, son del repositorio, pero las crea también este script (y el bucle al arrancar). `agent-ready` la pone y la quita solo la persona; `agente trabajando`, el bucle.
+- **La sincronización del proyecto con el issue status** de GitHub (en los ajustes del proyecto) se deja **apagada**: solo actúa si las columnas se llaman como los status, y las automatizaciones moverían tarjetas sin que la fábrica lo sepa.
+
+## El issue status
+
+GitHub enseña en la cabecera de cada issue su **issue status** (Backlog, Todo, In progress, In review, Done, Not planned, Duplicate). La fábrica lo pone como reflejo de su estado:
+
+| Estado de la fábrica | Issue status |
+| --- | --- |
+| Pendiente, sin `agent-ready` | Backlog |
+| Pendiente, con `agent-ready` | Todo |
+| Una fase (Planeando, Implementando, Creando tests, Depurando) | In progress |
+| Respondido | In progress |
+| Humano (dudas, tope, conflicto o revisión final) | In review |
+| Hecho, fusionado (`cerrar.sh N`) | Done (lo pone GitHub al cerrar) |
+| Hecho, sin fusionar (`cerrar.sh N --descartar`) | Not planned (lo pone GitHub al cerrar) |
+
+- Lo pone `issue_manager.sh mover` cada vez que cambia el estado. La etiqueta `agent-ready` la pone y la quita la persona, y Respondido lo pone la persona moviendo la tarjeta: los dos los nota `issue_manager.sh sincronizar`, que el bucle lanza **al principio de cada vuelta** y que pone Backlog o Todo a los de Pendiente e In progress a los de Respondido. Solo escribe lo que ha cambiado.
+- **El tablero manda.** El status es un reflejo: si no se puede poner (la función está en *preview*), `issue_manager.sh` avisa por stderr y sigue. Si una automatización de GitHub lo cambia (asignar a alguien pasa a Todo, enlazar un PR a In review), el siguiente `mover` lo vuelve a poner bien.
+- A un issue cerrado no se le cambia: poner un status abierto lo reabriría.
+- Se escribe con la mutación GraphQL `setIssueStatus`, con los ids de `planningStatuses` del repositorio (`util/github.sh issue set-status N STATUS`).
 
 ## Humano: responder desde GitHub
 
@@ -144,9 +163,9 @@ La persona responde de una de dos formas:
 
 ### La vuelta de respuesta
 
-El bucle coge antes los issues de **Respondido** que los demás, con los mismos filtros (Agent-ready, autor con permiso de escritura, sin bloqueos). Con ellos hace una vuelta propia, que no cuenta para el tope de vueltas, no crea sandbox y no trae la rama de desarrollo:
+El bucle coge antes los issues de **Respondido** que los demás, con los mismos filtros (etiqueta `agent-ready`, autor con permiso de escritura, sin bloqueos: los candidatos de `issue_manager.sh candidatos`). Con ellos hace una vuelta propia, que no cuenta para el tope de vueltas, no crea sandbox y no trae la rama de desarrollo:
 
-1. **Recoge** las respuestas, en bash y sin interpretarlas (`recoger_respuestas`): coge el último comentario de ronda **del dueño del repositorio** y comprueba que es del issue, que su SHA es **exactamente** HEAD de `issue-N` (si alguien ha hecho commits después, la ronda ya no vale), que existe el skill `do-factory-<tipo>` y que todas las ediciones del comentario son de cuentas con `write` o `admin`. Lo escribe todo en `.factory/issue-N/respuestas.md`, con los comentarios posteriores a la ronda que son de cuentas con permiso y no son de la fábrica (los que empiezan por `<!-- factory -->` se descartan). Si algo no cuadra, el issue vuelve a Humano con un comentario que dice qué ha fallado.
+1. **Recoge** las respuestas, en bash y sin interpretarlas (`recoger_respuestas`). `issue_manager.sh respuesta N` busca la última ronda de la fábrica y comprueba que es de este issue y que todas las ediciones de su comentario son de cuentas con `write` o `admin`; da su texto y los comentarios posteriores de cuentas con permiso que no son de la fábrica. El bucle comprueba lo suyo: que el SHA de la ronda es **exactamente** HEAD de `issue-N` (si alguien ha hecho commits después, la ronda ya no vale) y que existe el skill `do-factory-<tipo>`. Lo escribe todo en `.factory/issue-N/respuestas.md`. Si algo no cuadra, el issue vuelve a Humano con un comentario que dice qué ha fallado.
 2. **Aplica** las respuestas con `claude -p "/do-factory-<tipo> --respuestas <fichero>"`, en el worktree del issue y con el modelo por defecto. El skill deja el issue igual que en modo interactivo (los mismos ficheros, commit, push, tarjeta y comentario) y termina con la línea `HUMANO: Pendiente`, `HUMANO: Humano` o `HUMANO: Cerrado`, que el bucle apunta en el log. Si falta algo (una pregunta sin casilla o con dos, «Otra» sin su comentario), comenta solo lo que falta y deja el issue en Humano con la misma ronda: la persona corrige sus casillas y vuelve a mover la tarjeta.
 
 Con «Acepto cerrar», `do-factory-cerrar` lanza `factory/cerrar.sh N`: si hay conflicto, abre una ronda de conflicto; si falla la red de seguridad, comenta la salida y devuelve el issue a Pendiente (irá a Depurando). Con «Cerrarlo sin fusionar» (una opción del tope de vueltas), `do-factory-dudas` lanza `factory/cerrar.sh N --descartar`.
@@ -159,10 +178,14 @@ La sesión que aplica las respuestas corre **en el host, sin sandbox**, así que
 
 - `Read`, `Grep`, `Glob`, y editar ficheros solo en `agents_plans/` y `.factory/` del worktree: las reglas son `Edit(/agents_plans/**)` y `Edit(/.factory/**)`, que en Claude Code valen para todas las herramientas que editan ficheros, también `Write`.
 - `git log`, `show`, `diff`, `status`, `rev-parse`, `add`, `commit` y `branch --show-current`; `git push` solo de `origin issue-N` (con o sin `-q`).
-- `gh issue view N`, `gh issue comment N --body-file ...`, `gh repo view` y `gh api` de los comentarios del issue N.
-- `factory/tablero.sh --columna N`, `--mover N Pendiente` y `--mover N Humano`; `factory/cerrar.sh N` y `factory/cerrar.sh N --descartar`.
+- De `factory/lib/issue_manager.sh`: `leer N`, `comentarios N`, `persona`, `estado N`, `mover N Pendiente`, `mover N Humano`, `comentar N --fichero ...` y `abrir-ronda N conflictos ...`. Ningún `gh`.
+- `factory/cerrar.sh N` y `factory/cerrar.sh N --descartar`.
 
-Lo demás lo deniega Claude Code, no el bucle: con `--permission-mode default` y sin nadie delante, lo que no está en la lista no se ejecuta. Eso incluye las órdenes compuestas (`cd ... &&`), tuberías, heredocs o intérpretes. Por eso los skills lanzan las órdenes sueltas y tal cual, y escriben los ficheros con Edit o Write.
+Lo demás lo deniega Claude Code, no el bucle: con `--permission-mode default` y sin nadie delante, lo que no está en la lista no se ejecuta. Eso incluye las órdenes compuestas (`cd ... &&`), tuberías, redirecciones (`< fichero`), heredocs o intérpretes. Por eso los skills lanzan las órdenes sueltas y tal cual, escriben los ficheros con Edit o Write y pasan los textos a `issue_manager.sh` con `--fichero`.
+
+`do-factory-siguiente-fase` también corre en el host con su propia lista (en `decidir_fase`): leer, buscar, `git log`/`show`/`diff`/`status`/`branch`/`add`/`commit`, editar en `agents_plans/`, `factory/planes-desfasados.sh` y, del issue, solo `issue_manager.sh leer N` y `comentarios N`.
+
+Si un skill necesita una orden nueva de `issue_manager.sh`, hay que añadirla también a estas listas.
 
 Al cerrar, `cerrar.sh` borra el worktree en el que corre la sesión: Claude Code da entonces `Exit code 1` por su propio `pwd`, aunque el script haya ido bien. Lo que vale es la última línea del script.
 
@@ -193,17 +216,57 @@ Acciones de bajo nivel que no saben nada de la fábrica (ni fases, ni Humano, ni
 
 | Herramienta | Entidades | Para qué |
 | --- | --- | --- |
-| `factory/util/github.sh` | `repo`, `issue`, `comment`, `label`, `user` | Los issues del repositorio de la carpeta actual (o de `GH_REPO`) |
+| `factory/util/github.sh` | `repo`, `issue`, `comment`, `label`, `user` | Los issues del repositorio de la carpeta actual (o de `GH_REPO`), también su issue status (`issue status`, `issue set-status`) |
 | `factory/util/kanban.sh` | `board`, `field`, `view`, `item` | Un tablero de GitHub Projects, de usuario u organización (`KANBAN_OWNER` y `KANBAN_NUMBER`). Una columna es el valor del campo `Status`: `item set REPO N Status Planeando` |
 | `factory/util/sandbox.sh` | `template`, `sandbox`, `repo` | Sandboxes de sbx con un clon del repositorio: crear, ejecutar con límite de tiempo **dentro** del sandbox, traer una rama del host y subirla |
 
 Todas siguen las mismas reglas: los datos van a stdout y los errores a stderr; las preguntas (`exists`, `is-clean`, `can-write`...) salen con 0 (sí) o 1 (no); 2 es un error de uso y cualquier otro valor, un fallo. Crear y borrar son idempotentes.
 
-## Funciones comunes de `lib/`
+## `lib/` y sus capas
 
-`lib/comun.sh` tiene lo que comparten los scripts de la fábrica y que, a diferencia de `util/`, sí sabe de la fábrica: ir a la carpeta principal (aunque se lance desde un worktree), leer `agents.config.js`, la ruta del worktree de un issue, el push sin las líneas `remote:`, los envoltorios de las herramientas de `util/`, las tarjetas del tablero, la carpeta de planes de un issue (`carpeta_issue`, `slug`) y lo que comparten el bucle y `cerrar.sh` para la telemetría (`siguiente_vuelta`, `anadir_linea`, `apuntar_red`). Se carga con `source` y al cargarse no hace nada: solo define funciones.
+```
+factory.sh   cerrar.sh   tablero.sh   skills (host y sandbox)
+      \          |          |           /
+   lib/issue_manager.sh        lib/kanban_manager.sh      (saben de la fábrica)
+      |               \              /
+ util/github.sh        util/kanban.sh                     (no saben de la fábrica)
+```
 
-Para decidir dónde va una función: si te la llevarías a otro proyecto, va a `util/` como herramienta ejecutable; si sabe de la fábrica y la usan dos scripts o más, va a `lib/`; si solo la usa un script, se queda en él.
+- **`lib/issue_manager.sh`**: todo lo del issue, en el idioma de la fábrica (ver [abajo](#el-issue-libissue_managersh)).
+- **`lib/kanban_manager.sh crear | comprobar`**: crea o comprueba el tablero (columnas, vista `Kanban`, enlace al repositorio). No sabe nada de issues.
+- **`lib/comun.sh`**: lo que comparten los scripts y los dos managers, y que, a diferencia de `util/`, sí sabe de la fábrica: ir a la carpeta principal (aunque se lance desde un worktree), leer `agents.config.js`, la lista de estados de un issue (`lista_estados`), la ruta del worktree de un issue, el push sin las líneas `remote:`, los envoltorios `github`, `sandbox` e `issue` (este, de `issue_manager.sh`), la carpeta de planes de un issue (`carpeta_issue`, `slug`) y lo que comparten el bucle y `cerrar.sh` para la telemetría (`siguiente_vuelta`, `anadir_linea`, `apuntar_red`). Se carga con `source` y al cargarse no hace nada: solo define funciones.
+
+Para decidir dónde va una función: si te la llevarías a otro proyecto, va a `util/` como herramienta ejecutable; si es del issue, va a `issue_manager.sh`; si sabe de la fábrica y la usan dos scripts o más, va a `lib/comun.sh`; si solo la usa un script, se queda en él.
+
+### El issue: `lib/issue_manager.sh`
+
+`factory/lib/issue_manager.sh <orden> [argumentos] [--dry-run]`; sin orden, la ayuda. Habla de **estados** (Pendiente, una fase, Humano, Respondido, Hecho), nunca de columnas, etiquetas, marcas ni status de GitHub.
+
+| Orden | Qué hace | Quién la usa |
+| --- | --- | --- |
+| `preparar` | Crea o actualiza las etiquetas `agent-ready` y `agente trabajando` | `tablero.sh`, el bucle al arrancar |
+| `sincronizar` | Los issues abiertos sin estado pasan a Pendiente; los de Pendiente y Respondido reciben su issue status | el bucle, en cada vuelta |
+| `candidatos` | `N ESTADO` por issue que puede coger la fábrica: abierto, con `agent-ready`, autor con permiso de escritura y sin bloqueos, del más antiguo al más nuevo. Por stderr, los que salta | el bucle |
+| `estados` | `N ESTADO` por issue que tiene estado | el bucle (limpieza de sandboxes) |
+| `estado N` | Su estado; Pendiente si no tiene | el bucle, `dudas`, `cerrar`, `conflictos` |
+| `mover N ESTADO` | Le pone el estado y su issue status | el bucle, `dudas`, `cerrar`, `conflictos` |
+| `abierto N`, `titulo N` | Si está abierto (0/1) y su título | el bucle, `cerrar.sh`, `lib/comun.sh` |
+| `leer N` | Título y cuerpo (de cualquier issue) | todos los skills |
+| `comentarios N` | Los comentarios de la fábrica, sin marcas | todos los skills |
+| `comentar N` | Publica un comentario de la fábrica (le pone la marca) | el bucle y todos los skills |
+| `persona` | La cuenta a la que se menciona | los skills del host |
+| `abrir-ronda N TIPO SHA TÍTULO` | Publica una ronda de Humano (marcas, título y mención) y pasa el issue a Humano | el bucle, `cerrar` |
+| `respuesta N` | La ronda vigente y lo respondido después, en JSON, si vale; si no, el motivo y sale con 1 | el bucle (vuelta de respuesta) |
+| `ultimo N TÍTULO [--desde FECHA]`, `editar ID` | El último comentario de la fábrica con ese título, y cambiar su texto | el bucle (telemetría de «Cerrado») |
+| `trabajando N [--ver]`, `libre N`, `liberar-todos` | Marcar, consultar y quitar que un agente está trabajando en el issue | el bucle, `dudas`, `conflictos` |
+| `cerrar N [--descartar]` | Lo cierra con un comentario de la fábrica, como completado o no planificado, y lo pasa a Hecho | `cerrar.sh` |
+
+- **Los textos** se leen de stdin o de `--fichero F` (los skills usan `--fichero`: su lista de permisos no deja redirecciones). Llegan y salen **sin marcas**: las pone y las quita él.
+- **Funciona en el host y en el sandbox.** `leer`, `comentarios`, `comentar` y `persona` solo usan `gh`, `jq` y el repositorio de la carpeta actual: ni node, ni `agents.config.js`, ni permiso de proyecto, que el sandbox no tiene. Las órdenes del estado leen la configuración: solo en el host.
+- **`--dry-run`**: las órdenes que escriben no tocan nada y dicen por stderr lo que harían (`dry-run: el issue 12 pasaría a Humano (tablero: Humano; issue status: In review)`). Las que leen lo aceptan y lo ignoran. El bucle se lo pasa en `--dry-run`.
+- Sale con 0 si va bien (o «sí»), 1 «no» o «no vale», 2 uso incorrecto y 3 error.
+
+**Decisión: todo lo del issue pasa por `issue_manager.sh`.** *Contexto*: el estado de un issue está repartido en GitHub (columna del tablero, etiquetas, issue status, marcas en los comentarios), y cambiar cómo se guarda una cosa (Agent-ready, de campo del proyecto a etiqueta) obligaba a tocar el bucle, los scripts y los skills. *Decisión*: los scripts y los skills preguntan y cambian el estado del issue, leen y escriben comentarios y recogen las respuestas solo con `factory/lib/issue_manager.sh`, en términos de la fábrica; solo él usa `util/github.sh` y `util/kanban.sh` para issues. Es un ejecutable con órdenes, y no una biblioteca para `source`, porque los skills sin nadie delante solo pueden lanzar órdenes literales de su lista de permisos. *Consecuencias*: un cambio de almacenamiento solo toca `issue_manager.sh`; una orden nueva que usen los skills hay que añadirla también a las listas de permisos de `factory.sh`.
 
 ## Cómo están escritos los scripts
 

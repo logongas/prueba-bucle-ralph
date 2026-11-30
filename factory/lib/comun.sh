@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Lo común a los scripts de la fábrica. A diferencia de las herramientas de util/,
 # esto sí sabe de la fábrica: la carpeta principal, agents.config.js, la ruta de
-# los worktrees y el tablero. Se carga con source:
+# los worktrees y la lista de estados de un issue. Se carga con source:
 #
 #   source "$(dirname "$0")/lib/comun.sh"
 #
@@ -12,7 +12,7 @@
 # después de cargarlas:
 #   PRINCIPAL, UTIL             ir_a_principal
 #   CONFIG, RAMA, PLANTILLA     cargar_config (CONFIG es agents.config.js en JSON)
-#   TABLERO                     cargar_config (puede estar vacío: lo crea tablero.sh)
+#   TABLERO                     cargar_config (puede estar vacío: lo crea kanban_manager.sh)
 #   DUENO, REPO                 cargar_repo (REPO es "dueño/nombre")
 
 # --- Parar ---------------------------------------------------------------------
@@ -23,8 +23,8 @@ falla() { echo "ERROR: $*" >&2; exit 1; }
 
 # --- Rutas ---------------------------------------------------------------------
 # Va a la carpeta principal del repositorio (la del primer worktree), aunque el
-# script se lance desde el worktree de un issue: la configuración, los logs y el
-# tablero son siempre los de la carpeta principal.
+# script se lance desde el worktree de un issue: la configuración y los logs son
+# siempre los de la carpeta principal.
 ir_a_principal() {
   local raiz
   raiz="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)" \
@@ -46,6 +46,7 @@ config_json() {
 
 # Carga agents.config.js. Para si no se puede leer o le falta factory.rama o
 # factory.plantilla.
+# shellcheck disable=SC2034  # TABLERO lo usan los scripts que cargan este fichero
 cargar_config() {
   CONFIG="$(config_json)" || falla "no se puede leer agents.config.js"
   RAMA="$(config_de .factory.rama)"
@@ -60,6 +61,7 @@ cargar_config() {
 config_de() { jq -r "$1 // empty" <<<"$CONFIG"; }
 
 # El dueño y el repositorio de GitHub de la carpeta actual.
+# shellcheck disable=SC2034  # REPO lo usan los scripts que cargan este fichero
 cargar_repo() {
   DUENO="$(github repo owner)" || falla "no se puede leer el repositorio de GitHub"
   REPO="$DUENO/$(github repo name)" || falla "no se puede leer el repositorio de GitHub"
@@ -81,7 +83,7 @@ carpeta_issue() {
   for d in "$wt"/agents_plans/"$N"-*/; do
     [[ -d "$d" ]] && { d="${d%/}"; echo "agents_plans/${d##*/}"; return 0; }
   done
-  t="$(github issue title "$N")" || return 1
+  t="$(issue titulo "$N")" || return 1
   s="$(slug "$t")" || return 1
   [[ -n "$s" ]] || return 1
   echo "agents_plans/$N-$s"
@@ -148,22 +150,19 @@ apuntar_red() {
   anadir_linea "$1" "$linea"
 }
 
-# --- Las herramientas de util/ ----------------------------------------------------
+# --- Los estados de un issue ----------------------------------------------------
+# Pendiente, una por fase de factory.fases, Hecho, Humano y Respondido, en este
+# orden: son las columnas del tablero (kanban_manager.sh) y los estados que
+# entiende issue_manager.sh. Necesita cargar_config.
+lista_estados() {
+  echo Pendiente
+  config_de '.factory.fases[]'
+  printf '%s\n' Hecho Humano Respondido
+}
+
+# --- Las herramientas de util/ y el issue -------------------------------------------
 github() { "$UTIL/github.sh" "$@"; }
 sandbox() { "$UTIL/sandbox.sh" "$@"; }
-kanban() { KANBAN_OWNER="$DUENO" KANBAN_NUMBER="$TABLERO" "$UTIL/kanban.sh" "$@"; }
-
-# --- El tablero -------------------------------------------------------------------
-# Una línea JSON por issue del tablero: {"numero":N,"columna":"...","agent_ready":"..."}
-tarjetas() {
-  kanban item ls "$REPO" Status Agent-ready \
-    | jq -c '{numero: .number, columna: .fields.Status, agent_ready: .fields["Agent-ready"]}'
-}
-
-# anadir_tarjeta N: pone el issue N en el tablero, en Pendiente y con Agent-ready
-# a No (lo pone en Yes la persona). No mira si ya estaba.
-anadir_tarjeta() {
-  kanban item add "$REPO" "$1" >/dev/null
-  kanban item set "$REPO" "$1" Status Pendiente
-  kanban item set "$REPO" "$1" Agent-ready No
-}
+# Todo lo del issue (estado, comentarios, rondas, etiquetas, cerrar) pasa por aquí:
+# ver lib/issue_manager.sh.
+issue() { "$PRINCIPAL/factory/lib/issue_manager.sh" "$@"; }

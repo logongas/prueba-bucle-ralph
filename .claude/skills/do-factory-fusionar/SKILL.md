@@ -15,7 +15,7 @@ Lee `factory/formatos.md` y, de `factory/contrato.md`, «Al empezar, leer». `N`
 
 - Ficheros en conflicto: `git diff --name-only --diff-filter=U`.
 - **Nuestro lado** (la rama del issue): la intención del issue y de sus planes, y `git log origin/<rama>..HEAD -- <fichero>`.
-- **El otro lado** (lo que trae la rama de desarrollo): `git log HEAD..origin/<rama> -- <fichero>`. Los commits de la rama de desarrollo son `feat(#M): <título>` de otros issues: leer ese issue (`gh issue view M --json title,body`) para saber qué quería.
+- **El otro lado** (lo que trae la rama de desarrollo): `git log HEAD..origin/<rama> -- <fichero>`. Los commits de la rama de desarrollo son `feat(#M): <título>` de otros issues: leer ese issue (`factory/lib/issue_manager.sh leer M`) para saber qué quería.
 - Cada conflicto con `git diff <fichero>`: las marcas `<<<<<<<`, `=======` y `>>>>>>>`.
 
 ## 2. Resolver o cancelar
@@ -38,6 +38,6 @@ Si se resuelve:
 
 1. **`notas.md`**: qué chocaba, cómo se resolvió o por qué se canceló.
 2. Si se resolvió: commit de `notas.md` (`[Fusionando] notas`) y **push** (`git push origin issue-N`). Si se canceló: commit de `notas.md` sobre la rama tal como estaba antes del merge, y push.
-3. **El informe en el issue**, después del push, con el formato de `factory/formatos.md` y la fase `Fusionando`. En **Ha surgido**: `conflicto resuelto: <ficheros>` o `conflicto sin resolver: <ficheros y por qué>`.
+3. **El informe en el issue**, después del push, con el formato de `factory/formatos.md` y la fase `Fusionando`. En **Ha surgido**: `conflicto resuelto: <ficheros>` o `conflicto sin resolver: <ficheros y por qué>`. Se escribe en un fichero temporal y se publica con `factory/lib/issue_manager.sh comentar N --fichero <fichero>`.
 
 Lo que haya pasado no se dice con ninguna línea especial: el bucle lo mira en git. Da el conflicto por resuelto si no queda un merge a medias y la rama de desarrollo está dentro de la del issue; si no, cancela lo que quede, pasa el issue a Humano y la persona lo resuelve con `/do-factory-conflictos N`. Por eso, si no se resuelve, el merge se cancela siempre: no se deja a medias.
