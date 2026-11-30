@@ -55,6 +55,8 @@ Preguntar con `AskUserQuestion`, diciendo que fusionar y cerrar no se deshace f�
 
 ## Modo respuestas
 
+**Permisos**: esta sesión corre con una lista cerrada (`aplicar_respuestas` en `factory/factory.sh`) y lo que no está en ella se deniega. Leer con Read, Grep y Glob; crear y cambiar ficheros con Edit y Write, nunca con `sed`, `cat >` ni redirecciones; en Bash, **una sola orden por llamada**, tal cual la da este skill (`git ...`, `factory/lib/issue_manager.sh ...`, `factory/cerrar.sh ...`): sin `;`, `&&`, `|`, `cd`, bucles ni `$(...)`, y el mensaje del commit con `-m`.
+
 ### 1. Leer el fichero
 
 - Su cabecera da el `tipo` (tiene que ser `cerrar`), el `issue`, la `carpeta`, el `sha` y la `url` del comentario de la ronda. El bucle ya ha comprobado la ronda (el SHA es HEAD, las ediciones son de cuentas con permiso), y en el fichero solo están los comentarios de cuentas con permiso de escritura.

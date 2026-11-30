@@ -28,6 +28,8 @@ Todo lo del issue en GitHub (leer, comentar, su estado, abrir una ronda) se hace
 
 **Modo respuestas:**
 
+**Permisos**: esta sesión corre con una lista cerrada (`aplicar_respuestas` en `factory/factory.sh`) y lo que no está en ella se deniega. Leer con Read, Grep y Glob; crear y cambiar ficheros con Edit y Write, nunca con `sed`, `cat >` ni redirecciones; en Bash, **una sola orden por llamada**, tal cual la da este skill (`git ...`, `factory/lib/issue_manager.sh ...`, `factory/cerrar.sh ...`): sin `;`, `&&`, `|`, `cd`, bucles ni `$(...)`, y el mensaje del commit con `-m`.
+
 - Leer el fichero entero. Su cabecera da el `tipo` (tiene que ser `dudas`), el `issue`, la `carpeta`, el `sha` y la `url` del comentario de la ronda. El bucle ya ha comprobado la ronda (el SHA es HEAD, las ediciones son de cuentas con permiso), y en el fichero solo están los comentarios de cuentas con permiso de escritura.
 - Si el tipo no es `dudas` o se está en otra rama que `issue-N`, no tocar nada y terminar sin la línea `HUMANO:` (el bucle se para).
 

@@ -55,6 +55,8 @@ Si algo falla, decir qué y seguir con el punto 3. Si todo está bien, saltar al
 
 `/do-factory-conflictos --respuestas <fichero>`, en el worktree del issue, sin nadie delante: **no se pregunta nada ni se toca la rama**.
 
+**Permisos**: esta sesión corre con una lista cerrada (`aplicar_respuestas` en `factory/factory.sh`) y lo que no está en ella se deniega. Leer con Read, Grep y Glob; crear y cambiar ficheros con Edit y Write, nunca con `sed`, `cat >` ni redirecciones; en Bash, **una sola orden por llamada**, tal cual la da este skill (`git ...`, `factory/lib/issue_manager.sh ...`, `factory/cerrar.sh ...`): sin `;`, `&&`, `|`, `cd`, bucles ni `$(...)`, y el mensaje del commit con `-m`.
+
 1. Leer la cabecera del fichero (`tipo`, `issue`, `url` del comentario de la ronda). Si el tipo no es `conflictos`, no tocar nada y terminar sin la línea `HUMANO:` (el bucle se para).
 2. Comentar en el issue con `comentar` (no con `abrir-ronda`: la ronda sigue siendo la misma). El cuerpo, en un fichero de `.factory/issue-N/` del worktree, y `factory/lib/issue_manager.sh comentar N --fichero <fichero>`:
    ~~~markdown
