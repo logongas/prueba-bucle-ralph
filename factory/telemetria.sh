@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# El bloque de telemetría del comentario «Cerrado» de un issue: dos tablas (por
-# sesión y por fase) con totales, hechas con .factory/issue-N/telemetria.jsonl.
+# El bloque de telemetría del comentario «Cerrado» de un issue: tres tablas (por
+# sesión y por fase, con totales, y por modelo), hechas con .factory/issue-N/telemetria.jsonl.
 # Lo usan cerrar.sh, al publicar «Cerrado», y el bucle, al completarlo con la
 # sesión de respuesta que ha cerrado. El uso, en ayuda() (al final) o con --help.
 # Formato de la línea y del bloque: factory/formatos.md, «Telemetría».
@@ -69,8 +69,15 @@ def sin_dentro: map(select(dentro | not));
 
 [inputs | fromjson? | objects] | sort_by(.inicio_ms) as $todas
 | ($todas | map(.fase // "—") | reduce .[] as $f ([]; if any(.[]; . == $f) then . else . + [$f] end)) as $fases
-| ([$todas[] | (.modelos // {}) | objects | to_entries[] | {k: .key, c: (.value.coste_usd? // 0)}]
-   | group_by(.k) | map({k: .[0].k, c: (map(.c | numbers) | add // 0)}) | sort_by(-.c)) as $modelos
+# Por modelo: tokens y coste de todas sus apariciones (subagentes incluidos); la
+# duración, la de las sesiones en las que es el modelo principal
+| ([$todas[] | (if dentro then null else .duracion_ms end) as $d | modelo as $principal
+    | (.modelos // {}) | objects | to_entries[] | select(.value | type == "object")
+    | .value + {k: .key, d: (if (.key | sin_prefijo) == $principal then $d else null end)}]
+   | group_by(.k)
+   | map({k: .[0].k, d: suma(.d), e: suma(.entrada), s: suma(.salida), cl: suma(.cache_leida),
+          ce: suma(.cache_escrita), c: suma(.coste_usd)})
+   | sort_by(-(.c // 0))) as $modelos
 | ("<!-- factory:telemetria -->\n#### Telemetría por sesión\n\n"
    + "| Vuelta | Fecha | Fase | Sesión | Modelo | Duración | Turnos | Entrada | Salida | Caché leída | Caché escrita | Coste* |\n"
    + "| ---: | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |") as $cabecera
@@ -85,7 +92,14 @@ def sin_dentro: map(select(dentro | not));
       | "| \($f) | \($l | map(.vuelta) | unique | length) | \($l | length) | \($l | sin_dentro | suma(.duracion_ms) | dur) | \($l | suma(tok("entrada")) | num) | \($l | suma(tok("salida")) | num) | \($l | suma(.coste_usd) | coste) |"),
     "| **Total** | **\($todas | map(.vuelta) | unique | length)** | **\($todas | length)** | \($todas | sin_dentro | suma(.duracion_ms) | dur | negrita) | \($todas | suma(tok("entrada")) | num | negrita) | \($todas | suma(tok("salida")) | num | negrita) | \($todas | suma(.coste_usd) | coste | negrita) |",
     "",
-    (if ($modelos | length) > 0 then "Por modelo: " + ($modelos | map("\(.k | sin_prefijo) \(.c | coste)") | join(" · ")), "" else empty end),
+    (if ($modelos | length) > 0 then
+      "#### Telemetría por modelo",
+      "",
+      "| Modelo | Duración | Entrada | Salida | Caché leída | Caché escrita | Coste* |",
+      "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+      ($modelos[] | "| \(.k | sin_prefijo) | \(.d | dur) | \(.e | num) | \(.s | num) | \(.cl | num) | \(.ce | num) | \(.c | coste) |"),
+      ""
+    else empty end),
     "\\* Coste estimado con el precio de lista de la API; no es lo que se paga con suscripción."
   ] | join("\n")) as $pie
 | [$todas[] | fila] as $filas
@@ -114,7 +128,7 @@ Uso: factory/telemetria.sh N [CARPETA]
 
 Escribe en Markdown el bloque de telemetría del issue N para su comentario
 «Cerrado»: la marca <!-- factory:telemetria -->, una tabla por sesión y otra por
-fase, con totales, el coste por modelo y el aviso de que el coste es estimado.
+fase, con totales, otra por modelo y el aviso de que el coste es estimado.
 Lo lee de .factory/issue-N/telemetria.jsonl, en la carpeta principal.
 
   CARPETA   la carpeta de planes del issue (agents_plans/N-slug); solo se usa en
