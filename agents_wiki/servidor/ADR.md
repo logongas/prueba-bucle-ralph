@@ -1,6 +1,6 @@
 ---
 type: decision
-description: "Decisiones del servidor Spring Boot: endpoint de vida, CORS, IDs, 201 Created, campos en castellano y validación con 400 y Problem Details"
+description: "Decisiones del servidor Spring Boot: endpoint de vida, CORS por controlador, IDs, códigos de respuesta de la API, campos en castellano, validación con 400 y Problem Details, y reglas de arquitectura con ArchUnit como tests JUnit normales sobre capas reconocidas por el estereotipo de Spring"
 tags: []
 ---
 
@@ -97,3 +97,23 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 **Alternativas descartadas:** 200 con la tarea borrada: añade un cuerpo que el cliente no necesita si ya tiene la tarea en memoria local.
 
 **Consecuencias:** `TareasController`, los tests de API y el cliente Angular esperan 204 en la respuesta al `DELETE`. `borrarTarea` en `TareasService` devuelve `Optional<Tarea>`: vacío si no existía.
+
+## ADR-10 · Las reglas de arquitectura son tests JUnit 5 normales con el núcleo de ArchUnit, no `archunit-junit5` con `@ArchTest`
+
+**Contexto:** el servidor comprueba reglas de arquitectura con ArchUnit en `servidor/src/test/java/com/example/servidor/ArquitecturaTest.java`. ArchUnit ofrece dos formas de escribirlas: su motor de JUnit 5 (`archunit-junit5`, con `@AnalyzeClasses` y campos `@ArchTest`) o el núcleo (`archunit`) con un `ClassFileImporter` y métodos `@Test` corrientes que llaman a `regla.check(clases)`. Con el Surefire 3.5.3 y la JUnit Platform 1.11.4 que gestiona Spring Boot 3.4.5, la primera forma (probada con ArchUnit 1.4.1 y 1.5.1) ejecuta la clase con `Tests run: 0`: el build queda verde sin evaluar ninguna regla, incluso con una que debe fallar. La causa no se ha confirmado. La segunda forma ejecuta las reglas y falla cuando debe.
+
+**Decisión:** la dependencia es `com.tngtech.archunit:archunit:1.5.1` con `scope` `test` y versión fija (Spring Boot no la gestiona). `ArquitecturaTest` es una clase JUnit 5 corriente, sin `@SpringBootTest` ni anotaciones de ArchUnit: un campo estático con las clases importadas de `com.example.servidor` con `ImportOption.Predefined.DO_NOT_INCLUDE_TESTS` (los tests están en el mismo paquete) y un método `@Test` por regla, con nombre en castellano, que llama a `.check(CLASES)`.
+
+**Alternativas descartadas:** `archunit-junit5` con `@ArchTest`: un test que no se ejecuta y queda en verde es peor que no tenerlo. Cambiar las versiones de JUnit o Surefire que gestiona Spring Boot para que ese motor funcione: más riesgo del que vale.
+
+**Consecuencias:** cada regla es un test con nombre propio y Surefire dice cuál falla. Una regla nueva es un método `@Test` más en `ArquitecturaTest`. Si en el futuro se actualiza Spring Boot y se quiere `@ArchTest`, antes hay que comprobar con una regla que deba fallar que las reglas se ejecutan de verdad (`Tests run` distinto de 0).
+
+## ADR-11 · Las capas del servidor se reconocen por el estereotipo de Spring, sin partir el paquete único
+
+**Contexto:** todo el código de producción del servidor está en un solo paquete, `com.example.servidor`. Las reglas de capas de ArchUnit (`layeredArchitecture()`) se definen por paquetes, así que usarlas obligaría a mover casi todas las clases a paquetes nuevos (`controlador`, `servicio`, `modelo`) y a tocar sus tests, para un servidor de ocho clases.
+
+**Decisión:** las capas se reconocen por el estereotipo de Spring, no por el paquete: `@RestController` es la capa web, `@Service` la de servicio, `@RestControllerAdvice` el manejo de errores, y lo que no lleva ninguno de esos (ni `@SpringBootApplication`) es modelo o DTO. Con esa clasificación, `ArquitecturaTest` (ADR-10) comprueba los nombres por estereotipo (`*Controller`, `*Service`, `*Advice`), las dependencias permitidas entre capas (un servicio no depende de `org.springframework.web..`, de `org.springframework.http..` ni de controladores o advices; el modelo y los DTOs no dependen de `org.springframework..`, aunque sí pueden usar `jakarta.validation`; un controlador no depende de otro controlador) y la inyección por constructor (`GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION`, que prohíbe `@Autowired`, `@Value`, `@Inject` y `@Resource` en campos).
+
+**Alternativas descartadas:** reorganizar el código en paquetes por capa y usar `layeredArchitecture()`: once o doce ficheros tocados para un cambio que el issue quería muy sencillo. Solo reglas genéricas (`GeneralCodingRules` y `slices().should().beFreeOfCycles()`): ninguna ata el test a una decisión del proyecto, y la regla de ciclos es vacía con un solo paquete.
+
+**Consecuencias:** no cambia ningún fichero de `src/main`. Una clase nueva de producción tiene que llevar el estereotipo de su capa y el sufijo de nombre correspondiente, o será tratada como modelo o DTO y no podrá depender de Spring. Si algún día el servidor crece y se parte en paquetes, se añade entonces `layeredArchitecture()` sin tirar estas reglas, que siguen valiendo.
