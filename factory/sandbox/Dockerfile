@@ -5,8 +5,17 @@
 # sin Angular CLI instalado), así que solo se añade jq.
 # Si algún día necesita contenedores dentro, cambiar la base a
 # docker/sandbox-templates:claude-code-docker.
+#
+# Claude Code, siempre en su última versión: la base trae la que tenía al
+# publicarse (2.1.162 en junio de 2026), que no conoce los modelos nuevos y elige
+# otros por defecto. construir.sh construye sin caché, así que cada construcción
+# trae la última. Se borran las versiones viejas, que ocupan unos 250 MB cada una.
 FROM docker/sandbox-templates:claude-code
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends jq \
     && rm -rf /var/lib/apt/lists/*
 USER agent
+RUN claude update \
+    && v="$(claude --version | cut -d' ' -f1)" \
+    && find "$HOME/.local/share/claude/versions" -mindepth 1 -maxdepth 1 ! -name "$v" -exec rm -rf {} + \
+    && claude --version

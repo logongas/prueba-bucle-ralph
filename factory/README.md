@@ -185,7 +185,7 @@ Los ficheros de cada sesión quedan en `~/.local/state/factory/sesiones/`: `<ts>
 factory/sandbox/construir.sh
 ```
 
-Hay que repetirlo cada vez que cambie `factory/sandbox/Dockerfile`.
+Hay que repetirlo cada vez que cambie `factory/sandbox/Dockerfile` y, de vez en cuando, para tener el Claude Code del día. Construye siempre sin caché y con la imagen base descargada otra vez, y el Dockerfile hace `claude update`: cada construcción trae la **última versión de Claude Code** y lo dice al terminar. La que trae la base puede ser de hace meses, y un Claude Code viejo no conoce los modelos nuevos y elige otros por defecto (con la 2.1.162, `sonnet-4-6` u `opus-4-8`). Las microVM que ya existen siguen con la versión con la que se crearon: la nueva vale para las que se creen después.
 
 ## Herramientas de `util/`
 

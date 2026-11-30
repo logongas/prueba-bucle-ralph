@@ -63,12 +63,15 @@ template() {
     exists) need_args 1 "$@"
       local all; all="$(sbx template ls -q 2>/dev/null)" || die "sbx template ls fails"
       awk -v t="$1" '$0==t || substr($0, length($0)-length(t)) == "/" t {f=1} END {exit !f}' <<<"$all" ;;
-    build) need_args 2 "$@"
+    build)
+      local fresh=()
+      if [[ "${1:-}" == --fresh ]]; then fresh=(--pull --no-cache); shift; fi
+      need_args 2 "$@"
       local dir="$1" name="$2"
       [[ -d "$dir" ]] || die "$dir is not a folder"
       # Global, not local: the EXIT trap runs after the function has returned.
       BUILD_TAR="$(mktemp --suffix=.tar)"; trap 'rm -f "$BUILD_TAR"' EXIT
-      docker build -t "$name" "$dir"
+      docker build "${fresh[@]}" -t "$name" "$dir"
       docker image save "$name" -o "$BUILD_TAR"
       sbx template load "$BUILD_TAR" ;;
     "") help_template ;;
@@ -160,7 +163,10 @@ help_template() {
   cat <<'EOF'
 factory/util/sandbox.sh template ls               the loaded templates, one per line
 factory/util/sandbox.sh template exists NAME      0 if loaded (NAME with or without registry, e.g. my-tpl:v1)
-factory/util/sandbox.sh template build DIR NAME   docker build of DIR as NAME, and load it into sbx
+factory/util/sandbox.sh template build [--fresh] DIR NAME
+                                                  docker build of DIR as NAME, and load it into sbx.
+                                                  With --fresh, without cache and pulling the base
+                                                  image again (everything at its latest version)
 EOF
 }
 help_sandbox() {
