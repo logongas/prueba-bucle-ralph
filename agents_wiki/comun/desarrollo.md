@@ -38,6 +38,14 @@ cd cliente && npm install
 cd cliente && npm run build
 ```
 
+## Pasar los tests del cliente
+
+```
+cd cliente && npx ng test --no-watch --browsers=ChromeHeadless
+```
+
+Karma usa Google Chrome sin ventana. En el sandbox de la fábrica ya está instalado y `CHROME_BIN` apunta a él: no hay que instalar ningún navegador.
+
 ## Arrancar el cliente
 
 ```

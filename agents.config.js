@@ -12,7 +12,7 @@ export default {
     // (factory/cerrar.sh). Se lanzan en la raíz del repositorio.
     verificar: [
       "cd servidor && ./mvnw -q verify",
-      "cd cliente && npm ci && npm run build",
+      "cd cliente && npm ci && npm run build && npx ng test --no-watch --browsers=ChromeHeadless",
     ],
     // El skill de cada fase es do-factory-fase-<fase sin acentos, en minúsculas y con
     // guiones>: «Creando tests» → do-factory-fase-creando-tests.
