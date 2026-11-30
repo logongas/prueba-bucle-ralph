@@ -113,7 +113,14 @@ sandbox() {
       if [[ -z "$limit" ]]; then
         sbx exec -w "$dir" "$name" "$@" || rc=$?
       else
-        timeout "$((limit + MARGIN))" sbx exec -w "$dir" "$name" timeout "$limit" "$@" || rc=$?
+        # timeout runs sbx in a background process group: if it reads from the
+        # terminal it gets SIGTTIN and stays stopped forever. A terminal cannot be
+        # read from there anyway, so it gets /dev/null instead (a pipe is kept).
+        # -k: sbx catches SIGTERM, so SIGKILL if it does not end.
+        if [[ -t 0 ]]; then exec 3</dev/null; else exec 3<&0; fi
+        timeout -k 60 "$((limit + MARGIN))" sbx exec -w "$dir" "$name" timeout "$limit" "$@" <&3 || rc=$?
+        exec 3<&-
+        if (( rc == 137 )); then rc=124; fi
         if (( rc == 124 )); then sbx stop "$name" >/dev/null 2>&1 || true; fi
       fi
       return "$rc" ;;
