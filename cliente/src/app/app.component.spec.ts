@@ -644,3 +644,108 @@ describe('AppComponent · Issue 15 · TAREA-02 · aria-label del campo de tarea 
     expect(conAriaLabel[0].type).not.toBe('checkbox');
   });
 });
+
+describe('AppComponent · Issue 16 · TAREA-01 · «N pendientes» debajo de la lista', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let component: AppComponent;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    fixture = TestBed.createComponent(AppComponent);
+    component = fixture.componentInstance;
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  // Arranca el componente y responde con [] a los GET iniciales, para que el DOM quede estable.
+  function iniciar(): HTMLElement {
+    fixture.detectChanges();
+    httpMock.match(req => req.method === 'GET').forEach(req => req.flush([]));
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  // Los <p> cuyo texto es exactamente «N pendientes».
+  function parrafosPendientes(raiz: HTMLElement): HTMLParagraphElement[] {
+    return (Array.from(raiz.querySelectorAll('p')) as HTMLParagraphElement[])
+      .filter(p => /^\d+ pendientes$/.test((p.textContent ?? '').trim()));
+  }
+
+  // TAREA-01: con 2 tareas pendientes (y 1 completada) se ve «2 pendientes»
+  it('con 2 tareas pendientes y 1 completada se ve el texto «2 pendientes»', () => {
+    const raiz = iniciar();
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: false },
+      { id: 3, texto: 'T3', completada: true }
+    ];
+    fixture.detectChanges();
+
+    const parrafos = parrafosPendientes(raiz);
+    expect(parrafos.length).toBe(1);
+    expect(parrafos[0].textContent?.trim()).toBe('2 pendientes');
+  });
+
+  // TAREA-01: el texto «N pendientes» va justo después de la lista (<ul>)
+  it('el <p> «2 pendientes» es el elemento que sigue al <ul> de la lista', () => {
+    const raiz = iniciar();
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: false }
+    ];
+    fixture.detectChanges();
+
+    const listas = raiz.querySelectorAll('ul');
+    expect(listas.length).toBe(1);
+    const siguiente = listas[0].nextElementSibling;
+    expect(siguiente).not.toBeNull();
+    expect(siguiente!.tagName).toBe('P');
+    expect(siguiente!.textContent?.trim()).toBe('2 pendientes');
+  });
+
+  // TAREA-01: al marcar el checkbox de una tarea y responder el servidor 200, pasa a «1 pendientes»
+  it('al marcar el checkbox de una tarea y responder el servidor 200, el texto pasa a «1 pendientes»', () => {
+    const raiz = iniciar();
+    component.tareas = [
+      { id: 1, texto: 'T1', completada: false },
+      { id: 2, texto: 'T2', completada: false }
+    ];
+    fixture.detectChanges();
+    expect(parrafosPendientes(raiz)[0].textContent?.trim()).toBe('2 pendientes');
+
+    const checkboxes = Array.from(raiz.querySelectorAll('input[type="checkbox"]')) as HTMLInputElement[];
+    expect(checkboxes.length).toBe(2);
+    checkboxes[0].click();
+    fixture.detectChanges();
+
+    // El servidor responde 200 con la tarea ya completada a la petición que no es GET.
+    const peticiones = httpMock.match(req => req.method !== 'GET');
+    expect(peticiones.length).toBe(1);
+    peticiones[0].flush({ id: 1, texto: 'T1', completada: true }, { status: 200, statusText: 'OK' });
+    fixture.detectChanges();
+
+    const parrafos = parrafosPendientes(raiz);
+    expect(parrafos.length).toBe(1);
+    expect(parrafos[0].textContent?.trim()).toBe('1 pendientes');
+  });
+
+  // TAREA-01: sin tareas no aparece ningún «pendientes»
+  it('sin tareas no aparece ningún texto «pendientes»', () => {
+    const raiz = iniciar();
+    expect(component.tareas.length).toBe(0);
+
+    expect(parrafosPendientes(raiz).length).toBe(0);
+    expect(raiz.textContent ?? '').not.toContain('pendientes');
+  });
+});
