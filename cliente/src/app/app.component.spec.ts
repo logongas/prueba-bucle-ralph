@@ -434,3 +434,67 @@ describe('AppComponent · Issue 11 · TAREA-02 · botón «Borrar completadas»'
     expect(espia).toHaveBeenCalledTimes(1);
   });
 });
+
+// Issue 14 · TAREA-01: <h1> «Lista de tareas» como primer elemento de app.component.html,
+// encima de <p>{{ estadoServidor }}</p>. Se prueba en caja negra: solo el DOM renderizado.
+describe('AppComponent · Issue 14 · TAREA-01 · <h1> «Lista de tareas»', () => {
+  let fixture: ComponentFixture<AppComponent>;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    fixture = TestBed.createComponent(AppComponent);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  // Arranca el componente y responde con [] a los GET iniciales, para que el DOM quede estable.
+  function iniciar(): HTMLElement {
+    fixture.detectChanges();
+    httpMock.match(req => req.method === 'GET').forEach(req => req.flush([]));
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  // TAREA-01: el primer elemento de la plantilla es un <h1>
+  it('el primer elemento de la plantilla es un <h1>', () => {
+    const raiz = iniciar();
+    const primero = raiz.firstElementChild;
+    expect(primero).not.toBeNull();
+    expect(primero!.tagName).toBe('H1');
+  });
+
+  // TAREA-01: el <h1> tiene el texto exacto «Lista de tareas»
+  it('el <h1> tiene el texto exacto «Lista de tareas»', () => {
+    const raiz = iniciar();
+    const h1 = raiz.querySelector('h1');
+    expect(h1).not.toBeNull();
+    expect(h1!.textContent?.trim()).toBe('Lista de tareas');
+  });
+
+  // TAREA-01: solo hay un <h1> en la plantilla
+  it('hay exactamente un <h1> en la plantilla', () => {
+    const raiz = iniciar();
+    expect(raiz.querySelectorAll('h1').length).toBe(1);
+  });
+
+  // TAREA-01: el <h1> va encima del estado del servidor (el <p> es el elemento siguiente)
+  it('el elemento que sigue al <h1> es el <p> del estado del servidor', () => {
+    const raiz = iniciar();
+    const h1 = raiz.firstElementChild;
+    expect(h1).not.toBeNull();
+    const siguiente = h1!.nextElementSibling;
+    expect(siguiente).not.toBeNull();
+    expect(siguiente!.tagName).toBe('P');
+  });
+});
