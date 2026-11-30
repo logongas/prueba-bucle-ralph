@@ -97,6 +97,8 @@ sbx rm --force prueba
 
 Los issues abiertos entran solos en el tablero, en **Backlog**, en la vuelta siguiente del bucle (o al momento, con las automatizaciones del paso 10). Cada issue lleva en su cuerpo una sección `## Planes` con los planes que necesita, en orden (por ejemplo `spec.md` y `tareas.md`). La persona **mueve la tarjeta a Pendiente** cuando el issue está listo para que lo coja la fábrica; si la devuelve a Backlog, la fábrica deja de cogerlo, y al volver a Pendiente sigue donde lo dejó (la fase sale de los planes y la rama). Un issue sin tarjeta, o con la tarjeta sin columna, está en Backlog: ante la duda, la fábrica no lo coge. Solo pueden mover tarjetas las cuentas con permiso de escritura en el proyecto (en un proyecto de usuario, el dueño y quien invite en *Settings → Manage access*; ser público no da permiso de escritura): invitar solo a quien también aprobaría issues. La fábrica solo coge issues cuyo **autor tiene permiso de escritura** en el repositorio (`write` o `admin`): en un repositorio público cualquiera puede abrir un issue y editar su cuerpo después de que se apruebe. Para trabajar la idea de alguien de fuera, la persona abre un issue propio con ese contenido.
 
+El bucle se lanza con `factory/factory.sh` (sin fin; `--run-once`: una vuelta; `--dry-run`: sin tocar nada). Cuando no hay issues duerme 5 minutos, o los que diga `--sleep MIN`. Con `-i N` (`--issue-filter N`) solo coge el issue N, y con `-i LOGIN`, solo los issues de ese autor; el resto de requisitos no cambia.
+
 ### 10. Opcional: que los issues nuevos entren en Backlog al momento
 
 Sin esto, un issue nuevo entra en el tablero en la vuelta siguiente del bucle (`sincronizar`); mientras tanto ya está en Backlog para la fábrica, aunque no se vea. Para verlo al momento, en la web del proyecto (*⋯ → Workflows*), activar dos automatizaciones de GitHub. La API no deja configurarlas: se hace a mano.
@@ -242,6 +244,7 @@ factory.sh   cerrar.sh   tablero.sh   skills (host y sandbox)
 ```
 
 - **`lib/issue_manager.sh`**: todo lo del issue, en el idioma de la fábrica (ver [abajo](#el-issue-libissue_managersh)).
+- **`lib/elegir_issue.sh`**: qué issue coge el bucle ahora. Lee el filtro de `-i`/`--issue-filter` (un número es un issue; si no, la cuenta del autor), se lo pasa a `issue_manager.sh candidatos` y, entre los candidatos, prefiere los de Respondido y después los que están en el bucle (`en_el_bucle`). Las reglas de GitHub (estado, autor con permiso, bloqueos) siguen en `issue_manager.sh`. Se carga con `source`, solo desde `factory.sh`, y no escribe en el log: lo que cuenta va por stderr.
 - **`lib/kanban_manager.sh crear | comprobar`**: crea o comprueba el tablero (columnas, vista `Kanban`, enlace al repositorio). No sabe nada de issues.
 - **`lib/comun.sh`**: lo que comparten los scripts y los dos managers, y que, a diferencia de `util/`, sí sabe de la fábrica: ir a la carpeta principal (aunque se lance desde un worktree), leer `agents.config.js`, la lista de estados de un issue (`lista_estados`), la ruta del worktree de un issue, el push sin las líneas `remote:`, los envoltorios `github`, `sandbox` e `issue` (este, de `issue_manager.sh`), la carpeta de planes de un issue (`carpeta_issue`, `slug`) y lo que comparten el bucle y `cerrar.sh` para la telemetría (`siguiente_vuelta`, `anadir_linea`, `apuntar_red`). Se carga con `source` y al cargarse no hace nada: solo define funciones.
 
@@ -255,7 +258,7 @@ Para decidir dónde va una función: si te la llevarías a otro proyecto, va a `
 | --- | --- | --- |
 | `preparar` | Crea o actualiza la etiqueta `agente trabajando` | `tablero.sh`, el bucle al arrancar |
 | `sincronizar` | Los issues abiertos sin estado pasan a Backlog; los de Backlog, Pendiente y Respondido reciben su issue status | el bucle, en cada vuelta |
-| `candidatos` | `N ESTADO` por issue que puede coger la fábrica: abierto, fuera de Backlog, autor con permiso de escritura y sin bloqueos, del más antiguo al más nuevo. Por stderr, los que salta (salvo los de Backlog) | el bucle |
+| `candidatos [--issue N \| --autor LOGIN]` | `N ESTADO` por issue que puede coger la fábrica: abierto, fuera de Backlog, autor con permiso de escritura y sin bloqueos, del más antiguo al más nuevo. Por stderr, los que salta (salvo los de Backlog y los que no pasan el filtro). Con `--issue` o `--autor`, solo ese issue o los de ese autor (sin distinguir mayúsculas) | el bucle |
 | `estados` | `N ESTADO` por issue que tiene estado | el bucle (limpieza de sandboxes) |
 | `estado N` | Su estado; Backlog si no tiene | el bucle, `dudas`, `cerrar`, `conflictos` |
 | `mover N ESTADO` | Le pone el estado y su issue status | el bucle, `dudas`, `cerrar`, `conflictos` |

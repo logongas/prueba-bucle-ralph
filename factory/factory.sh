@@ -9,18 +9,21 @@
 #   3. Bajo nivel: lo que solo usa este script (log, sesiones de Claude, git).
 #      Lo que comparte con los otros scripts está en lib/comun.sh, y todo lo del
 #      issue en GitHub (estado, comentarios, rondas, etiquetas) lo hace
-#      lib/issue_manager.sh, con la función issue de lib/comun.sh.
+#      lib/issue_manager.sh, con la función issue de lib/comun.sh. Qué issue
+#      se coge (el filtro y el orden de preferencia) está en lib/elegir_issue.sh.
 # Los textos de los comentarios en el issue están aparte, en «Textos».
 #
-# Códigos de salida: 0 bien (--una, --dry-run o sin issues), 1 se para, 2 uso incorrecto.
+# Códigos de salida: 0 bien (--run-once, --dry-run o sin issues), 1 se para, 2 uso incorrecto.
 set -euo pipefail
 shopt -s inherit_errexit
 
 # shellcheck source=lib/comun.sh
 source "$(dirname "$0")/lib/comun.sh"
+# shellcheck source=lib/elegir_issue.sh
+source "$(dirname "$0")/lib/elegir_issue.sh"
 
 readonly TOPE=30          # vueltas seguidas en un issue antes de pasarlo a Humano
-readonly ESPERA=600       # segundos que duerme cuando no hay issues
+readonly ESPERA_DEF=5     # minutos que duerme cuando no hay issues (si no se dice --sleep)
 readonly T_SIGUIENTE=900  # límite de siguiente-fase
 readonly T_FUSIONAR=3600  # límite de do-factory-fusionar
 readonly T_FASE=7200      # límite de un skill de fase (dentro del sandbox)
@@ -29,11 +32,13 @@ readonly ESTADO="$HOME/.local/state/factory"
 readonly SES="$ESTADO/sesiones"   # la salida de cada claude -p
 readonly LOG="$ESTADO/factory.log"
 
-# Globales. En MAYÚSCULAS, las que no cambian después del arranque: SECO, UNA y
-# DRY (leer_argumentos; DRY es "--dry-run" para issue_manager.sh, o nada) y las de
-# lib/comun.sh (PRINCIPAL, CONFIG, RAMA, PLANTILLA, TABLERO, DUENO, REPO). En
-# minúsculas, el estado de la vuelta:
+# Globales. En MAYÚSCULAS, las que no cambian después del arranque: SECO, UNA,
+# ESPERA (en minutos) y DRY (leer_argumentos; DRY es "--dry-run" para
+# issue_manager.sh, o nada), las de lib/comun.sh (PRINCIPAL, CONFIG, RAMA,
+# PLANTILLA, TABLERO, DUENO, REPO) y las de lib/elegir_issue.sh (FILTRO,
+# FILTRO_TEXTO). En minúsculas, el estado de la vuelta:
 #   N                     el issue en el que está ("" si ninguno)
+#   clase                 "respuesta" si la vuelta es de respuesta y "fase" si no (elegir)
 #   wt, sb, ts, carpeta   su worktree, su sandbox, la hora de la vuelta y su carpeta de planes
 #   vuelta_n              el número de vuelta del issue, para la telemetría (preparar_vuelta)
 #   actual, fase, motivo  la columna de antes, la fase que toca y por qué (decidir_fase)
@@ -52,7 +57,8 @@ main() {
   leer_argumentos "$@"
   ir_a_principal
   mkdir -p "$SES"
-  log "Arranca el bucle$( ((SECO)) && echo ' (--dry-run)')$( ((UNA)) && echo ' (--una)')"
+  log "Arranca el bucle$( ((SECO)) && echo ' (--dry-run)')$( ((UNA)) && echo ' (--run-once)')$(
+    [[ -n "$FILTRO_TEXTO" ]] && echo " (solo $FILTRO_TEXTO)")"
   comprobar_entorno
   (( SECO )) || limpiar_restos
   trap al_salir EXIT
@@ -60,15 +66,15 @@ main() {
 }
 
 bucle() {
-  local anterior="" vueltas=0 eleccion clase
+  local anterior="" vueltas=0 sin
   while true; do
     N=""
     sincronizar
-    if ! eleccion="$(elegir_issue)"; then
-      if (( SECO || UNA )); then log "Sin issues disponibles"; exit 0; fi
-      log "Sin issues disponibles, duerme 10 min"; sleep "$ESPERA"; continue
+    if ! elegir; then
+      sin="Sin issues disponibles${FILTRO_TEXTO:+ (solo $FILTRO_TEXTO)}"
+      if (( SECO || UNA )); then log "$sin"; exit 0; fi
+      log "$sin, duerme $ESPERA min"; sleep "$(( ESPERA * 60 ))"; continue
     fi
-    read -r N clase <<<"$eleccion"
     log "Issue elegido: $(issue titulo "$N")$([[ "$clase" == respuesta ]] && echo ' (Respondido)')"
     if [[ "$clase" == respuesta ]]; then              # no cuenta para el tope
       issue trabajando "$N" "${DRY[@]}"
@@ -174,7 +180,7 @@ limpiar_restos() {
 }
 
 # Los sandboxes issue-N se conservan si el issue sigue en el bucle (abierto, fuera
-# de Backlog, Humano, Respondido y Hecho) y no tienen cambios sin commit: así --una no obliga a crear
+# de Backlog, Humano, Respondido y Hecho) y no tienen cambios sin commit: así --run-once no obliga a crear
 # uno nuevo en cada vuelta. Antes se sube su rama, por si tenía commits sin subir.
 limpiar_sandboxes() {
   local estados s n e
@@ -206,27 +212,15 @@ sincronizar() {
 }
 
 # --- Elegir el issue -------------------------------------------------------------
-# Entre los candidatos de issue_manager.sh (abiertos, fuera de Backlog, de un
-# autor con permiso de escritura y sin bloqueos, del más antiguo al más nuevo),
-# primero los de Respondido (la persona está esperando) y, si no hay, los que
-# están en el bucle. Escribe "N respuesta" o "N fase"; sale con 1 si no hay
-# ninguno. Corre dentro de "$(...)": lo que apunta en el log va por stderr.
-elegir_issue() {
-  local candidatos err n e
+# elegir_issue de lib/elegir_issue.sh, con lo que cuenta por stderr en el log.
+# Deja el issue en N y la clase de vuelta en clase; sale con ≠ 0 si no hay ninguno.
+elegir() {
+  local err eleccion rc=0 l
   err="$(mktemp)"
-  if ! candidatos="$(issue candidatos 2>"$err")"; then
-    while IFS= read -r e; do log "$e" >&2; done < "$err"; rm -f "$err"
-    log "AVISO: issue candidatos falla: no se elige ningún issue" >&2
-    return 1
-  fi
-  while IFS= read -r e; do log "$e" >&2; done < "$err"; rm -f "$err"
-  n="$(awk '$2 == "Respondido" { print $1; exit }' <<<"$candidatos")"
-  if [[ -n "$n" ]]; then echo "$n respuesta"; return 0; fi
-  while read -r n e; do
-    [[ -n "$n" ]] || continue
-    if en_el_bucle "$e"; then echo "$n fase"; return 0; fi
-  done <<<"$candidatos"
-  return 1
+  eleccion="$(elegir_issue 2>"$err")" || rc=$?
+  while IFS= read -r l; do log "$l"; done < "$err"; rm -f "$err"
+  (( rc == 0 )) || return 1
+  read -r N clase <<<"$eleccion"
 }
 
 # Demasiadas vueltas seguidas en el mismo issue: se apunta como duda y a Humano.
@@ -634,18 +628,27 @@ $(tail -40 "$3")
 
 # --- Argumentos y configuración --------------------------------------------------
 leer_argumentos() {
-  SECO=0; UNA=0; DRY=()
-  local a
-  for a in "$@"; do
-    case "$a" in
-      --dry-run) SECO=1; DRY=(--dry-run) ;;
-      --una) UNA=1 ;;
+  SECO=0; UNA=0; DRY=(); ESPERA="$ESPERA_DEF"
+  while (( $# )); do
+    case "$1" in
+      --dry-run) SECO=1; DRY=(--dry-run); shift ;;
+      --run-once) UNA=1; shift ;;
+      --sleep)
+        if [[ ! "${2:-}" =~ ^[0-9]+$ ]] || (( 10#$2 == 0 )); then
+          uso "--sleep necesita los minutos (un número mayor que 0)"
+        fi
+        ESPERA=$(( 10#$2 )); shift 2 ;;
+      -i|--issue-filter)
+        [[ -n "${2:-}" ]] || uso "$1 necesita un número de issue o una cuenta de GitHub"
+        leer_filtro "$2" || uso "$1: no es un número de issue ni una cuenta de GitHub: $2"
+        shift 2 ;;
       -h|--help|help) ayuda; exit 0 ;;
-      *) ayuda >&2; exit 2 ;;
+      *) uso "opción desconocida: $1" ;;
     esac
   done
-  readonly SECO UNA DRY
+  readonly SECO UNA DRY ESPERA FILTRO FILTRO_TEXTO
 }
+uso() { echo "factory.sh: $*" >&2; ayuda >&2; exit 2; }
 
 # La de lib/comun.sh y, además, factory.verificar (la usa la red de seguridad).
 cargar_config_factory() {
@@ -797,11 +800,6 @@ al_salir() {
 }
 matar_hijos() { local p; for p in $(pgrep -P "$1" 2>/dev/null); do matar_hijos "$p"; kill -TERM "$p" 2>/dev/null || true; done; }
 
-# --- El estado del issue ----------------------------------------------------------
-# en_el_bucle ESTADO: si un issue en ESTADO es de la fábrica (fuera de Backlog,
-# Humano, Respondido y Hecho, donde espera a la persona o ha terminado).
-en_el_bucle() { [[ ! "$1" =~ ^(Backlog|Humano|Respondido|Hecho)$ ]]; }
-
 # --- Git en el host --------------------------------------------------------------
 # Push de issue-N desde el worktree. Un fallo no para.
 subir_rama_host() { empujar "$wt" "issue-$N"; }
@@ -816,15 +814,20 @@ en_sandbox() { sandbox sandbox exec "$sb" bash -c "$1"; }
 # =================================================================================
 ayuda() {
   cat <<'FIN'
-Uso: factory/factory.sh [--una | --dry-run]
+Uso: factory/factory.sh [--run-once | --dry-run] [--sleep MIN] [-i|--issue-filter N|LOGIN]
 
 El bucle de la fábrica: lleva los issues por sus fases, una vuelta tras otra.
 
-  (sin opciones)  sin fin: cuando no hay issues, duerme 10 min
-  --una           una sola vuelta y termina
+  (sin opciones)  sin fin: cuando no hay issues, duerme 5 min
+  --run-once      una sola vuelta y termina
   --dry-run       arranque y una vuelta hasta siguiente-fase, sin lanzar el
                   skill de fase ni tocar GitHub. En un issue en Respondido,
                   recoge las respuestas y dice qué skill lanzaría
+  --sleep MIN     los minutos que duerme cuando no hay issues (por defecto, 5)
+  -i, --issue-filter N|LOGIN
+                  solo coge el issue N, o (si no es un número) los issues cuyo
+                  autor es la cuenta de GitHub LOGIN. Los demás requisitos
+                  (fuera de Backlog, autor con permiso, sin bloqueos) siguen
 
 Se lanza desde la carpeta principal, en la rama de desarrollo y sin cambios.
 Un solo bucle a la vez. Ver factory/README.md.

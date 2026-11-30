@@ -116,14 +116,24 @@ o_sincronizar() {
 # abrir un issue y editar su cuerpo cuando quiera, también después de que la
 # persona lo pase a Pendiente; con permiso de escritura solo lo editan el autor
 # y otros con escritura. Los de Backlog se saltan sin decirlo: son la mayoría.
+# Con --issue N, solo ese issue; con --autor LOGIN, solo los de ese autor. Los que
+# no pasan el filtro también se saltan sin decirlo (y sin preguntar a GitHub).
 o_candidatos() {
-  sin_args "$@"
+  local solo_n="" solo_autor=""
+  case "${1:-}" in
+    "") ;;
+    --issue) args 2 "$@"; numero "$2"; solo_n="$2" ;;
+    --autor) args 2 "$@"; [[ -n "$2" ]] || uso "--autor necesita una cuenta"; solo_autor="${2,,}" ;;
+    *) uso "candidatos solo admite --issue N o --autor LOGIN" ;;
+  esac
   con_tablero
   local abiertos tarjetas n autor b e
   abiertos="$(github issue ls)"
   tarjetas="$(tarjetas)"
   while read -r n autor; do
     [[ -n "$n" ]] || continue
+    [[ -z "$solo_n" || "$n" == "$solo_n" ]] || continue
+    [[ -z "$solo_autor" || "${autor,,}" == "$solo_autor" ]] || continue
     e="$(estado_en "$tarjetas" "$n")"
     [[ -n "$e" && "$e" != Backlog ]] || continue
     if ! tiene_permiso "$autor"; then
@@ -460,10 +470,12 @@ El repositorio
 El estado (en el host)
   sincronizar                 los issues abiertos sin estado pasan a Backlog, y los de
                               Backlog, Pendiente y Respondido reciben su issue status
-  candidatos                  "N ESTADO" por issue que puede coger la fábrica (abierto,
+  candidatos [--issue N | --autor LOGIN]
+                              "N ESTADO" por issue que puede coger la fábrica (abierto,
                               fuera de Backlog, autor con permiso, sin bloqueos), del más
                               antiguo al más nuevo; por stderr, los que salta y por qué
-                              (salvo los de Backlog)
+                              (salvo los de Backlog). Con --issue o --autor, solo ese
+                              issue o los de ese autor
   estados                     "N ESTADO" por issue que tiene estado
   estado N                    su estado (Backlog si no tiene)
   mover N ESTADO              le pone ese estado (y su issue status de GitHub)
