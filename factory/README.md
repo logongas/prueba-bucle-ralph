@@ -13,6 +13,7 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 | `telemetria.sh N [CARPETA]` | El bloque de telemetría del comentario «Cerrado»: tablas por sesión y por fase, con totales (ver [Telemetría](#telemetría)) |
 | `planes-desfasados.sh <carpeta>` | Qué planes de un issue están desfasados respecto a su source (`revisado-contra`) |
 | `tablero.sh` | Crea o comprueba lo que la fábrica necesita en GitHub: el tablero y la etiqueta (ver [Tablero](#tablero)) |
+| `sandboxes.sh [ls \| stop \| rm \| daemon]` | Los sandboxes de la fábrica, a mano: listarlos, pararlos, borrarlos (antes sube la rama de cada `issue-N`) o reiniciar el daemon de sbx si se ha actualizado. Ver [Los sandboxes de la fábrica](#los-sandboxes-de-la-fábrica) |
 | `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
 
 Todo lo del issue (su estado, sus comentarios, las rondas de Humano, cerrarlo) pasa por [`lib/issue_manager.sh`](#el-issue-libissue_managersh), y el tablero lo crea [`lib/kanban_manager.sh`](#lib-y-sus-capas). Por debajo, lo que hablan con GitHub y con sbx lo hacen las herramientas de [`util/`](#herramientas-de-util). Todos tienen la misma forma: ver [Cómo están escritos los scripts](#cómo-están-escritos-los-scripts).
@@ -221,6 +222,26 @@ factory/sandbox/construir.sh
 
 Hay que repetirlo cada vez que cambie `factory/sandbox/Dockerfile` y, de vez en cuando, para tener el Claude Code del día. Construye siempre sin caché y con la imagen base descargada otra vez, y el Dockerfile hace `claude update`: cada construcción trae la **última versión de Claude Code** y lo dice al terminar. La que trae la base puede ser de hace meses, y un Claude Code viejo no conoce los modelos nuevos y elige otros por defecto (con la 2.1.162, `sonnet-4-6` u `opus-4-8`). Las microVM que ya existen siguen con la versión con la que se crearon: la nueva vale para las que se creen después.
 
+## Los sandboxes de la fábrica
+
+sbx no tiene etiquetas. Un sandbox es de la fábrica si cumple las dos cosas: su nombre es de los que pone ella (`issue-N`, `verificar-…`, `cierre-…`) y se creó sobre la carpeta principal de este repositorio (`sandboxes_fabrica`, en `lib/comun.sh`). Un `issue-5` de otro proyecto no se toca nunca.
+
+Lo que hace el bucle solo:
+
+- **Al arrancar** (`limpiar_sandboxes`): conserva cada `issue-N` cuyo issue sigue en el bucle y no tiene cambios sin commit; antes sube su rama. Los demás los borra.
+- **Al empezar cada vuelta** (`asegurar_daemon`): si sbx se ha actualizado, su daemon sigue con la versión vieja y todas las órdenes fallan hasta reiniciarlo. El bucle lo reinicia y lo apunta en el log. Esto para **todos** los sandboxes, también los que no son de la fábrica. Con `--dry-run` solo avisa.
+
+`sandbox.sh` nunca le da la terminal a sbx como entrada. Si se la diera, después de una actualización sbx preguntaría en la terminal si reinicia el daemon, y el bucle se quedaría esperando sin que se viera la pregunta.
+
+A mano, con el bucle parado:
+
+```bash
+factory/sandboxes.sh              # los de la fábrica y su estado
+factory/sandboxes.sh stop [12…]   # pararlos (todos, o los que se digan)
+factory/sandboxes.sh rm [12…]     # borrarlos; antes sube la rama de cada issue-N (--force: aunque el bucle esté en marcha)
+factory/sandboxes.sh daemon       # reiniciar el daemon de sbx si se ha actualizado
+```
+
 ## Herramientas de `util/`
 
 Acciones de bajo nivel que no saben nada de la fábrica (ni fases, ni Humano, ni `agents.config.js`), para poder llevarlas a otros proyectos. Están en inglés y se usan como `docker`: `factory/util/<herramienta>.sh <entidad> <acción> [argumentos]`. Sin acción, cada una lista sus entidades; con solo la entidad, sus acciones.
@@ -229,7 +250,7 @@ Acciones de bajo nivel que no saben nada de la fábrica (ni fases, ni Humano, ni
 | --- | --- | --- |
 | `factory/util/github.sh` | `repo`, `issue`, `comment`, `label`, `user` | Los issues del repositorio de la carpeta actual (o de `GH_REPO`), también su issue status (`issue status`, `issue set-status`) |
 | `factory/util/kanban.sh` | `board`, `field`, `view`, `item` | Un tablero de GitHub Projects, de usuario u organización (`KANBAN_OWNER` y `KANBAN_NUMBER`). Una columna es el valor del campo `Status`: `item set REPO N Status Planeando` |
-| `factory/util/sandbox.sh` | `template`, `sandbox`, `repo` | Sandboxes de sbx con un clon del repositorio: crear, ejecutar con límite de tiempo **dentro** del sandbox, traer una rama del host y subirla |
+| `factory/util/sandbox.sh` | `template`, `sandbox`, `repo`, `daemon` | Sandboxes de sbx con un clon del repositorio: crear, listar los de una carpeta, ejecutar con límite de tiempo **dentro** del sandbox, traer una rama del host y subirla; reiniciar el daemon si sbx se ha actualizado |
 
 Todas siguen las mismas reglas: los datos van a stdout y los errores a stderr; las preguntas (`exists`, `is-clean`, `can-write`...) salen con 0 (sí) o 1 (no); 2 es un error de uso y cualquier otro valor, un fallo. Crear y borrar son idempotentes.
 

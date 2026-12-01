@@ -10,6 +10,10 @@
 #   workspace, and the host repository is mounted at /run/sandbox/source: a
 #   local branch of the host is fetched from there, without going through the
 #   remote ("repo pull-branch").
+# - When sbx is updated, the next command asks on the terminal whether to restart
+#   the daemon. Run from a script with stderr hidden, the question is not seen
+#   and the script waits forever. sbx never gets the terminal as stdin: without
+#   one it fails with "try: sbx daemon restart" instead of asking.
 #
 # Exit codes: 0 ok (or "yes" for exists/is-clean), 1 "no" for exists/is-clean,
 # 2 wrong usage, any other value an error ("sandbox exec" returns the exit code
@@ -24,7 +28,7 @@ MARGIN=300                   # seconds the host waits beyond --timeout before gi
 main() {
   local entity="${1:-}"; shift || true
   case "$entity" in
-    template|sandbox|repo) "$entity" "$@" ;;
+    template|sandbox|repo|daemon) "$entity" "$@" ;;
     ""|-h|--help|help) help_main ;;
     *) usage "unknown entity: $entity" ;;
   esac
@@ -34,8 +38,11 @@ usage() { echo "$prog: $*" >&2; echo "Run '$prog' for help." >&2; exit 2; }
 die() { echo "$prog: $*" >&2; exit 3; }
 need_args() { local n="$1"; shift; (( $# >= n )) || usage "missing arguments"; }
 
+# sbx without the terminal as stdin (see above). A pipe or a file is kept.
+sbx() { if [[ -t 0 ]]; then command sbx "$@" </dev/null; else command sbx "$@"; fi; }
+
 exists() {
-  local names; names="$(sbx ls -q 2>/dev/null)" || die "sbx ls fails"
+  local names; names="$(sbx ls -q 2>&1)" || die "sbx ls fails: $names"
   grep -cx -- "$1" <<<"$names" >/dev/null
 }
 need_sandbox() { exists "$1" || die "the sandbox $1 does not exist"; }
@@ -61,7 +68,7 @@ template() {
   case "$a" in
     ls) sbx template ls -q ;;
     exists) need_args 1 "$@"
-      local all; all="$(sbx template ls -q 2>/dev/null)" || die "sbx template ls fails"
+      local all; all="$(sbx template ls -q 2>&1)" || die "sbx template ls fails: $all"
       awk -v t="$1" '$0==t || substr($0, length($0)-length(t)) == "/" t {f=1} END {exit !f}' <<<"$all" ;;
     build)
       local fresh=()
@@ -84,7 +91,18 @@ sandbox() {
   local a="${1:-}"; shift || true
   case "$a" in
     ls)
-      local all; all="$(sbx ls -q)" || die "sbx ls fails"
+      local ws="" all
+      if [[ "${1:-}" == --workspace ]]; then
+        [[ $# -ge 2 ]] || usage "--workspace needs a folder"
+        ws="$(realpath -m "$2")"; shift 2
+      fi
+      if [[ -z "$ws" ]]; then
+        all="$(sbx ls -q 2>&1)" || die "sbx ls fails: $all"
+      else
+        all="$(sbx ls --json 2>&1)" || die "sbx ls fails: $all"
+        all="$(jq -r --arg w "$ws" '.[] | select((.workspaces[0] // "") == $w) | .name' <<<"$all")" \
+          || die "sbx ls --json gives something unexpected"
+      fi
       grep -- "^${1:-}" <<<"$all" || true ;;
     exists) need_args 1 "$@"
       exists "$1" ;;
@@ -132,6 +150,27 @@ sandbox() {
   esac
 }
 
+# --- daemon ------------------------------------------------------------------
+# After an update of sbx, the daemon keeps the old version until it is restarted,
+# and every command fails until then (see "sbx without the terminal" above).
+daemon() {
+  local a="${1:-}"; shift || true
+  case "$a" in
+    check)
+      local out; out="$(sbx --no-input ls -q 2>&1)" && return 0
+      grep -qi 'needs to restart\|sbx daemon restart' <<<"$out" && return 1
+      die "sbx fails: $out" ;;
+    ensure)
+      local rc=0; daemon check || rc=$?
+      (( rc == 0 )) && return 0
+      local out; out="$(sbx --no-input daemon restart 2>&1)" || die "sbx daemon restart fails: $out"
+      daemon check || die "the sbx daemon still needs a restart after restarting it"
+      echo "restarted" ;;
+    "") help_daemon ;;
+    *) usage "unknown action: daemon $a" ;;
+  esac
+}
+
 # --- repo --------------------------------------------------------------------
 # shellcheck disable=SC2016  # los $ de las comillas simples se expanden dentro del sandbox, no aquí
 repo() {
@@ -167,6 +206,7 @@ Entities:
   template   the images sandboxes are created from
   sandbox    the sandboxes themselves
   repo       the git clone inside a sandbox
+  daemon     the sbx daemon
 EOF
 }
 help_template() {
@@ -181,7 +221,8 @@ EOF
 }
 help_sandbox() {
   cat <<'EOF'
-factory/util/sandbox.sh sandbox ls [PREFIX]                     the sandboxes (whose name starts with PREFIX), one per line
+factory/util/sandbox.sh sandbox ls [--workspace DIR] [PREFIX]   the sandboxes (whose name starts with PREFIX), one per line.
+                                                        With --workspace, only those created on the folder DIR
 factory/util/sandbox.sh sandbox exists NAME                     0 if it exists
 factory/util/sandbox.sh sandbox create [--agent AGENT] NAME TEMPLATE [DIR]
                                                         create it with its own clone of the git repository
@@ -194,6 +235,13 @@ factory/util/sandbox.sh sandbox exec [--timeout SECONDS] NAME CMD [ARG...]
                                                         stdin, stdout and stderr. With --timeout, the
                                                         limit is applied inside the sandbox; if it runs
                                                         out, the sandbox is stopped and the exit code is 124
+EOF
+}
+help_daemon() {
+  cat <<'EOF'
+factory/util/sandbox.sh daemon check    0 if the daemon works, 1 if it needs a restart (sbx was updated)
+factory/util/sandbox.sh daemon ensure   restart the daemon if it needs it (it stops all running sandboxes);
+                                        prints "restarted" if it did
 EOF
 }
 help_repo() {

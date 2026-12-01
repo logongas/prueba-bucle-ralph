@@ -166,3 +166,14 @@ sandbox() { "$UTIL/sandbox.sh" "$@"; }
 # Todo lo del issue (estado, comentarios, rondas, etiquetas, cerrar) pasa por aquí:
 # ver lib/issue_manager.sh.
 issue() { "$PRINCIPAL/factory/lib/issue_manager.sh" "$@"; }
+
+# --- Los sandboxes de la fábrica ---------------------------------------------------
+# sbx no tiene etiquetas. Un sandbox es de la fábrica si su nombre es de los que
+# pone ella (issue-N, verificar-..., cierre-...) Y se creó sobre la carpeta
+# principal de este repositorio: así no se toca nunca uno de otro proyecto.
+# Si sbx falla, falla (dentro de "$(...)", el que llama tiene que mirarlo).
+sandboxes_fabrica() {
+  local todos
+  todos="$(sandbox sandbox ls --workspace "$PRINCIPAL")" || return 1
+  grep -E '^(issue-[0-9]+|verificar-|cierre-)' <<<"$todos" || true
+}

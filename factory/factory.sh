@@ -69,6 +69,7 @@ bucle() {
   local anterior="" vueltas=0 sin
   while true; do
     N=""
+    asegurar_daemon
     sincronizar
     if ! elegir; then
       sin="Sin issues disponibles${FILTRO_TEXTO:+ (solo $FILTRO_TEXTO)}"
@@ -162,6 +163,7 @@ comprobar_entorno() {
   existe_ref "refs/remotes/origin/$RAMA" || falla "no existe origin/$RAMA"
   [[ -e /dev/kvm ]] || falla "KVM no está cargado (no existe /dev/kvm)"
   [[ -r /dev/kvm && -w /dev/kvm ]] || falla "el usuario no puede usar /dev/kvm (grupo kvm)"
+  asegurar_daemon
   sandbox template exists "$PLANTILLA" || falla "no está cargada la plantilla $PLANTILLA (factory/sandbox/construir.sh)"
   factory/tablero.sh --comprobar >/dev/null || falla "el tablero no está bien: lanzar factory/tablero.sh"
   cargar_repo
@@ -183,9 +185,10 @@ limpiar_restos() {
 # de Backlog, Humano, Respondido y Hecho) y no tienen cambios sin commit: así --run-once no obliga a crear
 # uno nuevo en cada vuelta. Antes se sube su rama, por si tenía commits sin subir.
 limpiar_sandboxes() {
-  local estados s n e
+  local estados lista s n e
+  lista="$(sandboxes_fabrica)" || falla "no se pueden listar los sandboxes de la fábrica"
   estados="$(issue estados)"
-  for s in $(sandbox sandbox ls | grep -E '^(issue|verificar|cierre)-' || true); do
+  for s in $lista; do
     if [[ "$s" == issue-* ]]; then
       sandbox repo push "$s" "$s" >/dev/null 2>&1 || true
       n="${s#issue-}"
@@ -487,6 +490,24 @@ apuntar_duda() {
   git -C "$wt" add "$carpeta/dudas.md"
   git -C "$wt" commit -q -m "[Humano] $pregunta"
   subir_rama_host
+}
+
+# --- El daemon de sbx --------------------------------------------------------------
+# Cuando sbx se actualiza, todas sus órdenes fallan hasta reiniciar el daemon. Se
+# reinicia aquí, al empezar cada vuelta, cuando ningún sandbox de la fábrica está
+# trabajando. Para todos los sandboxes, también los que no son de la fábrica; los
+# issue-N que se conservan arrancan solos con el siguiente sbx exec.
+asegurar_daemon() {
+  local r rc=0
+  if (( SECO )); then
+    sandbox daemon check || rc=$?
+    (( rc == 1 )) && log "(--dry-run) sbx se ha actualizado: haría falta reiniciar su daemon"
+    (( rc <= 1 )) || falla "el daemon de sbx no funciona"
+    return 0
+  fi
+  r="$(sandbox daemon ensure)" || falla "el daemon de sbx no funciona"
+  [[ "$r" == restarted ]] && log "sbx se ha actualizado: reiniciado su daemon (se han parado todos los sandboxes)"
+  return 0
 }
 
 # --- El sandbox del issue --------------------------------------------------------
