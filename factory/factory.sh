@@ -514,11 +514,11 @@ asegurar_daemon() {
 # Crea el sandbox si no existe y le lleva la rama issue-N del host. Solo se
 # llama cuando hace falta: antes del skill de fase o para resolver un conflicto.
 asegurar_sandbox() {
-  if ! sandbox sandbox exists "$sb"; then
-    sandbox sandbox create "$sb" "$PLANTILLA" . || falla "no se puede crear el sandbox $sb"
-    sandbox repo identity "$sb" factory factory@localhost || falla "no se puede configurar git en el sandbox $sb"
-    log "Creado el sandbox $sb"
-  fi
+  # Si ya existe, crear solo le da la red de factory.red (por si ha cambiado).
+  local nuevo=0
+  sandbox sandbox exists "$sb" || nuevo=1
+  sandbox_manager crear "$sb" || falla "no se puede crear o preparar el sandbox $sb"
+  (( nuevo )) && log "Creado el sandbox $sb"
   sandbox repo pull-branch "$sb" "issue-$N" || falla "no se puede llevar issue-$N al sandbox"
 }
 
