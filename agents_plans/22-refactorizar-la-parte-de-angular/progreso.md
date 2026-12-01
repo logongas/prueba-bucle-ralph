@@ -2,7 +2,7 @@
 
 ## Unidades hechas
 - [x] TAREA-01 · Subir el cliente a Angular 21
-- [ ] TAREA-02 · Angular Material, estilos globales y fuente del icono
+- [x] TAREA-02 · Angular Material, estilos globales y fuente del icono
 - [ ] TAREA-03 · Los servicios de `api/`
 - [ ] TAREA-04 · La lista hace sus llamadas con `api/`
 - [ ] TAREA-05 · Páginas, raíz y rutas en la estructura de carpetas de clase
@@ -11,3 +11,5 @@
 
 ## Decisiones pasadas a la wiki
 - diseno.md, «El cliente sube a Angular 21 y añade Angular Material 21» → agents_wiki/cliente/ADR.md, ADR-01
+- diseno.md, «El tema de Material es el precompilado `azure-blue.css`, en `angular.json`» → agents_wiki/cliente/ADR.md, ADR-02
+- diseno.md, «La fuente del icono se carga de Google Fonts, en `index.html`» → agents_wiki/cliente/ADR.md, ADR-03

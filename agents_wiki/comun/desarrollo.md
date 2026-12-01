@@ -40,6 +40,8 @@ El cliente está en Angular 21 y necesita Node `^20.19`, `^22.12` o `>=24` (ADR-
 cd cliente && npm run build
 ```
 
+Necesita red: el build de producción descarga la hoja de Material Icons de `fonts.googleapis.com` para incrustarla en `index.html` (ADR-03 de [cliente/ADR.md](/cliente/ADR.md)).
+
 ## Pasar los tests del cliente
 
 ```

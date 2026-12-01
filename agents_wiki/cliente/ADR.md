@@ -1,6 +1,6 @@
 ---
 type: decision
-description: "Decisiones del cliente Angular: la versión de Angular"
+description: "Decisiones del cliente Angular: la versión de Angular y Material, el tema precompilado de Material y la fuente de los iconos"
 tags: []
 ---
 
@@ -26,3 +26,36 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 - El cliente usa TypeScript 5.9 y necesita Node `^20.19`, `^22.12` o `>=24` (ver [Desarrollo](/comun/desarrollo.md)).
 - El código de las páginas de clase escritas para Material 20 o posterior funciona sin adaptarlo.
 - Las órdenes de compilar, probar y arrancar el cliente no cambian.
+
+## ADR-02 · El tema de Material es el precompilado `azure-blue.css`, puesto en `angular.json`
+
+**Contexto:** Angular Material necesita sus variables `--mat-sys-*` para que sus componentes (el diálogo) tengan fondo, color y tipografía. El sistema de diseño de clase, que traerá su propia parte de Material y sus tokens `--mlt-sys-*`, todavía no está en el cliente.
+
+**Decisión:** `@angular/material/prebuilt-themes/azure-blue.css` va el primero en el array `styles` de `cliente/angular.json`, en `build` y en `test`, seguido de `src/styles.scss`. `src/styles.scss` solo hace `@use` del SASS global, que está en `src/styles/` (por ahora, `s02_vendor/material/_dialog.scss`).
+
+**Alternativas descartadas:**
+
+- `@include mat.theme((color: mat.$azure-palette, typography: Roboto, density: 0))` en `styles.scss`: obliga a elegir ya paleta, tipografía y densidad, que son decisiones del sistema de diseño.
+- Mantener `styles.css` y poner `_dialog.scss` directamente en `angular.json`: la página de clase de estructura de carpetas dice que el SASS global se referencia desde `styles.scss`.
+
+**Consecuencias:**
+
+- No cambia nada visible: `azure-blue.css` es una sola regla `html{…}` que solo declara variables.
+- Cuando llegue el sistema de diseño, su tema sustituye esta entrada de `angular.json`.
+- Hasta entonces, las variables `--mlt-sys-*` que usa `_dialog.scss` no tienen valor y Material usa las suyas (`--mat-sys-*`).
+
+## ADR-03 · La fuente de los iconos de Material se carga de Google Fonts, en `index.html`
+
+**Contexto:** `MatIcon` pinta los iconos (la × de los diálogos, `<mat-icon>close</mat-icon>`) con la fuente de la clase `material-icons`. Sin ella se ve la palabra «close».
+
+**Decisión:** un `<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">` en el `<head>` de `cliente/src/index.html`, justo después del `<link rel="icon" …>`, como hace `ng add @angular/material`.
+
+**Alternativas descartadas:**
+
+- El paquete npm `material-icons` importado desde los estilos: añade una dependencia y copia a `dist` unos 1,86 MB de fuentes (diez ficheros) para usar uno de 128 kB.
+- No cargarla: los iconos se verían como texto.
+
+**Consecuencias:**
+
+- El build de producción descarga la hoja de `fonts.googleapis.com` para incrustarla en `index.html`, así que `npm run build` necesita red (ver [Desarrollo](/comun/desarrollo.md)). El navegador también tiene que llegar a Google Fonts; sin red, los iconos se ven como texto.
+- No se usa `ng add @angular/material` (ADR-01), así que no hay Roboto ni la clase `mat-typography` en el `<body>`.

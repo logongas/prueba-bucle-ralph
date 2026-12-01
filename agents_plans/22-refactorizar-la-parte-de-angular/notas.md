@@ -66,3 +66,13 @@
   - `cd cliente && npm run build` → bien. `npx ng test --no-watch --browsers=ChromeHeadless` → 47 de 47 SUCCESS.
   - Wiki: `agents_wiki/cliente/ADR.md` nuevo con ADR-01 (Angular 21), la línea de Node en `comun/desarrollo.md` y la sección «Cliente» en `index.md`.
 - Probaría después: TAREA-02 (`npm install @angular/material@21 @angular/cdk@21`, misma menor que core: 21.2). Para cualquier `ng update`/`ng add` futuro en el sandbox, poner `NG_DISABLE_VERSION_CHECK=1`.
+
+## 2026-12-01 23:59 · Implementando · TAREA-02 · Angular Material, estilos globales y fuente del icono
+- Intentado: instalar Material y CDK 21 sin `ng add`, pasar a `styles.scss` con `_dialog.scss`, el tema en `angular.json` y el `<link>` de Material Icons.
+- Pasó:
+  - `npm install @angular/material@~21.2.0 @angular/cdk@~21.2.0` instaló 21.2.14 (misma menor que core 21.2.26). En `package.json` quedan como `^21.2.14`, igual que el resto de `@angular/*`.
+  - `cliente/src/styles.css` → `styles.scss` (git mv) con solo `@use './styles/s02_vendor/material/dialog';`. `_dialog.scss` copiado tal cual de la página de diálogos (export raw de la sección «Personalizar el contenedor de Material»).
+  - `angular.json`: `styles` de build y test con `azure-blue.css` y `src/styles.scss`. `index.html`: el `<link>` de Material Icons tras el del favicon.
+  - `cd cliente && npm run build` → bien (styles 7,05 kB, con `--mat-dialog-container-shape` del override; la hoja de Material Icons incrustada en `index.html`). `npx ng test --no-watch --browsers=ChromeHeadless` → 47 de 47 SUCCESS.
+  - Wiki: ADR-02 y ADR-03 en `cliente/ADR.md`; página nueva `cliente/arquitectura.md` (por ahora solo versión y estilos: las tareas siguientes le añaden el árbol, `api/` y los diálogos); nota de red en «Compilar el cliente» de `comun/desarrollo.md`; `index.md`.
+- Probaría después: TAREA-03, los servicios de `api/`. `npm run build` no compila lo que no importa nadie, así que conviene comprobar `api/` también con `npx tsc -p tsconfig.app.json --noEmit` o con los tests.
