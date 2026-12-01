@@ -1,5 +1,6 @@
 ---
 name: do-factory-conflictos
+model: opus
 description: Ayuda a la persona a traer la rama de desarrollo a la rama de un issue cuando hay conflictos que la fábrica no ha sabido resolver, en el worktree del issue. Si la persona ya lo ha resuelto a mano, lo comprueba. Al acabar, sube la rama y devuelve el issue a la fábrica (o deja seguir con /do-factory-cerrar). Lo lanza la persona en el host. Con --respuestas (lo lanza el bucle cuando la persona mueve la tarjeta a Respondido) solo contesta que un conflicto se resuelve con Claude.
 argument-hint: "<número del issue> | --respuestas <fichero>"
 disable-model-invocation: true

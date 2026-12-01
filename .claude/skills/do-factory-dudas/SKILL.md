@@ -1,5 +1,6 @@
 ---
 name: do-factory-dudas
+model: opus
 description: Fase Humano de la fábrica. Resuelve las dudas sin resolver de dudas.md de un issue, apunta las respuestas, hace su commit en la rama del issue y devuelve el issue al bucle (columna Pendiente). Lo lanza la persona en el host, preguntándole una a una; o el bucle, con --respuestas, con lo que la persona ha respondido desde GitHub.
 argument-hint: "<carpeta-del-issue> | --respuestas <fichero>"
 disable-model-invocation: true

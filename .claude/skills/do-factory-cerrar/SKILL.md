@@ -1,5 +1,6 @@
 ---
 name: do-factory-cerrar
+model: opus
 description: Cierra un issue de la fábrica después de que la persona lo haya revisado, o lo devuelve a la fábrica si pide que siga. Lanza factory/cerrar.sh, que pasa la red de seguridad en un clon limpio, hace git merge --squash en la rama de desarrollo, cierra el issue y borra su rama. Lo lanza la persona en el host (enseña lo que se va a fusionar y pide confirmación), o el bucle con --respuestas, con lo que la persona ha marcado en GitHub.
 argument-hint: "<número del issue> | --respuestas <fichero>"
 disable-model-invocation: true

@@ -1,5 +1,6 @@
 ---
 name: do-factory-fase-planeando
+model: opus
 description: Fase Planeando de la fábrica. Escribe o repasa un solo plan de la carpeta de un issue (prd.md, spec.md, diseno.md o tareas.md, los que pida el issue), sin preguntar, y termina con su commit y su informe de vuelta.
 argument-hint: "<carpeta-del-issue> \"<motivo>\""
 disable-model-invocation: true

@@ -26,6 +26,7 @@ Normalmente los lanza el bucle dentro del sandbox del issue, sin nadie delante. 
 ## Mientras se trabaja
 
 - **No se pregunta nunca.** Una duda se resuelve con el skill `do-factory-decidir`. Si devuelve `A HUMANO`, la duda va a `dudas.md` y la vuelta termina ahí, con su commit y su informe. La duda se escribe con sus **`Opciones`** (las que devuelve `do-factory-decidir`, la recomendada la primera y «Otra» la última), con el formato de `factory/formatos.md`: con ellas la persona puede responder desde GitHub marcando una casilla.
+- **Nunca el modelo por defecto.** Cada skill lleva `model:` en su frontmatter (`opus`, o `sonnet` si basta), cada `claude -p` del bucle lleva `--model` y cada `Agent` lleva `model` (`sonnet` para buscar, razonar y refutar; `opus` para juzgar). Sin él se hereda el modelo por defecto, que puede ser el más caro (Fable).
 - **Una sola unidad de trabajo** (la que diga el `SKILL.md` de la fase), y se termina. No se empieza la siguiente aunque sobre tiempo. **Tampoco si el motivo pide varias**: se hace la primera y el informe dice en «Queda» las demás.
 - **Los planes solo los escribe `do-factory-fase-planeando`.** Si otra fase ve que un plan está mal, lo apunta en `cambios-plan.md` con la prueba, y sigue con lo que pueda o termina.
 - **Lo que no es de la fase no se toca**, aunque esté al lado y sea fácil. Si se ve algo que convendría hacer, se apunta en `notas.md`.

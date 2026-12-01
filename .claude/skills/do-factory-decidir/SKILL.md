@@ -1,5 +1,6 @@
 ---
 name: do-factory-decidir
+model: opus
 description: Resuelve una duda de la fábrica sin preguntar a nadie, con el patrón Razonador-Refutador-Juez. Modo diseño para elegir entre opciones y modo causa para encontrar por qué falla algo. Lo usan los skills do-factory-* cuando no saben qué hacer; si no se puede decidir, devuelve A HUMANO con lo descartado y lo abierto.
 argument-hint: "<diseño|causa> <la duda, con su contexto>"
 ---
@@ -10,14 +11,38 @@ Los skills de la fábrica corren sin nadie delante y no preguntan nunca. Cuando 
 
 Patrón: https://logongas.es/doku.php?id=cursos:sdd:13-patrones-agenticos#razonador-refutador-juez
 
-## Antes de nada: ¿hace falta?
+## Antes de nada: ¿es de la persona?
 
-- Si la respuesta es **obvia por la intención del issue** (el cuerpo del issue y la Intención de sus planes), se decide sin el patrón. Se devuelve igual, con el motivo, para que quien llama lo apunte.
-- Si la respuesta **exige cambiar `prd.md`**, no se decide: es de la persona. Se devuelve `A HUMANO`.
+Si la respuesta **exige cambiar `prd.md`**, no se decide: es de la persona. Se devuelve `A HUMANO`.
+
+## Paso 0: el juez clasificador
+
+El patrón completo lanza siete subagentes o más. Casi siempre sobra. Antes, un **juez clasificador** mira la duda y decide si lo ve claro:
+
+1. Escribe la duda, las opciones (dos o tres) o, en modo causa, los hechos, y los **requisitos** que tiene que cumplir la respuesta. Los requisitos salen del issue, los planes, la wiki y el código: cita de dónde sale cada uno y no añadas ninguno que no esté escrito.
+2. Lanza el clasificador: `Agent` con `model: "sonnet"` y este encargo, con todo el contexto:
+
+   «Eres el juez clasificador. No modifiques ningún fichero; puedes leer el repositorio. Contexto: … Duda: … Opciones (o hechos): … Requisitos: … Decide si la respuesta está **clara**: una sola opción (o causa) cumple los requisitos y se ve sin tener que probar nada, o la intención del issue la deja escrita. Si dudas entre dos, **no** está clara. Responde solo con uno de estos dos formatos:
+
+   ```
+   CLARA
+   DECISIÓN: <la opción o la causa, en una línea>
+   Motivo: <por qué, citando el issue, la wiki o el código>
+   Descartado: <cada opción descartada y por qué>
+   ```
+
+   ```
+   NO CLARA
+   Motivo: <qué falta para decidir: qué hay que probar o entre qué opciones se duda>
+   ```»
+
+3. **Si devuelve `CLARA`**, esa es la respuesta: se devuelve tal cual (sin la línea `CLARA`), con el formato de «Qué devuelves». No se lanza nada más.
+4. **Si devuelve `NO CLARA`**, se sigue con el patrón de su modo (diseño o causa), con los mismos requisitos.
 
 ## Reglas para los subagentes
 
-- **Razonadores y refutadores**: `Agent` con `model: "sonnet"`. **El juez**: `Agent` sin `model`, con el modelo principal.
+- Todos los `Agent` llevan **siempre** `model`. **Nunca** se lanza un subagente sin él, porque heredaría el modelo principal, que es el más caro.
+- **El clasificador, los razonadores, los refutadores y el auditor**: `model: "sonnet"`. **El juez**: `model: "opus"`.
 - Cada subagente es nuevo y no ve esta conversación: su encargo lleva el contexto entero (la carpeta del issue, los ficheros que tiene que leer, la duda, los requisitos).
 - **Refutador**: puede leer código y lanzar tests, pero no propone soluciones ni escribe código. Devuelve cada cosa que no se sostiene con la prueba que la tumba, o `SE SOSTIENE` y por qué, con sus propias pruebas.
 - **Juez**: no propone otra opción ni escribe código de la aplicación. Decide por las pruebas, no por cuántas hay: un solo hecho comprobado que contradice una hipótesis la tumba.
@@ -25,7 +50,7 @@ Patrón: https://logongas.es/doku.php?id=cursos:sdd:13-patrones-agenticos#razona
 
 ## Modo diseño: elegir entre opciones
 
-1. **Opciones.** Escribe las opciones razonables (dos o tres) y los **requisitos** que tiene que cumplir la respuesta, sacados de los planes, la wiki y el código. Los requisitos se fijan antes de ver ninguna propuesta.
+1. **Opciones.** Las del paso 0, con sus mismos **requisitos**, fijados antes de ver ninguna propuesta.
 2. **Razonadores.** Un subagente por opción: «Defiende esta opción: cómo se implementa aquí, qué cuesta y qué pasa en los casos difíciles. Este es el contexto: … No reconozcas las ventajas de las otras: tu trabajo es la mejor versión de esta.»
 3. **Refutadores.** Un subagente nuevo por propuesta, **sin ver las demás**: «Aquí tienes una propuesta y los requisitos que tiene que cumplir. Tu único trabajo es encontrar el requisito que no cumple, con el escenario concreto. "La otra es mejor" no vale. Si cumple todos, dilo y por qué.»
 4. **Según cuántas sobrevivan:**
@@ -48,7 +73,7 @@ Patrón: https://logongas.es/doku.php?id=cursos:sdd:13-patrones-agenticos#razona
 
 ## Tres vueltas como máximo
 
-Una vuelta es pasar una vez por los pasos de su modo. Si a la tercera no queda ninguna opción o causa en pie, se para.
+Una vuelta es pasar una vez por los pasos de su modo (el paso 0 solo se hace una vez, al principio). Si a la tercera no queda ninguna opción o causa en pie, se para.
 
 ## Qué devuelves
 

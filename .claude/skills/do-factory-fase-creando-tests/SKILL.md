@@ -1,5 +1,6 @@
 ---
 name: do-factory-fase-creando-tests
+model: opus
 description: Fase Creando tests de la fábrica. Escribe una clase de tests por vuelta a partir de los planes y de las firmas públicas, sin leer los cuerpos del código, la ejecuta y termina con su commit y su informe de vuelta.
 argument-hint: "<carpeta-del-issue> \"<motivo>\""
 disable-model-invocation: true

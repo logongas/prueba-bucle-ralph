@@ -1,5 +1,6 @@
 ---
 name: do-factory-siguiente-fase
+model: sonnet
 description: Decide en qué fase de la fábrica está un issue, leyendo sin ejecutar código. Lo lanza el bucle de la fábrica en el host al principio de cada vuelta; termina con las líneas MOTIVO y FASE.
 argument-hint: "<carpeta-del-issue> <fase-actual>"
 disable-model-invocation: true

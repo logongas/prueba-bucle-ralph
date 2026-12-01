@@ -281,7 +281,7 @@ resolver_conflicto_en_sandbox() {
   log "Conflicto al traer $RAMA: lanzando /do-factory-fusionar"
   skill_en_marcha="$sb"
   lanzar_claude fusionar - sandbox sandbox exec --timeout "$T_FUSIONAR" "$sb" \
-    claude -p "/do-factory-fusionar $carpeta" --dangerously-skip-permissions --output-format json
+    claude -p "/do-factory-fusionar $carpeta" --model opus --dangerously-skip-permissions --output-format json
   skill_en_marcha=""
   log "do-factory-fusionar terminó con $ses_rc ($(ficheros_sesion))"
   apuntar_sesion Fusionando fusionar sandbox || true
@@ -366,7 +366,7 @@ aplicar_respuestas() {
   log "Lanzando /do-factory-$tipo --respuestas"
   # FACTORY_VUELTA llega al Bash de la sesión: cerrar.sh la usa para su telemetría
   lanzar_claude "$tipo-respuestas" "$wt" env FACTORY_VUELTA="$vuelta_n" timeout "$T_RESPUESTA" \
-    claude -p "/do-factory-$tipo --respuestas $f" --output-format json \
+    claude -p "/do-factory-$tipo --respuestas $f" --model opus --output-format json \
     --permission-mode default --strict-mcp-config --tools "Read,Grep,Glob,Bash,Edit,Write" \
     --allowedTools "Read" "Grep" "Glob" "Edit(/agents_plans/**)" "Edit(/.factory/**)" \
       "Bash(git log:*)" "Bash(git show:*)" "Bash(git diff:*)" "Bash(git status:*)" "Bash(git rev-parse:*)" \
@@ -436,7 +436,7 @@ trabajar_fase() {
   log "Lanzando /$skill"
   skill_en_marcha="$sb"
   lanzar_claude "$skill" - sandbox sandbox exec --timeout "$T_FASE" "$sb" \
-    claude -p "/$skill $carpeta \"${motivo//\"/\'}\"" --dangerously-skip-permissions --output-format json
+    claude -p "/$skill $carpeta \"${motivo//\"/\'}\"" --dangerously-skip-permissions --model opus --output-format json
   skill_en_marcha=""
   log "/$skill terminó con $ses_rc en $(( ${ses_duracion_ms:-0} / 60000 )) min ($(ficheros_sesion))"
   apuntar_sesion "$fase" "$skill" sandbox || true

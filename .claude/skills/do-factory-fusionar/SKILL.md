@@ -1,5 +1,6 @@
 ---
 name: do-factory-fusionar
+model: opus
 description: Resuelve los conflictos de traer la rama de desarrollo a la rama de un issue (git merge en curso), sin preguntar. Si no puede resolverlos con seguridad, cancela el merge para que lo haga la persona. Lo lanza el bucle de la fábrica dentro del sandbox, solo cuando hay conflictos.
 argument-hint: "<carpeta-del-issue>"
 disable-model-invocation: true
