@@ -22,7 +22,7 @@ La wiki responde qué hace el proyecto y con qué conceptos del dominio, cómo e
 - [Desarrollo](comun/desarrollo.md) — Órdenes para compilar, probar y arrancar el servidor y el cliente
 
 ## Cliente
-- [Arquitectura del cliente](cliente/arquitectura.md) — Cómo está hecho el cliente Angular: Angular 21 con Material 21, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos
+- [Arquitectura del cliente](cliente/arquitectura.md) — Cómo está hecho el cliente Angular: Angular 21 con Material 21, los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos
 - [Decisiones del cliente](cliente/ADR.md) — Decisiones del cliente Angular: la versión de Angular y Material, el tema precompilado de Material y la fuente de los iconos
 
 ## Servidor

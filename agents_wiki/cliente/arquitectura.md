@@ -1,12 +1,22 @@
 ---
 type: tecnico
-description: "Cómo está hecho el cliente Angular: Angular 21 con Material 21, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos"
+description: "Cómo está hecho el cliente Angular: Angular 21 con Material 21, los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos"
 tags: []
 ---
 
 # Arquitectura del cliente
 
 El cliente está en Angular 21 y usa Angular Material 21 (ADR-01 de [ADR.md](ADR.md)), instalado sin `ng add`: no hay Roboto ni la clase `mat-typography` en el `<body>`.
+
+## Las peticiones al servidor: `api/`
+
+`cliente/src/app/api/` tiene un servicio por controlador del servidor, con el nombre del controlador y el sufijo `Api`:
+
+- `api/api.ts`: `API_BASE_URL` (`http://localhost:8080`), `apiUrl(ruta)`, que le pone delante la base a una ruta que empieza por `/`, y `mensajesError(error)`, que saca de un `HttpErrorResponse` el `detail` de Problem Details (`[detail]`, o `[]` si no hay).
+- `api/tareas/tareas-api.ts`: `TareasApi`, las peticiones a `/tareas`. Su modelo, `Tarea`, está en `api/tareas/tarea.model.ts`.
+- `api/health/health-api.ts`: `HealthApi`, el `GET /health`, que devuelve texto.
+
+Los servicios son `@Injectable({ providedIn: 'root' })`, usan `HttpClient` y devuelven el `Observable` sin suscribirse ni tratar los errores: qué se hace con la respuesta o con el error lo decide quien llama. Las URLs se construyen siempre con `apiUrl()`.
 
 ## Estilos globales
 

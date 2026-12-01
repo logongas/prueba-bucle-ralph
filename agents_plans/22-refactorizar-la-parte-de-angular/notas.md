@@ -76,3 +76,14 @@
   - `cd cliente && npm run build` → bien (styles 7,05 kB, con `--mat-dialog-container-shape` del override; la hoja de Material Icons incrustada en `index.html`). `npx ng test --no-watch --browsers=ChromeHeadless` → 47 de 47 SUCCESS.
   - Wiki: ADR-02 y ADR-03 en `cliente/ADR.md`; página nueva `cliente/arquitectura.md` (por ahora solo versión y estilos: las tareas siguientes le añaden el árbol, `api/` y los diálogos); nota de red en «Compilar el cliente» de `comun/desarrollo.md`; `index.md`.
 - Probaría después: TAREA-03, los servicios de `api/`. `npm run build` no compila lo que no importa nadie, así que conviene comprobar `api/` también con `npx tsc -p tsconfig.app.json --noEmit` o con los tests.
+
+## 2026-12-02 00:05 · Implementando · TAREA-03 · Los servicios de `api/`
+- Intentado: crear `api/` como dice el diseño: `api/api.ts` (`API_BASE_URL`, `apiUrl()`, `mensajesError()`), `api/tareas/tarea.model.ts`, `api/tareas/tareas-api.ts` (`TareasApi`: `listar`, `crear`, `cambiarCompletada`, `borrar`) y `api/health/health-api.ts` (`HealthApi.estado`). `app.component.ts` no se toca.
+- Pasó:
+  - `cd cliente && npm run build` → bien (main 263,95 kB, igual que antes: nadie importa `api/` todavía, así que la build no lo compila).
+  - Para comprobar `api/` de verdad: un tsconfig temporal que extiende `tsconfig.json` (strict) con `include: ["src/app/api/**/*.ts"]` y `npx tsc -p` → sin errores. El fichero temporal se borró.
+  - `npx ng test --no-watch --browsers=ChromeHeadless` → 47 de 47 SUCCESS.
+  - Los tests `api/tareas/tareas-api.spec.ts` y `api/health/health-api.spec.ts` que cita el motivo **no** se han escrito: según el skill de Implementando los escribe Creando tests sin ver el código.
+  - `mensajesError()` devuelve `[detail]` solo si `error.error?.detail` es un string; si no, `[]`. Con `?? ''` en la página da lo mismo que el `err.error?.detail ?? ''` de hoy salvo si el servidor mandara un `detail` que no es texto, que no pasa (Problem Details siempre lo da como texto).
+  - Wiki: sección «Las peticiones al servidor: `api/`» en `cliente/arquitectura.md` y su `description` (también en `index.md`). Sin ADR: el diseño no tiene candidatas para `api/`.
+- Probaría después: TAREA-04 (la lista usa `TareasApi` y `HealthApi`, reexportando `Tarea` desde `app.component.ts`), y los tests de `api/` en Creando tests.
