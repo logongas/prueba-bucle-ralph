@@ -23,3 +23,25 @@
   - cómo entra `_dialog.scss` sin el resto de `src/styles/`.
 
   También tiene que decir dónde va la página de inicio (por ejemplo `features/inicio/paginas/inicio/`) y el nombre exacto de cada fichero.
+
+## 2026-12-01 23:55 · Planeando · diseno.md
+- Intentado: escribir diseno.md a partir de spec.md y de las dos páginas de logongas.es (descargadas con `&do=export_raw`).
+- Pasó: diseno.md escrito, con la subida de versión, los estilos globales, el icono ×, el árbol de `src/app/`, los servicios de `api/`, las páginas y rutas, los diálogos y los ficheros de tests nuevos. Se comprobó con `npm pack` lo siguiente:
+  - Material 19.2 no tiene `matIconButton` ni `matButton`. Material 20 y 21 sí.
+  - Angular 22 pide Node ^22.22.3, y el sandbox tiene 22.22.1.
+  - El builder de Karma sigue en build-angular 21.
+  - `azure-blue.css` solo declara variables en `html`.
+
+  Cuatro dudas resueltas con do-factory-decidir:
+  - Angular 21 con Material 21 (clara).
+  - El tema, `azure-blue.css` en angular.json (juez).
+  - La fuente del icono, un `<link>` a Google Fonts en index.html (juez).
+  - El inicio, en `shared/common/inicio/` (`features/inicio` cayó en la refutación).
+- Probaría después: tareas.md. Orden sugerido:
+  1. La subida a Angular 21 con la build y los tests en verde, antes de mover nada.
+  2. Material, estilos e icono.
+  3. `api/`.
+  4. Mover y renombrar páginas y raíz, y las rutas.
+  5. Los diálogos.
+
+  Ojo: la línea `Tests:` de las tareas de `api/` y de los diálogos es «unitarios» (Karma). El build de producción descarga la hoja de Google Fonts.
