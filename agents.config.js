@@ -8,6 +8,11 @@ export default {
     plantilla: "factory-prueba-bucle-ralph:v1",
     rama: "developer",       // de aquí salen las ramas issue-N y aquí se fusionan (merge --squash)
     tablero: 2,
+    // A dónde pueden conectarse los sandboxes de la fábrica (issue-N, verificar-…),
+    // además de lo que ya deja sbx (la API de Claude, npm, Maven…). Lo que acepta
+    // «sbx policy allow network»: "ejemplo.com", "*.ejemplo.com"… "**" es todo
+    // internet. Vacío o sin poner: solo lo que deja sbx.
+    red: ["**"],
     // Órdenes que deben pasar antes de fusionar un issue, en un clon limpio
     // (factory/cerrar.sh). Se lanzan en la raíz del repositorio.
     verificar: [

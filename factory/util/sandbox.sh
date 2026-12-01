@@ -28,7 +28,7 @@ MARGIN=300                   # seconds the host waits beyond --timeout before gi
 main() {
   local entity="${1:-}"; shift || true
   case "$entity" in
-    template|sandbox|repo|daemon) "$entity" "$@" ;;
+    template|sandbox|network|repo|daemon) "$entity" "$@" ;;
     ""|-h|--help|help) help_main ;;
     *) usage "unknown entity: $entity" ;;
   esac
@@ -114,6 +114,8 @@ sandbox() {
       exists "$name" && return 0
       sbx --no-input create --clone --name "$name" -t "$tpl" --pull never --no-progress "$agent" "$dir" >/dev/null ;;
     rm) need_args 1 "$@"
+      # Its network rules stay in sbx after removing it: they are removed first.
+      network clear "$1"
       # sbx always warns that commits inside a clone are lost: only shown if it fails.
       if exists "$1"; then
         local out; out="$(sbx rm --force "$1" 2>&1)" || { echo "$out" >&2; die "cannot remove $1"; }
@@ -147,6 +149,41 @@ sandbox() {
       return "$rc" ;;
     "") help_sandbox ;;
     *) usage "unknown action: sandbox $a" ;;
+  esac
+}
+
+# --- network -----------------------------------------------------------------
+# Only the rules added for one sandbox (sbx policy allow ... --sandbox NAME):
+# the global ones and those of a kit (not editable) are not touched. They do not depend on the
+# sandbox existing, and sbx keeps them after removing it ("sandbox rm" clears them).
+
+# The rules added for sandbox $1 (editable, scoped to it), as JSON objects, one per line.
+local_rules() {
+  local out
+  out="$(sbx policy ls "$1" --json 2>&1)" || die "sbx policy ls fails: $out"
+  jq -c --arg s "sandbox:$1" '.rules[]? | select(.applies_to == $s and .resource_type == "network" and .editable == true)' <<<"$out" \
+    || die "sbx policy ls --json gives something unexpected"
+}
+
+network() {
+  local a="${1:-}"; shift || true
+  case "$a" in
+    ls) need_args 1 "$@"
+      local_rules "$1" | jq -r 'select(.decision == "allow") | .resources[]' ;;
+    allow) need_args 2 "$@"
+      local name="$1" have h out; shift
+      have="$(network ls "$name")"
+      for h in "$@"; do
+        grep -qxF -- "$h" <<<"$have" && continue
+        out="$(sbx policy allow network --sandbox "$name" "$h" 2>&1)" || die "cannot allow $h in $name: $out"
+      done ;;
+    clear) need_args 1 "$@"
+      local id out
+      for id in $(local_rules "$1" | jq -r '.id'); do
+        out="$(sbx policy rm network --sandbox "$1" --id "$id" 2>&1)" || die "cannot remove the rule $id of $1: $out"
+      done ;;
+    "") help_network ;;
+    *) usage "unknown action: network $a" ;;
   esac
 }
 
@@ -205,6 +242,7 @@ Usage: factory/util/sandbox.sh <entity> <action> [args]
 Entities:
   template   the images sandboxes are created from
   sandbox    the sandboxes themselves
+  network    the hosts a sandbox can reach
   repo       the git clone inside a sandbox
   daemon     the sbx daemon
 EOF
@@ -228,13 +266,25 @@ factory/util/sandbox.sh sandbox create [--agent AGENT] NAME TEMPLATE [DIR]
                                                         create it with its own clone of the git repository
                                                         in DIR (default: the current directory); idempotent.
                                                         AGENT defaults to claude
-factory/util/sandbox.sh sandbox rm NAME                         remove it (nothing if it does not exist)
+factory/util/sandbox.sh sandbox rm NAME                         remove it (nothing if it does not exist), and
+                                                        its network rules
 factory/util/sandbox.sh sandbox stop NAME                       stop it (nothing if it does not exist)
 factory/util/sandbox.sh sandbox exec [--timeout SECONDS] NAME CMD [ARG...]
                                                         run CMD in the clone's folder, with the sandbox's
                                                         stdin, stdout and stderr. With --timeout, the
                                                         limit is applied inside the sandbox; if it runs
                                                         out, the sandbox is stopped and the exit code is 124
+EOF
+}
+help_network() {
+  cat <<'EOF'
+Only the rules added for one sandbox; sbx also applies its global rules and
+those of the agent's kit. A HOST is what "sbx policy allow network" takes:
+example.com, *.example.com, example.com:443... "**" is the whole internet.
+
+factory/util/sandbox.sh network ls NAME             the hosts allowed for NAME, one per line
+factory/util/sandbox.sh network allow NAME HOST...  allow them for NAME (those it already has are skipped)
+factory/util/sandbox.sh network clear NAME          remove all the rules of NAME
 EOF
 }
 help_daemon() {

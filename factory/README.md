@@ -13,10 +13,9 @@ Lleva cada issue del repositorio por sus fases, una vuelta tras otra. En cada vu
 | `telemetria.sh N [CARPETA]` | El bloque de telemetría del comentario «Cerrado»: tablas por sesión y por fase, con totales (ver [Telemetría](#telemetría)) |
 | `planes-desfasados.sh <carpeta>` | Qué planes de un issue están desfasados respecto a su source (`revisado-contra`) |
 | `tablero.sh` | Crea o comprueba lo que la fábrica necesita en GitHub: el tablero y la etiqueta (ver [Tablero](#tablero)) |
-| `sandboxes.sh [ls \| stop \| rm \| daemon]` | Los sandboxes de la fábrica, a mano: listarlos, pararlos, borrarlos (antes sube la rama de cada `issue-N`) o reiniciar el daemon de sbx si se ha actualizado. Ver [Los sandboxes de la fábrica](#los-sandboxes-de-la-fábrica) |
 | `sandbox/` | La plantilla del sandbox (`Dockerfile` y `construir.sh`) |
 
-Todo lo del issue (su estado, sus comentarios, las rondas de Humano, cerrarlo) pasa por [`lib/issue_manager.sh`](#el-issue-libissue_managersh), y el tablero lo crea [`lib/kanban_manager.sh`](#lib-y-sus-capas). Por debajo, lo que hablan con GitHub y con sbx lo hacen las herramientas de [`util/`](#herramientas-de-util). Todos tienen la misma forma: ver [Cómo están escritos los scripts](#cómo-están-escritos-los-scripts).
+Todo lo del issue (su estado, sus comentarios, las rondas de Humano, cerrarlo) pasa por [`lib/issue_manager.sh`](#el-issue-libissue_managersh), el tablero lo crea [`lib/kanban_manager.sh`](#lib-y-sus-capas) y los sandboxes de la fábrica los crea, con su red, [`lib/sandbox_manager.sh`](#los-sandboxes-de-la-fábrica), que también sirve para manejarlos a mano (listarlos, pararlos, borrarlos, darles la red de `factory.red`, reiniciar el daemon de sbx o comprobar todo lo que necesitan). Por debajo, lo que hablan con GitHub y con sbx lo hacen las herramientas de [`util/`](#herramientas-de-util). Todos tienen la misma forma: ver [Cómo están escritos los scripts](#cómo-están-escritos-los-scripts).
 
 Los skills están en `.claude/skills/do-factory-*`: `siguiente-fase` (decide la fase), `decidir` (resuelve dudas sin preguntar), uno por fase (`fase-planeando`, `fase-implementando`, `fase-creando-tests`, `fase-depurando`) y `fusionar` (resuelve los conflictos de traer la rama de desarrollo, o los deja para la persona). La persona lanza, en la fase Humano: `dudas` (responder lo que la fábrica no puede decidir), `conflictos` (resolver los conflictos que la fábrica no ha sabido resolver) y `cerrar` (fusionar y cerrar un issue que la fábrica da por terminado, después de revisarlo). Los tres los lanza también el bucle con `--respuestas`, cuando la persona ha respondido desde GitHub (ver [Humano: responder desde GitHub](#humano-responder-desde-github)).
 
@@ -87,6 +86,7 @@ El agente del sandbox lleva un token propio, limitado a este repositorio: con é
 
 ```bash
 factory/tablero.sh --comprobar
+factory/lib/sandbox_manager.sh comprobar    # sbx, KVM, el daemon, los logins, la plantilla y la red
 sbx --no-input create --clone --name prueba -t <factory.plantilla> --pull never claude .
 sbx exec prueba gh issue view 1 --json title          # lee issues con el token
 sbx exec prueba factory/lib/issue_manager.sh leer 1   # y la fábrica también (sin node ni configuración)
@@ -116,6 +116,7 @@ Todas van dentro de `factory`:
 - `plantilla`: nombre de la plantilla de sbx con la que se crea el sandbox de cada issue (`issue-1`, `issue-2`...). Se construye con `factory/sandbox/construir.sh`.
 - `fases`: los nombres de las fases que tienen skill, que son también los de sus columnas en el tablero. Backlog, Pendiente, Hecho, Humano y Respondido existen siempre y no van en la lista. El skill de cada fase se llama `do-factory-fase-<fase>`, con el nombre sin acentos, en minúsculas y con guiones (`Creando tests` → `do-factory-fase-creando-tests`), y se lanza con la carpeta del issue y el motivo de `do-factory-siguiente-fase` como argumentos.
 - `rama`: rama de desarrollo. De ella salen las ramas de los issues (`issue-N`) y en ella se fusionan, con `git merge --squash`. No es la rama principal del repositorio.
+- `red`: a dónde pueden conectarse los sandboxes de la fábrica, además de lo que ya deja sbx (la API de Claude, los registros de paquetes…). Es una lista de lo que acepta `sbx policy allow network`: `"ejemplo.com"`, `"*.ejemplo.com"`, `"ejemplo.com:443"`… `["**"]` es todo internet, para que el agente pueda leer lo que enlaza un issue o buscar documentación. Vacía o sin poner: solo lo que deja sbx, y un skill que necesite otra web acaba en Error (`403 Approval required`). Ver [La red de los sandboxes](#la-red-de-los-sandboxes).
 - `tablero`: número del tablero Kanban. Lo escribe `factory/tablero.sh` al crearlo.
 - `verificar`: todas las pruebas que tienen que pasar (unitarios, API y e2e cuando los haya), en un clon limpio y desde la raíz. Es la red de seguridad: se pasa antes de dejar un issue terminado en Humano y, al cerrarlo, antes del push. Por ejemplo `cd servidor && ./mvnw -q verify` y `cd cliente && npm ci && npm run build`.
 
@@ -236,11 +237,21 @@ Lo que hace el bucle solo:
 A mano, con el bucle parado:
 
 ```bash
-factory/sandboxes.sh              # los de la fábrica y su estado
-factory/sandboxes.sh stop [12…]   # pararlos (todos, o los que se digan)
-factory/sandboxes.sh rm [12…]     # borrarlos; antes sube la rama de cada issue-N (--force: aunque el bucle esté en marcha)
-factory/sandboxes.sh daemon       # reiniciar el daemon de sbx si se ha actualizado
+factory/lib/sandbox_manager.sh              # los de la fábrica y su estado
+factory/lib/sandbox_manager.sh stop [12…]   # pararlos (todos, o los que se digan)
+factory/lib/sandbox_manager.sh rm [12…]     # borrarlos; antes sube la rama de cada issue-N (--force: aunque el bucle esté en marcha)
+factory/lib/sandbox_manager.sh red [12…]    # darles ya la red de factory.red y ver la que tiene cada uno
+factory/lib/sandbox_manager.sh daemon       # reiniciar el daemon de sbx si se ha actualizado
+factory/lib/sandbox_manager.sh comprobar    # comprobar, sin cambiar nada, lo que necesitan; dice cómo arreglar lo que falle
 ```
+
+### La red de los sandboxes
+
+sbx corta todas las conexiones que no permite una regla. Además de sus reglas globales y las del agente, la fábrica da a cada sandbox suyo los hosts de `factory.red`, con reglas de sbx **solo para ese sandbox** (`sbx policy allow network --sandbox NOMBRE`): la política global de la máquina, que vale también para los sandboxes que no son de la fábrica, no se toca.
+
+- Al crear un sandbox (`sandbox_manager.sh crear`): el `issue-N` del bucle y el `verificar-…` de la red de seguridad. Si se queda a medias (sin red o sin identidad de git), se borra y la vuelta siguiente lo crea otra vez.
+- En cada vuelta, al `issue-N` que ya existía (el bucle también llama a `crear`, que entonces solo le da la red): un cambio de `factory.red` llega solo, sin borrar nada. Los hosts que ya tiene no se repiten. Quitar un host de `factory.red` no se lo quita a los que ya existen: se borran (`factory/lib/sandbox_manager.sh rm`) y el bucle los crea otra vez.
+- Al borrar un sandbox (`sandbox.sh sandbox rm`), se borran sus reglas: sbx las guarda aunque el sandbox ya no exista.
 
 ## Herramientas de `util/`
 
@@ -250,24 +261,25 @@ Acciones de bajo nivel que no saben nada de la fábrica (ni fases, ni Humano, ni
 | --- | --- | --- |
 | `factory/util/github.sh` | `repo`, `issue`, `comment`, `label`, `user` | Los issues del repositorio de la carpeta actual (o de `GH_REPO`), también su issue status (`issue status`, `issue set-status`) |
 | `factory/util/kanban.sh` | `board`, `field`, `view`, `item` | Un tablero de GitHub Projects, de usuario u organización (`KANBAN_OWNER` y `KANBAN_NUMBER`). Una columna es el valor del campo `Status`: `item set REPO N Status Planeando` |
-| `factory/util/sandbox.sh` | `template`, `sandbox`, `repo`, `daemon` | Sandboxes de sbx con un clon del repositorio: crear, listar los de una carpeta, ejecutar con límite de tiempo **dentro** del sandbox, traer una rama del host y subirla; reiniciar el daemon si sbx se ha actualizado |
+| `factory/util/sandbox.sh` | `template`, `sandbox`, `network`, `repo`, `daemon` | Sandboxes de sbx con un clon del repositorio: crear, listar los de una carpeta, ejecutar con límite de tiempo **dentro** del sandbox, los hosts a los que se puede conectar cada uno, traer una rama del host y subirla; reiniciar el daemon si sbx se ha actualizado |
 
 Todas siguen las mismas reglas: los datos van a stdout y los errores a stderr; las preguntas (`exists`, `is-clean`, `can-write`...) salen con 0 (sí) o 1 (no); 2 es un error de uso y cualquier otro valor, un fallo. Crear y borrar son idempotentes.
 
 ## `lib/` y sus capas
 
 ```
-factory.sh   cerrar.sh   tablero.sh   skills (host y sandbox)
-      \          |          |           /
-   lib/issue_manager.sh        lib/kanban_manager.sh      (saben de la fábrica)
-      |               \              /
- util/github.sh        util/kanban.sh                     (no saben de la fábrica)
+factory.sh   cerrar.sh   tablero.sh   skills (host y sandbox)   factory.sh, verificar.sh y la persona
+      \          |          |           /                          |
+   lib/issue_manager.sh        lib/kanban_manager.sh      lib/sandbox_manager.sh   (saben de la fábrica)
+      |               \              /                          |
+ util/github.sh        util/kanban.sh                      util/sandbox.sh          (no saben de la fábrica)
 ```
 
 - **`lib/issue_manager.sh`**: todo lo del issue, en el idioma de la fábrica (ver [abajo](#el-issue-libissue_managersh)).
 - **`lib/elegir_issue.sh`**: qué issue coge el bucle ahora. Lee el filtro de `-i`/`--issue-filter` (un número es un issue; si no, la cuenta del autor), se lo pasa a `issue_manager.sh candidatos` y, entre los candidatos, prefiere los de Respondido y después los que están en el bucle (`en_el_bucle`). Las reglas de GitHub (estado, autor con permiso, bloqueos) siguen en `issue_manager.sh`. Se carga con `source`, solo desde `factory.sh`, y no escribe en el log: lo que cuenta va por stderr.
 - **`lib/kanban_manager.sh crear | comprobar`**: crea o comprueba el tablero (columnas, vista `Kanban`, enlace al repositorio). No sabe nada de issues.
-- **`lib/comun.sh`**: lo que comparten los scripts y los dos managers, y que, a diferencia de `util/`, sí sabe de la fábrica: ir a la carpeta principal (aunque se lance desde un worktree), leer `agents.config.js`, la lista de estados de un issue (`lista_estados`), la ruta del worktree de un issue, el push sin las líneas `remote:`, los envoltorios `github`, `sandbox` e `issue` (este, de `issue_manager.sh`), la carpeta de planes de un issue (`carpeta_issue`, `slug`) y lo que comparten el bucle y `cerrar.sh` para la telemetría (`siguiente_vuelta`, `anadir_linea`, `apuntar_red`). Se carga con `source` y al cargarse no hace nada: solo define funciones.
+- **`lib/sandbox_manager.sh crear | ls | stop | rm | red | daemon | comprobar`**: los sandboxes de la fábrica (ver [Los sandboxes de la fábrica](#los-sandboxes-de-la-fábrica)). `crear` lo usan el bucle y `verificar.sh`: crea el sandbox con la plantilla, la identidad de git y la red de `factory.red`. Las demás acciones son para la persona. Es el único que lee `factory.red`.
+- **`lib/comun.sh`**: lo que comparten los scripts y los managers, y que, a diferencia de `util/`, sí sabe de la fábrica: ir a la carpeta principal (aunque se lance desde un worktree), leer `agents.config.js`, la lista de estados de un issue (`lista_estados`), la ruta del worktree de un issue, el push sin las líneas `remote:`, los envoltorios `github`, `sandbox`, `issue` (de `issue_manager.sh`) y `sandbox_manager`, la carpeta de planes de un issue (`carpeta_issue`, `slug`) y lo que comparten el bucle y `cerrar.sh` para la telemetría (`siguiente_vuelta`, `anadir_linea`, `apuntar_red`). Se carga con `source` y al cargarse no hace nada: solo define funciones.
 
 Para decidir dónde va una función: si te la llevarías a otro proyecto, va a `util/` como herramienta ejecutable; si es del issue, va a `issue_manager.sh`; si sabe de la fábrica y la usan dos scripts o más, va a `lib/comun.sh`; si solo la usa un script, se queda en él.
 

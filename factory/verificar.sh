@@ -47,7 +47,7 @@ preparar() {
 # (de una verificación que se cortó), se tira.
 crear_sandbox_limpio() {
   sandbox sandbox rm "$SB"
-  sandbox sandbox create "$SB" "$PLANTILLA" . 2>>"$LOG"
+  sandbox_manager crear "$SB" 2>>"$LOG"
   trap 'sandbox sandbox rm "$SB" >/dev/null 2>&1 || true' EXIT
   sandbox repo checkout-branch "$SB" "$REF" verificar >> "$LOG" 2>&1
   echo "Rama $REF en $(sandbox sandbox exec "$SB" git log -1 --format='%h %s')" | tee -a "$LOG"
