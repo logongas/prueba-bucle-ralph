@@ -32,6 +32,8 @@ Escucha en `http://localhost:8080`.
 cd cliente && npm install
 ```
 
+El cliente está en Angular 21 y necesita Node `^20.19`, `^22.12` o `>=24` (ADR-01 de [cliente/ADR.md](/cliente/ADR.md)). Las órdenes de `ng` se lanzan con el CLI del proyecto (`npx ng`).
+
 ## Compilar el cliente
 
 ```

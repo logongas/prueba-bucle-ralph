@@ -57,3 +57,12 @@
 
   progreso.md creado con las siete en `[ ]`. Ninguna duda nueva: separar 04 y 05 es solo orden de trabajo y no cambia nada visible.
 - Probaría después: Implementando, TAREA-01. Tras TAREA-01 y TAREA-04 conviene pasar los tests de siempre, que todavía compilan. `npm run build` no compila lo que no importa nadie: `api/` en TAREA-03 y los diálogos.
+
+## 2026-12-01 23:58 · Implementando · TAREA-01 · Subir el cliente a Angular 21
+- Intentado: terminar la subida 20→21. La vuelta anterior (93867bd, Angular 20) dejó sin commit `package.json` y `package-lock.json` ya en 21 (`@angular/core` 21.2.26, `@angular/cli` 21.2.31, TypeScript 5.9.3, instalados en `node_modules`), sin informe ni notas: no constaba si se habían aplicado las migraciones.
+- Pasó:
+  - `npx ng update` a secas intenta bajar el CLI `latest` (22), que pide Node ≥22.22.3, y aborta con Node 22.22.1. Con `NG_DISABLE_VERSION_CHECK=1` usa el CLI local.
+  - Migraciones obligatorias relanzadas con `NG_DISABLE_VERSION_CHECK=1 npx ng update @angular/core --migrate-only --from=20.3.0 --to=21.2.26 --allow-dirty` y lo mismo para `@angular/cli` (--to=21.2.31): todas «No changes made». No se aplican las opcionales (`router-current-navigation`, `use-application-builder`). `app.config.ts` sigue con `provideZoneChangeDetection` y `angular.json` con los builders de build-angular.
+  - `cd cliente && npm run build` → bien. `npx ng test --no-watch --browsers=ChromeHeadless` → 47 de 47 SUCCESS.
+  - Wiki: `agents_wiki/cliente/ADR.md` nuevo con ADR-01 (Angular 21), la línea de Node en `comun/desarrollo.md` y la sección «Cliente» en `index.md`.
+- Probaría después: TAREA-02 (`npm install @angular/material@21 @angular/cdk@21`, misma menor que core: 21.2). Para cualquier `ng update`/`ng add` futuro en el sandbox, poner `NG_DISABLE_VERSION_CHECK=1`.

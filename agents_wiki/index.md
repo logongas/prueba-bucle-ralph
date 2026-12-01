@@ -21,6 +21,9 @@ La wiki responde qué hace el proyecto y con qué conceptos del dominio, cómo e
 - [Glosario](comun/glosario.md) — Las palabras del dominio de la lista de tareas y qué significan
 - [Desarrollo](comun/desarrollo.md) — Órdenes para compilar, probar y arrancar el servidor y el cliente
 
+## Cliente
+- [Decisiones del cliente](cliente/ADR.md) — Decisiones del cliente Angular: la versión de Angular
+
 ## Servidor
 - [Arquitectura del servidor](servidor/arquitectura.md) — Cómo está organizado el servidor Spring Boot: un solo paquete, capas por estereotipo con su sufijo de nombre, inyección por constructor y qué puede depender de qué, comprobado con ArchUnit en ArquitecturaTest
 - [Decisiones del servidor](servidor/ADR.md) — Decisiones del servidor Spring Boot: endpoint de vida, CORS por controlador, IDs, códigos de respuesta de la API, campos en castellano, validación con 400 y Problem Details, y reglas de arquitectura con ArchUnit como tests JUnit normales sobre capas reconocidas por el estereotipo de Spring
