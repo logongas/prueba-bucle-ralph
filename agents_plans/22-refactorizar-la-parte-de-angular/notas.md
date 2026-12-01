@@ -45,3 +45,15 @@
   5. Los diálogos.
 
   Ojo: la línea `Tests:` de las tareas de `api/` y de los diálogos es «unitarios» (Karma). El build de producción descarga la hoja de Google Fonts.
+
+## 2026-12-01 23:45 · Planeando · tareas.md
+- Intentado: descomponer diseno.md en tareas y crear progreso.md.
+- Pasó: tareas.md escrito con TAREA-01 a TAREA-07, en este orden:
+  - 01, subir a Angular 21. 02, Material, estilos e icono. Las dos con `Tests: no`.
+  - 03, `api/`, con `Tests: unitarios`.
+  - 04, la lista usa `api/` sin moverse, y reexporta `Tarea` para que `app.component.spec.ts` siga compilando.
+  - 05, mover y renombrar páginas, raíz y rutas. Desde aquí los tests de siempre no compilan hasta que Depurando los mueva.
+  - 06, `mlt-dialogo`, y 07, `DialogoConfirmar`, con `Tests: unitarios`.
+
+  progreso.md creado con las siete en `[ ]`. Ninguna duda nueva: separar 04 y 05 es solo orden de trabajo y no cambia nada visible.
+- Probaría después: Implementando, TAREA-01. Tras TAREA-01 y TAREA-04 conviene pasar los tests de siempre, que todavía compilan. `npm run build` no compila lo que no importa nadie: `api/` en TAREA-03 y los diálogos.
