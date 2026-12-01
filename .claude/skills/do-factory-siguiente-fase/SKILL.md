@@ -34,11 +34,11 @@ Decide en qué fase está el issue **ahora**. Es la pieza central de la fábrica
 
 En este orden. La primera que se cumple decide:
 
-1. **Sin lista de planes.** El cuerpo del issue no tiene la sección `## Planes` → **Humano**: la persona tiene que decir qué planes necesita.
+1. **Sin lista de planes.** El cuerpo del issue no tiene la sección `Planes`, o la tiene sin ningún plan marcado (ver `factory/formatos.md`, «Los planes») → **Humano**: la persona tiene que decir qué planes necesita.
 2. **Fallo de entorno.** El último informe dice `fallo de entorno` (sin red, sin disco, una herramienta que falta) → **Error**, con el motivo. No es una fase: repetirla no lo arregla.
 3. **Dudas sin resolver.** `dudas.md` tiene alguna con `Estado: [ ]` → **Humano**.
 4. **Rebotes.** Los tres últimos informes son de la misma fase y la misma unidad de trabajo, sin avance entre ellos → **Humano**.
-5. **Planes.** Falta algún plan de la lista del issue, hay algún cambio `[ ]` en `cambios-plan.md` o `planes-desfasados.sh` da alguno → **Planeando**.
+5. **Planes.** Falta algún plan de la lista del issue (solo los marcados), hay algún cambio `[ ]` en `cambios-plan.md` o `planes-desfasados.sh` da alguno → **Planeando**.
 6. **Informes que no cuadran.** Si los commits de la última vuelta tocan código que su informe no menciona, si falta el informe de la última vuelta, o si hay un commit `restos sin commit`: no des nada por bueno. Elige la fase que lo vuelva a comprobar: **Implementando** si lo que no se sabe es si compila la aplicación, **Depurando** si hay tests.
 7. **Fases sin terminar.** La primera fase de `factory.fases`, en su orden, cuya «Terminada cuando» no se cumpla, mirando su «Cuándo toca». Un test que no compila es de Depurando, no de Implementando.
 8. **Todo terminado** → **Terminado**, pero solo después de la comprobación de abajo.

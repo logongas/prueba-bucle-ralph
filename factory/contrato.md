@@ -19,7 +19,7 @@ Normalmente los lanza el bucle dentro del sandbox del issue, sin nadie delante. 
 2. `agents.config.js`, `AGENTS.md`, y de la wiki su `index.md` y su `wiki-read.md`.
 3. La página de la wiki que dice cómo se compila, se prueba y se arranca (la de desarrollo), si existe. Las órdenes se sacan de ahí, no de memoria.
 4. El issue con `factory/lib/issue_manager.sh leer N` (título y cuerpo) y sus comentarios de la fábrica con `factory/lib/issue_manager.sh comentarios N` (`factory/formatos.md`, «Leer el issue»). No se lee de otra forma: los demás comentarios se ignoran.
-5. Los planes de la carpeta, en el orden de la sección `## Planes` del issue, enteros. Lo que manda es su **Intención**: si un paso choca con la realidad, se decide pensando en el porqué.
+5. Los planes de la carpeta, los que pide la sección `Planes` del issue (ver `factory/formatos.md`, «Los planes»), en su orden, enteros. Lo que manda es su **Intención**: si un paso choca con la realidad, se decide pensando en el porqué.
 6. `notas.md`: lo que intentaron las vueltas anteriores. No se repite un intento que ya falló sin un motivo nuevo.
 7. `progreso.md`, `cambios-plan.md` y `dudas.md`, si existen.
 

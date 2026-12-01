@@ -14,7 +14,7 @@ En los ejemplos, `N` es el número del issue y `<carpeta>` la carpeta del issue 
 
 ```
 <carpeta>/
-├── spec.md, tareas.md...   los planes que pide el issue en su sección "## Planes"
+├── spec.md, tareas.md...   los planes que pide el issue en su sección "Planes"
 ├── progreso.md             qué está hecho
 ├── cambios-plan.md         planes que alguna fase ha visto que están mal
 ├── dudas.md                lo que tiene que decidir la persona
@@ -26,7 +26,20 @@ Solo existen los ficheros que hacen falta: un issue recién empezado no tiene ni
 
 ## Los planes
 
-Los planes que tiene el issue y su orden los dice el cuerpo del issue, en la sección `## Planes`. Los posibles, en el orden en que van cuando están: `prd.md`, `spec.md`, `diseno.md`, `tareas.md`.
+Los planes que tiene el issue los dice su cuerpo, en la sección `Planes`. Los posibles, en el orden en que van cuando están: `prd.md`, `spec.md`, `diseno.md`, `tareas.md`.
+
+La sección la escribe la plantilla de issue (`.github/ISSUE_TEMPLATE/fabrica.yml`): un título `### Planes` y una casilla por plan. **Solo cuentan los marcados** (`- [x]` o `- [X]`); los `- [ ]` no. La persona puede marcar o desmarcar casillas después, en el issue.
+
+```markdown
+### Planes
+
+- [ ] prd.md
+- [X] spec.md
+- [ ] diseno.md
+- [X] tareas.md
+```
+
+También vale el formato antiguo, de los issues anteriores a la plantilla: un título `## Planes` y una lista sin casillas, donde cuentan todos. Si no hay sección `Planes`, o no tiene ningún plan marcado, el issue **no tiene lista de planes**.
 
 Cabecera YAML, y nada más antes del título:
 

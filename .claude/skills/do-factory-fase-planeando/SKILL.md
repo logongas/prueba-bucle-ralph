@@ -11,13 +11,13 @@ Sigue `factory/contrato.md`: qué leer al empezar, cómo se trabaja y qué se ha
 
 ## Cuándo toca
 
-- Falta alguno de los planes que pide el issue en su sección `## Planes`.
+- Falta alguno de los planes que pide el issue en su sección `Planes` (los marcados; ver `factory/formatos.md`, «Los planes»).
 - Hay algún cambio `[ ]` en `cambios-plan.md`.
 - `factory/planes-desfasados.sh <carpeta>` da algún plan desfasado.
 
 ## Terminada cuando
 
-- Existen todos los planes de la lista `## Planes` del issue, completos (con todas sus secciones) y coherentes entre sí y con el cuerpo del issue.
+- Existen todos los planes que pide la sección `Planes` del issue, completos (con todas sus secciones) y coherentes entre sí y con el cuerpo del issue.
 - `cambios-plan.md` no tiene ningún cambio `[ ]`.
 - `factory/planes-desfasados.sh <carpeta>` da `desfasados: 0`.
 
