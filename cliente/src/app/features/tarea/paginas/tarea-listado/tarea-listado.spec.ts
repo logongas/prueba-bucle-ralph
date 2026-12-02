@@ -2,24 +2,25 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 
-import { AppComponent, Tarea } from './app.component';
+import { TareaListado } from './tarea-listado';
+import { Tarea } from '../../../../api/tareas/tarea.model';
 
 // TAREA-01: anadirTarea() empuja la tarea creada a this.tareas al recibir 201 (ESC-04)
-describe('AppComponent · TAREA-01 · anadirTarea()', () => {
-  let fixture: ComponentFixture<AppComponent>;
-  let component: AppComponent;
+describe('TareaListado · TAREA-01 · anadirTarea()', () => {
+  let fixture: ComponentFixture<TareaListado>;
+  let component: TareaListado;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [AppComponent],
+      imports: [TareaListado],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting()
       ]
     });
 
-    fixture = TestBed.createComponent(AppComponent);
+    fixture = TestBed.createComponent(TareaListado);
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -89,21 +90,21 @@ describe('AppComponent · TAREA-01 · anadirTarea()', () => {
 });
 
 // TAREA-02: getter tareasPendientes y contador «N/M tareas» en la plantilla (ESC-01 a ESC-06)
-describe('AppComponent · TAREA-02 · tareasPendientes y contador', () => {
-  let fixture: ComponentFixture<AppComponent>;
-  let component: AppComponent;
+describe('TareaListado · TAREA-02 · tareasPendientes y contador', () => {
+  let fixture: ComponentFixture<TareaListado>;
+  let component: TareaListado;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [AppComponent],
+      imports: [TareaListado],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting()
       ]
     });
 
-    fixture = TestBed.createComponent(AppComponent);
+    fixture = TestBed.createComponent(TareaListado);
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -233,25 +234,25 @@ describe('AppComponent · TAREA-02 · tareasPendientes y contador', () => {
   });
 });
 
-// Issue 11 · TAREA-01: getter hayCompletadas y método borrarCompletadas() en AppComponent.
+// Issue 11 · TAREA-01: getter hayCompletadas y método borrarCompletadas() en TareaListado.
 // hayCompletadas indica si hay alguna tarea completada; borrarCompletadas() borra de golpe
 // todas las completadas invocando borrarTarea() (DELETE /tareas/{id}, que quita cada tarea
 // del array local al recibir 204).
-describe('AppComponent · Issue 11 · TAREA-01 · hayCompletadas y borrarCompletadas()', () => {
-  let fixture: ComponentFixture<AppComponent>;
-  let component: AppComponent;
+describe('TareaListado · Issue 11 · TAREA-01 · hayCompletadas y borrarCompletadas()', () => {
+  let fixture: ComponentFixture<TareaListado>;
+  let component: TareaListado;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [AppComponent],
+      imports: [TareaListado],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting()
       ]
     });
 
-    fixture = TestBed.createComponent(AppComponent);
+    fixture = TestBed.createComponent(TareaListado);
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -352,25 +353,25 @@ describe('AppComponent · Issue 11 · TAREA-01 · hayCompletadas y borrarComplet
   });
 });
 
-// Issue 11 · TAREA-02: botón «Borrar completadas» en app.component.html.
+// Issue 11 · TAREA-02: botón «Borrar completadas» en tarea-listado.html.
 // El botón aparece dentro del bloque @else (cuando hay tareas), se desactiva con
 // [disabled]="!hayCompletadas" y al pulsarlo invoca borrarCompletadas(). Se prueba
 // en caja negra: solo lo que se ve del DOM renderizado.
-describe('AppComponent · Issue 11 · TAREA-02 · botón «Borrar completadas»', () => {
-  let fixture: ComponentFixture<AppComponent>;
-  let component: AppComponent;
+describe('TareaListado · Issue 11 · TAREA-02 · botón «Borrar completadas»', () => {
+  let fixture: ComponentFixture<TareaListado>;
+  let component: TareaListado;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [AppComponent],
+      imports: [TareaListado],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting()
       ]
     });
 
-    fixture = TestBed.createComponent(AppComponent);
+    fixture = TestBed.createComponent(TareaListado);
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -435,22 +436,22 @@ describe('AppComponent · Issue 11 · TAREA-02 · botón «Borrar completadas»'
   });
 });
 
-// Issue 14 · TAREA-01: <h1> «Lista de tareas» como primer elemento de app.component.html,
+// Issue 14 · TAREA-01: <h1> «Lista de tareas» como primer elemento de tarea-listado.html,
 // encima de <p>{{ estadoServidor }}</p>. Se prueba en caja negra: solo el DOM renderizado.
-describe('AppComponent · Issue 14 · TAREA-01 · <h1> «Lista de tareas»', () => {
-  let fixture: ComponentFixture<AppComponent>;
+describe('TareaListado · Issue 14 · TAREA-01 · <h1> «Lista de tareas»', () => {
+  let fixture: ComponentFixture<TareaListado>;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [AppComponent],
+      imports: [TareaListado],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting()
       ]
     });
 
-    fixture = TestBed.createComponent(AppComponent);
+    fixture = TestBed.createComponent(TareaListado);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -502,20 +503,20 @@ describe('AppComponent · Issue 14 · TAREA-01 · <h1> «Lista de tareas»', () 
 // Issue 15 · TAREA-01: placeholder «Escribe una tarea nueva» en el campo de la tarea nueva
 // (el <input [(ngModel)]="textoNuevaTarea" />, el único <input> que no es checkbox).
 // Se prueba en caja negra: solo el DOM renderizado.
-describe('AppComponent · Issue 15 · TAREA-01 · placeholder del campo de tarea nueva', () => {
-  let fixture: ComponentFixture<AppComponent>;
+describe('TareaListado · Issue 15 · TAREA-01 · placeholder del campo de tarea nueva', () => {
+  let fixture: ComponentFixture<TareaListado>;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [AppComponent],
+      imports: [TareaListado],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting()
       ]
     });
 
-    fixture = TestBed.createComponent(AppComponent);
+    fixture = TestBed.createComponent(TareaListado);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -569,20 +570,20 @@ describe('AppComponent · Issue 15 · TAREA-01 · placeholder del campo de tarea
   });
 });
 
-describe('AppComponent · Issue 15 · TAREA-02 · aria-label del campo de tarea nueva', () => {
-  let fixture: ComponentFixture<AppComponent>;
+describe('TareaListado · Issue 15 · TAREA-02 · aria-label del campo de tarea nueva', () => {
+  let fixture: ComponentFixture<TareaListado>;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [AppComponent],
+      imports: [TareaListado],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting()
       ]
     });
 
-    fixture = TestBed.createComponent(AppComponent);
+    fixture = TestBed.createComponent(TareaListado);
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -645,21 +646,21 @@ describe('AppComponent · Issue 15 · TAREA-02 · aria-label del campo de tarea 
   });
 });
 
-describe('AppComponent · Issue 16 · TAREA-01 · «N pendientes» debajo de la lista', () => {
-  let fixture: ComponentFixture<AppComponent>;
-  let component: AppComponent;
+describe('TareaListado · Issue 16 · TAREA-01 · «N pendientes» debajo de la lista', () => {
+  let fixture: ComponentFixture<TareaListado>;
+  let component: TareaListado;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [AppComponent],
+      imports: [TareaListado],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting()
       ]
     });
 
-    fixture = TestBed.createComponent(AppComponent);
+    fixture = TestBed.createComponent(TareaListado);
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
   });

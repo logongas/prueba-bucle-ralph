@@ -14,6 +14,9 @@
 - TAREA-03 · unitarios · cliente/src/app/api/health/health-api.spec.ts
 - TAREA-06 · unitarios · cliente/src/app/shared/ui/componentes/dialogo/dialogo.spec.ts
 - TAREA-07 · unitarios · cliente/src/app/shared/ui/dialogos/dialogo-confirmar/dialogo-confirmar.spec.ts
+- TAREA-05 · unitarios · cliente/src/app/features/tarea/paginas/tarea-listado/tarea-listado.spec.ts (antes app.component.spec.ts; ESC-03 y ESC-04)
+- TAREA-05 · unitarios · cliente/src/app/app.routes.spec.ts (ESC-01)
+- TAREA-05 · unitarios · cliente/src/app/shared/common/inicio/inicio.spec.ts (antes inicio.component.spec.ts; ESC-02)
 
 ## Decisiones pasadas a la wiki
 - diseno.md, «El cliente sube a Angular 21 y añade Angular Material 21» → agents_wiki/cliente/ADR.md, ADR-01
