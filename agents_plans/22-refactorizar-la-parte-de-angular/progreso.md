@@ -12,6 +12,7 @@
 ## Tests
 - TAREA-03 · unitarios · cliente/src/app/api/tareas/tareas-api.spec.ts
 - TAREA-03 · unitarios · cliente/src/app/api/health/health-api.spec.ts
+- TAREA-06 · unitarios · cliente/src/app/shared/ui/componentes/dialogo/dialogo.spec.ts
 
 ## Decisiones pasadas a la wiki
 - diseno.md, «El cliente sube a Angular 21 y añade Angular Material 21» → agents_wiki/cliente/ADR.md, ADR-01
