@@ -281,8 +281,8 @@ export class DialogoConfirmarService {
 4. Cuando se cierra, espera a `afterClosed()` y devuelve `true` solo si el resultado es `true`. Se pueden dar cuatro casos:
    - «Aceptar» da `true`;
    - «Cancelar» da `false`;
-   - la ×, que es el `mat-dialog-close` sin valor de `mlt-dialogo`, da `undefined`, que se convierte en `false`;
-   - Escape o un clic en el fondo dan también `undefined`, que se convierte en `false` (ESC-08).
+   - la ×, que es el `mat-dialog-close` sin valor de `mlt-dialogo`, da `''` (cadena vacía: así cierra Material 21 un `mat-dialog-close` sin valor), que se convierte en `false`;
+   - Escape o un clic en el fondo dan `undefined`, que también se convierte en `false` (ESC-08).
 
 Ninguna página inyecta `DialogoConfirmarService` (ESC-09). Como el servicio no se usa, el build lo deja fuera del bundle inicial.
 
