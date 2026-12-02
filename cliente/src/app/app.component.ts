@@ -1,12 +1,11 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { mensajesError } from './api/api';
+import { HealthApi } from './api/health/health-api';
+import { Tarea } from './api/tareas/tarea.model';
+import { TareasApi } from './api/tareas/tareas-api';
 
-export interface Tarea {
-  id: number;
-  texto: string;
-  completada: boolean;
-}
+export type { Tarea } from './api/tareas/tarea.model';
 
 @Component({
   selector: 'app-root',
@@ -19,13 +18,14 @@ export class AppComponent implements OnInit {
   textoNuevaTarea = '';
   mensajeError = '';
   tareas: Tarea[] = [];
-  private http = inject(HttpClient);
+  private tareasApi = inject(TareasApi);
+  private healthApi = inject(HealthApi);
 
   ngOnInit() {
-    this.http.get('http://localhost:8080/health', { responseType: 'text' }).subscribe(r => {
+    this.healthApi.estado().subscribe(r => {
       this.estadoServidor = r;
     });
-    this.http.get<Tarea[]>('http://localhost:8080/tareas').subscribe(tareas => {
+    this.tareasApi.listar().subscribe(tareas => {
       this.tareas = tareas;
     });
   }
@@ -33,7 +33,7 @@ export class AppComponent implements OnInit {
   cambiarCompletada(tarea: Tarea, event: Event) {
     const input = event.target as HTMLInputElement;
     const nuevoValor = input.checked;
-    this.http.patch<Tarea>(`http://localhost:8080/tareas/${tarea.id}`, {completada: nuevoValor})
+    this.tareasApi.cambiarCompletada(tarea.id, nuevoValor)
       .subscribe({
         next: (actualizada) => {
           tarea.completada = actualizada.completada;
@@ -45,17 +45,14 @@ export class AppComponent implements OnInit {
   }
 
   anadirTarea() {
-    this.http.post<{id: number, texto: string, completada: boolean}>(
-      'http://localhost:8080/tareas',
-      {texto: this.textoNuevaTarea}
-    ).subscribe({
+    this.tareasApi.crear(this.textoNuevaTarea).subscribe({
       next: (tareaCreada) => {
         this.tareas.push(tareaCreada);
         this.textoNuevaTarea = '';
         this.mensajeError = '';
       },
       error: (err) => {
-        this.mensajeError = err.error?.detail ?? '';
+        this.mensajeError = mensajesError(err)[0] ?? '';
       }
     });
   }
@@ -73,7 +70,7 @@ export class AppComponent implements OnInit {
   }
 
   borrarTarea(tarea: Tarea) {
-    this.http.delete(`http://localhost:8080/tareas/${tarea.id}`, { observe: 'response' })
+    this.tareasApi.borrar(tarea.id)
       .subscribe({
         next: (response) => {
           if (response.status === 204) {

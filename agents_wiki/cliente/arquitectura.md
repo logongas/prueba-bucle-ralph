@@ -18,6 +18,8 @@ El cliente está en Angular 21 y usa Angular Material 21 (ADR-01 de [ADR.md](ADR
 
 Los servicios son `@Injectable({ providedIn: 'root' })`, usan `HttpClient` y devuelven el `Observable` sin suscribirse ni tratar los errores: qué se hace con la respuesta o con el error lo decide quien llama. Las URLs se construyen siempre con `apiUrl()`.
 
+Ninguna página ni componente usa `HttpClient`: inyectan el servicio de `api/` que necesitan (la lista de tareas, `TareasApi` y `HealthApi`), se suscriben y tratan ellos el error. El mensaje de error que se enseña sale de `mensajesError(err)[0] ?? ''`.
+
 ## Estilos globales
 
 ### Qué se carga y en qué orden

@@ -87,3 +87,12 @@
   - `mensajesError()` devuelve `[detail]` solo si `error.error?.detail` es un string; si no, `[]`. Con `?? ''` en la página da lo mismo que el `err.error?.detail ?? ''` de hoy salvo si el servidor mandara un `detail` que no es texto, que no pasa (Problem Details siempre lo da como texto).
   - Wiki: sección «Las peticiones al servidor: `api/`» en `cliente/arquitectura.md` y su `description` (también en `index.md`). Sin ADR: el diseño no tiene candidatas para `api/`.
 - Probaría después: TAREA-04 (la lista usa `TareasApi` y `HealthApi`, reexportando `Tarea` desde `app.component.ts`), y los tests de `api/` en Creando tests.
+
+## 2026-12-02 00:01 · Implementando · TAREA-04 · La lista hace sus llamadas con `api/`
+- Intentado: que `app.component.ts` (sin moverlo ni renombrarlo) use `TareasApi` y `HealthApi` en vez de `HttpClient`, como dice el diseño de `TareaListado`.
+- Pasó:
+  - `app.component.ts` inyecta `TareasApi` y `HealthApi`; cada `this.http.…` es ahora `healthApi.estado()`, `tareasApi.listar()`, `crear(texto)`, `cambiarCompletada(id, valor)` y `borrar(id)`, con los mismos `subscribe` y la misma lógica. El error al añadir sale de `mensajesError(err)[0] ?? ''`. `Tarea` se importa de `api/tareas/tarea.model` y se reexporta con `export type { Tarea } from …` para `app.component.spec.ts`. Plantilla, CSS y lo público, sin cambios.
+  - Fuera de `api/` ya nadie usa `HttpClient` (solo `provideHttpClient()` en `app.config.ts`).
+  - `cd cliente && npm run build` → bien (main 264,53 kB: ahora sí entra `api/`). `npx ng test --no-watch --browsers=ChromeHeadless` → 47 de 47 SUCCESS, sin tocar `app.component.spec.ts` (ESC-03 y ESC-04).
+  - Wiki: en `cliente/arquitectura.md`, que ninguna página usa `HttpClient` y cómo se saca el mensaje de error. Sin ADR.
+- Probaría después: TAREA-05 (mover con `git mv` y renombrar páginas, raíz y rutas). Al quitar el selector y la reexportación de `Tarea`, los `.spec.ts` viejos dejan de compilar: es lo previsto, los mueve Depurando.
