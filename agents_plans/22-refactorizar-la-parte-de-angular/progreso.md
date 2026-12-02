@@ -9,6 +9,9 @@
 - [x] TAREA-06 · El marco de los diálogos: `mlt-dialogo`
 - [x] TAREA-07 · El diálogo de confirmación: `DialogoConfirmar` y su servicio
 
+## Tests
+- TAREA-03 · unitarios · cliente/src/app/api/tareas/tareas-api.spec.ts
+
 ## Decisiones pasadas a la wiki
 - diseno.md, «El cliente sube a Angular 21 y añade Angular Material 21» → agents_wiki/cliente/ADR.md, ADR-01
 - diseno.md, «El tema de Material es el precompilado `azure-blue.css`, en `angular.json`» → agents_wiki/cliente/ADR.md, ADR-02
