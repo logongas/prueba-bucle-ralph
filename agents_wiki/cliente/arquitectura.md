@@ -1,12 +1,48 @@
 ---
 type: tecnico
-description: "Cómo está hecho el cliente Angular: Angular 21 con Material 21, los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos"
+description: "Cómo está hecho el cliente Angular: Angular 21 con Material 21, la estructura de carpetas (features/, shared/, api/), los nombres, los selectores y las rutas, los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos"
 tags: []
 ---
 
 # Arquitectura del cliente
 
 El cliente está en Angular 21 y usa Angular Material 21 (ADR-01 de [ADR.md](ADR.md)), instalado sin `ng add`: no hay Roboto ni la clase `mat-typography` en el `<body>`.
+
+## Dónde va cada cosa
+
+`cliente/src/app/` sigue la estructura de carpetas de la página de clase (ADR-04 de [ADR.md](ADR.md)):
+
+```
+cliente/src/
+├─ main.ts                       arranca Raiz (bootstrapApplication(Raiz, appConfig))
+└─ app/
+   ├─ raiz.ts, raiz.html         Raiz, selector app-root, solo <router-outlet />
+   ├─ app.config.ts              providers de la aplicación
+   ├─ app.routes.ts              rutas de la aplicación
+   ├─ api/                       un servicio por controlador del servidor (ver abajo)
+   ├─ shared/
+   │  └─ common/
+   │     └─ inicio/              Inicio, la página de inicio
+   └─ features/
+      └─ tarea/
+         └─ paginas/
+            ├─ tarea.routes.ts   tareaRoutes
+            └─ tarea-listado/    TareaListado, la lista de tareas
+```
+
+- **`features/<funcionalidad>/`**: una carpeta por funcionalidad del menú, en singular, con `paginas/`, `dialogos/` y `componentes/` según lo que tenga. Cada página va en su carpeta dentro de `paginas/`.
+- **`shared/ui/`**: piezas de interfaz que no son de ninguna funcionalidad; **`shared/common/`**: piezas propias de esta aplicación que no son funcionalidad. El inicio está en `shared/common/inicio/` porque la aplicación no tiene menú (ADR-05 de [ADR.md](ADR.md)).
+- **En la raíz de `src/app/`** solo van `raiz.*`, `app.config.ts` y `app.routes.ts`.
+- **Las carpetas vacías no se crean**: si no hay nada que poner en `core/`, `dialogos/`… no existen.
+
+### Nombres y selectores
+
+- Ficheros y clases sin el sufijo `.component` / `Component`: `tarea-listado.ts` con `TareaListado`, `inicio.ts` con `Inicio`. Los estilos de cada componente son `.scss`.
+- Las páginas que crea el router (`Inicio`, `TareaListado`) no tienen selector. Los componentes con selector usan el prefijo `mlt-`. `Raiz` conserva `app-root`, que es el que usa `cliente/src/index.html`.
+
+### Rutas
+
+Cada funcionalidad declara sus rutas en `features/<funcionalidad>/paginas/<funcionalidad>.routes.ts` (`tareaRoutes`: `tareas` → `TareaListado`). `app.routes.ts` pone `''` → `Inicio`, incluye `...tareaRoutes` y termina con `'**'`, que redirige a `''`. Todas las páginas se cargan desde el principio, sin `loadComponent`.
 
 ## Las peticiones al servidor: `api/`
 

@@ -1,19 +1,16 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { mensajesError } from './api/api';
-import { HealthApi } from './api/health/health-api';
-import { Tarea } from './api/tareas/tarea.model';
-import { TareasApi } from './api/tareas/tareas-api';
-
-export type { Tarea } from './api/tareas/tarea.model';
+import { mensajesError } from '../../../../api/api';
+import { HealthApi } from '../../../../api/health/health-api';
+import { Tarea } from '../../../../api/tareas/tarea.model';
+import { TareasApi } from '../../../../api/tareas/tareas-api';
 
 @Component({
-  selector: 'app-root',
   imports: [FormsModule],
-  templateUrl: './app.component.html',
-  styleUrl: './app.component.css'
+  templateUrl: './tarea-listado.html',
+  styleUrl: './tarea-listado.scss'
 })
-export class AppComponent implements OnInit {
+export class TareaListado implements OnInit {
   estadoServidor = '';
   textoNuevaTarea = '';
   mensajeError = '';

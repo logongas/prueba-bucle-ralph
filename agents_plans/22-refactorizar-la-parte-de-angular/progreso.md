@@ -5,7 +5,7 @@
 - [x] TAREA-02 · Angular Material, estilos globales y fuente del icono
 - [x] TAREA-03 · Los servicios de `api/`
 - [x] TAREA-04 · La lista hace sus llamadas con `api/`
-- [ ] TAREA-05 · Páginas, raíz y rutas en la estructura de carpetas de clase
+- [x] TAREA-05 · Páginas, raíz y rutas en la estructura de carpetas de clase
 - [ ] TAREA-06 · El marco de los diálogos: `mlt-dialogo`
 - [ ] TAREA-07 · El diálogo de confirmación: `DialogoConfirmar` y su servicio
 
@@ -13,3 +13,5 @@
 - diseno.md, «El cliente sube a Angular 21 y añade Angular Material 21» → agents_wiki/cliente/ADR.md, ADR-01
 - diseno.md, «El tema de Material es el precompilado `azure-blue.css`, en `angular.json`» → agents_wiki/cliente/ADR.md, ADR-02
 - diseno.md, «La fuente del icono se carga de Google Fonts, en `index.html`» → agents_wiki/cliente/ADR.md, ADR-03
+- spec.md, «El cliente sigue la estructura de carpetas y la forma de los diálogos de las páginas de clase» → agents_wiki/cliente/ADR.md, ADR-04
+- diseno.md, «La página de inicio va a `shared/common/inicio/`» → agents_wiki/cliente/ADR.md, ADR-05

@@ -96,3 +96,13 @@
   - `cd cliente && npm run build` → bien (main 264,53 kB: ahora sí entra `api/`). `npx ng test --no-watch --browsers=ChromeHeadless` → 47 de 47 SUCCESS, sin tocar `app.component.spec.ts` (ESC-03 y ESC-04).
   - Wiki: en `cliente/arquitectura.md`, que ninguna página usa `HttpClient` y cómo se saca el mensaje de error. Sin ADR.
 - Probaría después: TAREA-05 (mover con `git mv` y renombrar páginas, raíz y rutas). Al quitar el selector y la reexportación de `Tarea`, los `.spec.ts` viejos dejan de compilar: es lo previsto, los mueve Depurando.
+
+## 2026-12-02 00:10 · Implementando · TAREA-05 · Páginas, raíz y rutas en la estructura de carpetas de clase
+- Intentado: mover y renombrar con `git mv` la lista, el inicio y la raíz, y partir las rutas, como dice el diseño.
+- Pasó:
+  - `app.component.{ts,html,css}` → `features/tarea/paginas/tarea-listado/tarea-listado.{ts,html,scss}` (`TareaListado`, sin selector, ya sin reexportar `Tarea`); `inicio.component.{ts,html}` → `shared/common/inicio/inicio.{ts,html}` (`Inicio`, sin selector); `raiz.component.{ts,html}` → `raiz.{ts,html}` (`Raiz`, `app-root`). Nuevo `features/tarea/paginas/tarea.routes.ts` (`tareaRoutes`); `app.routes.ts` con `''` → `Inicio`, `...tareaRoutes`, `'**'` → `''`; `main.ts` arranca `Raiz`.
+  - En `src/app/` quedan sueltos `raiz.*`, `app.config.ts`, `app.routes.ts` y los tres `.spec.ts` viejos, que **no se han tocado**.
+  - `cd cliente && npm run build` → bien (main 264,55 kB).
+  - `npx ng test --no-watch --browsers=ChromeHeadless` → no compila, como estaba previsto: `app.component.spec.ts`, `app.routes.spec.ts` e `inicio.component.spec.ts` importan `./app.component` e `./inicio.component`, que ya no existen. Los mueve y ajusta Depurando a `features/tarea/paginas/tarea-listado/tarea-listado.spec.ts`, `app.routes.spec.ts` (se queda) y `shared/common/inicio/inicio.spec.ts`.
+  - Wiki: ADR-04 (estructura, nombres, selectores, rutas y forma de los diálogos) y ADR-05 (inicio en `shared/common/`) en `cliente/ADR.md`; sección «Dónde va cada cosa» en `cliente/arquitectura.md`; descripciones en `index.md`.
+- Probaría después: TAREA-06 (`mlt-dialogo`) y TAREA-07 (`DialogoConfirmar`), que la build no compila porque no los importa nadie: comprobarlos con un tsconfig temporal o con sus tests. TAREA-07 añade a `arquitectura.md` cómo se crea y se abre un diálogo (ADR-04 ya tiene la regla).

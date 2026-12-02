@@ -1,6 +1,6 @@
 ---
 type: decision
-description: "Decisiones del cliente Angular: la versión de Angular y Material, el tema precompilado de Material y la fuente de los iconos"
+description: "Decisiones del cliente Angular: la versión de Angular y Material, el tema precompilado de Material, la fuente de los iconos, la estructura de carpetas y los nombres de las páginas de clase, y el inicio en shared/common/"
 tags: []
 ---
 
@@ -59,3 +59,37 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 
 - El build de producción descarga la hoja de `fonts.googleapis.com` para incrustarla en `index.html`, así que `npm run build` necesita red (ver [Desarrollo](/comun/desarrollo.md)). El navegador también tiene que llegar a Google Fonts; sin red, los iconos se ven como texto.
 - No se usa `ng add @angular/material` (ADR-01), así que no hay Roboto ni la clase `mat-typography` en el `<body>`.
+
+## ADR-04 · El cliente sigue la estructura de carpetas y los nombres de las páginas de clase
+
+**Contexto:** el cliente no tenía ninguna regla de dónde va cada cosa: todos los componentes estaban sueltos en `src/app/` con el sufijo `.component`. Se pidió ordenarlo como dicen las páginas de clase de estructura de carpetas (https://logongas.es/doku.php?id=clase:daw:diw:angular-estructura-carpetas) y de diálogos (https://logongas.es/doku.php?id=clase:daw:diw:angular-dialogos).
+
+**Decisión:**
+
+- Carpetas: `api/` (una carpeta por controlador del servidor), `features/<funcionalidad>/paginas|dialogos|componentes` (la funcionalidad, en singular) y `shared/ui|common`. En la raíz de `src/app/` solo van el componente raíz, `app.config.ts` y `app.routes.ts`. Las carpetas vacías no se crean.
+- Nombres: sin el sufijo `.component` / `Component` (`tarea-listado.ts`, `TareaListado`).
+- Selectores: las páginas que crea el router y los diálogos no tienen; los componentes que lo llevan usan el prefijo `mlt-`. El raíz conserva `app-root`, que es el que usa `index.html`.
+- Rutas: cada funcionalidad tiene su `paginas/<funcionalidad>.routes.ts` (`tareaRoutes`), que `app.routes.ts` incluye con `...`.
+- Diálogos: cada uno es un componente de contenido dentro de `mlt-dialogo` más un servicio con `open(ConfiguracionDialogo, …)`, que es el único sitio desde el que se abre con `MatDialog`.
+
+**Alternativas descartadas:**
+
+- Carpetas por tipo (`components/`, `services/`): no es lo que piden las páginas de clase.
+
+**Consecuencias:** todo componente, servicio o diálogo nuevo del cliente tiene un sitio fijo y un nombre que se deduce de las páginas de clase. Se aplica en [arquitectura.md](arquitectura.md).
+
+## ADR-05 · La página de inicio va a `shared/common/inicio/`
+
+**Contexto:** la página de estructura reserva `features/<funcionalidad>/` para una funcionalidad del menú, y `shared/common/<nombre>/` para una pieza propia de la aplicación que no es funcionalidad (el marco, el login). La aplicación no tiene menú, y el inicio solo es un enlace a la lista.
+
+**Decisión:** el inicio es `shared/common/inicio/inicio.ts` (`Inicio`, sin selector), y su ruta `''` está directamente en `app.routes.ts`.
+
+**Alternativas descartadas:**
+
+- `features/inicio/paginas/inicio/` con `inicio.routes.ts`: el inicio no es una funcionalidad del menú, que es lo que la página pide para `features/`.
+
+**Consecuencias:**
+
+- `features/` solo tiene funcionalidades con su propia opción de menú.
+- Si algún día el inicio pasa a ser una opción del menú, se mueve a `features/`.
+- Cuando llegue el marco (`main-layout`), irá al lado, en `shared/common/`.
