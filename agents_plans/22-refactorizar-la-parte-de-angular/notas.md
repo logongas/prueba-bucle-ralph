@@ -106,3 +106,13 @@
   - `npx ng test --no-watch --browsers=ChromeHeadless` → no compila, como estaba previsto: `app.component.spec.ts`, `app.routes.spec.ts` e `inicio.component.spec.ts` importan `./app.component` e `./inicio.component`, que ya no existen. Los mueve y ajusta Depurando a `features/tarea/paginas/tarea-listado/tarea-listado.spec.ts`, `app.routes.spec.ts` (se queda) y `shared/common/inicio/inicio.spec.ts`.
   - Wiki: ADR-04 (estructura, nombres, selectores, rutas y forma de los diálogos) y ADR-05 (inicio en `shared/common/`) en `cliente/ADR.md`; sección «Dónde va cada cosa» en `cliente/arquitectura.md`; descripciones en `index.md`.
 - Probaría después: TAREA-06 (`mlt-dialogo`) y TAREA-07 (`DialogoConfirmar`), que la build no compila porque no los importa nadie: comprobarlos con un tsconfig temporal o con sus tests. TAREA-07 añade a `arquitectura.md` cómo se crea y se abre un diálogo (ADR-04 ya tiene la regla).
+
+## 2026-12-02 00:20 · Implementando · TAREA-06 · El marco de los diálogos: `mlt-dialogo`
+- Intentado: crear `shared/ui/componentes/dialogo/dialogo.{ts,html,scss}` copiándolos tal cual de la página de diálogos (`&do=export_raw`), sección «El marco: mlt-dialogo».
+- Pasó:
+  - Los tres ficheros se sacaron con un script del texto descargado (lo que hay entre cada `<sxh …title:dialogo.X>` y su `</sxh>`), sin tocarlos. Ofrecen `Dialogo` (`mlt-dialogo`, input `titulo`) y `ConfiguracionDialogo`. No los importa nadie (ESC-09).
+  - `cd cliente && npm run build` → bien (main 264,55 kB, igual que antes: la build no compila lo que no se importa).
+  - Para comprobarlo de verdad: `npx ngc -p` con un tsconfig temporal que extiende `tsconfig.json` (strictTemplates) y solo `dialogo.ts` → sin errores, plantilla incluida. El tsconfig temporal se borró.
+  - Tests no ejecutados: los `.spec.ts` viejos no compilan desde TAREA-05 (los mueve Depurando). `dialogo.spec.ts` no se ha escrito: es de Creando tests.
+  - Wiki: `cliente/arquitectura.md`, el árbol con `shared/ui/componentes/dialogo/` y la sección «El marco de los diálogos: `mlt-dialogo`»; su `description` también en `index.md`. Sin ADR nuevo (las candidatas ya están en la wiki).
+- Probaría después: TAREA-07 (`DialogoConfirmar` y `DialogoConfirmarService`), comprobándolos también con `ngc` y un tsconfig temporal; después Creando tests (`dialogo.spec.ts`) y Depurando (los `.spec.ts` viejos).

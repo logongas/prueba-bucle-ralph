@@ -22,7 +22,7 @@ La wiki responde qué hace el proyecto y con qué conceptos del dominio, cómo e
 - [Desarrollo](comun/desarrollo.md) — Órdenes para compilar, probar y arrancar el servidor y el cliente
 
 ## Cliente
-- [Arquitectura del cliente](cliente/arquitectura.md) — Cómo está hecho el cliente Angular: Angular 21 con Material 21, la estructura de carpetas (features/, shared/, api/), los nombres, los selectores y las rutas, los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos
+- [Arquitectura del cliente](cliente/arquitectura.md) — Cómo está hecho el cliente Angular: Angular 21 con Material 21, la estructura de carpetas (features/, shared/, api/), los nombres, los selectores y las rutas, el marco de los diálogos (mlt-dialogo), los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos
 - [Decisiones del cliente](cliente/ADR.md) — Decisiones del cliente Angular: la versión de Angular y Material, el tema precompilado de Material, la fuente de los iconos, la estructura de carpetas y los nombres de las páginas de clase, y el inicio en shared/common/
 
 ## Servidor

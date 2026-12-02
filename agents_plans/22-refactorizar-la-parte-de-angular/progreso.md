@@ -6,7 +6,7 @@
 - [x] TAREA-03 · Los servicios de `api/`
 - [x] TAREA-04 · La lista hace sus llamadas con `api/`
 - [x] TAREA-05 · Páginas, raíz y rutas en la estructura de carpetas de clase
-- [ ] TAREA-06 · El marco de los diálogos: `mlt-dialogo`
+- [x] TAREA-06 · El marco de los diálogos: `mlt-dialogo`
 - [ ] TAREA-07 · El diálogo de confirmación: `DialogoConfirmar` y su servicio
 
 ## Decisiones pasadas a la wiki

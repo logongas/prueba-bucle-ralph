@@ -1,6 +1,6 @@
 ---
 type: tecnico
-description: "Cómo está hecho el cliente Angular: Angular 21 con Material 21, la estructura de carpetas (features/, shared/, api/), los nombres, los selectores y las rutas, los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos"
+description: "Cómo está hecho el cliente Angular: Angular 21 con Material 21, la estructura de carpetas (features/, shared/, api/), los nombres, los selectores y las rutas, el marco de los diálogos (mlt-dialogo), los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos"
 tags: []
 ---
 
@@ -21,8 +21,11 @@ cliente/src/
    ├─ app.routes.ts              rutas de la aplicación
    ├─ api/                       un servicio por controlador del servidor (ver abajo)
    ├─ shared/
-   │  └─ common/
-   │     └─ inicio/              Inicio, la página de inicio
+   │  ├─ common/
+   │  │  └─ inicio/              Inicio, la página de inicio
+   │  └─ ui/
+   │     └─ componentes/
+   │        └─ dialogo/          Dialogo (mlt-dialogo), el marco de los diálogos
    └─ features/
       └─ tarea/
          └─ paginas/
@@ -43,6 +46,15 @@ cliente/src/
 ### Rutas
 
 Cada funcionalidad declara sus rutas en `features/<funcionalidad>/paginas/<funcionalidad>.routes.ts` (`tareaRoutes`: `tareas` → `TareaListado`). `app.routes.ts` pone `''` → `Inicio`, incluye `...tareaRoutes` y termina con `'**'`, que redirige a `''`. Todas las páginas se cargan desde el principio, sin `loadComponent`.
+
+## El marco de los diálogos: `mlt-dialogo`
+
+`shared/ui/componentes/dialogo/` (`dialogo.ts`, `dialogo.html` y `dialogo.scss`) es el de la página de clase de diálogos (https://logongas.es/doku.php?id=clase:daw:diw:angular-dialogos), sección «El marco: mlt-dialogo», copiado sin cambios: no se modifica. Ofrece:
+
+- `Dialogo`, selector `mlt-dialogo`, con el input obligatorio `titulo`: la cabecera con el título y el botón × (`mat-dialog-close`, `aria-label="Cerrar"`) y, debajo, el contenido que se le proyecta.
+- `ConfiguracionDialogo` (`titulo`, y opcionales `width` y `maxWidth`), el primer argumento del `open()` de los servicios de diálogo.
+
+Usa `ViewEncapsulation.None` y la clase BEM `c-dialogo` en el host; sus estilos usan los tokens `--mlt-sys-*`, que todavía no tienen valor (ver [Estilos globales](#estilos-globales)). Hoy no lo usa ninguna página.
 
 ## Las peticiones al servidor: `api/`
 
