@@ -1,20 +1,20 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { InicioComponent } from './inicio.component';
+import { Inicio } from './inicio';
 
 // TAREA-01: la página de inicio tiene solo un enlace «Lista de tareas» que apunta a /tareas
-describe('InicioComponent · TAREA-01 · página de inicio', () => {
-  let fixture: ComponentFixture<InicioComponent>;
+describe('Inicio · TAREA-01 · página de inicio', () => {
+  let fixture: ComponentFixture<Inicio>;
   let host: HTMLElement;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [InicioComponent],
+      imports: [Inicio],
       providers: [provideRouter([])]
     });
 
-    fixture = TestBed.createComponent(InicioComponent);
+    fixture = TestBed.createComponent(Inicio);
     fixture.detectChanges();
     host = fixture.nativeElement as HTMLElement;
   });

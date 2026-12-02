@@ -21,6 +21,10 @@ La wiki responde qué hace el proyecto y con qué conceptos del dominio, cómo e
 - [Glosario](comun/glosario.md) — Las palabras del dominio de la lista de tareas y qué significan
 - [Desarrollo](comun/desarrollo.md) — Órdenes para compilar, probar y arrancar el servidor y el cliente
 
+## Cliente
+- [Arquitectura del cliente](cliente/arquitectura.md) — Cómo está hecho el cliente Angular: Angular 21 con Material 21, la estructura de carpetas (features/, shared/, api/), los nombres, los selectores y las rutas, el marco de los diálogos (mlt-dialogo) y cómo se crea y se abre un diálogo (DialogoConfirmar), los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos
+- [Decisiones del cliente](cliente/ADR.md) — Decisiones del cliente Angular: la versión de Angular y Material, el tema precompilado de Material, la fuente de los iconos, la estructura de carpetas y los nombres de las páginas de clase, y el inicio en shared/common/
+
 ## Servidor
 - [Arquitectura del servidor](servidor/arquitectura.md) — Cómo está organizado el servidor Spring Boot: un solo paquete, capas por estereotipo con su sufijo de nombre, inyección por constructor y qué puede depender de qué, comprobado con ArchUnit en ArquitecturaTest
 - [Decisiones del servidor](servidor/ADR.md) — Decisiones del servidor Spring Boot: endpoint de vida, CORS por controlador, IDs, códigos de respuesta de la API, campos en castellano, validación con 400 y Problem Details, y reglas de arquitectura con ArchUnit como tests JUnit normales sobre capas reconocidas por el estereotipo de Spring

@@ -32,11 +32,15 @@ Escucha en `http://localhost:8080`.
 cd cliente && npm install
 ```
 
+El cliente está en Angular 21 y necesita Node `^20.19`, `^22.12` o `>=24` (ADR-01 de [cliente/ADR.md](/cliente/ADR.md)). Las órdenes de `ng` se lanzan con el CLI del proyecto (`npx ng`).
+
 ## Compilar el cliente
 
 ```
 cd cliente && npm run build
 ```
+
+Necesita red: el build de producción descarga la hoja de Material Icons de `fonts.googleapis.com` para incrustarla en `index.html` (ADR-03 de [cliente/ADR.md](/cliente/ADR.md)).
 
 ## Pasar los tests del cliente
 

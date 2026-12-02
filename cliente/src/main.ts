@@ -1,6 +1,6 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import { appConfig } from './app/app.config';
-import { RaizComponent } from './app/raiz.component';
+import { Raiz } from './app/raiz';
 
-bootstrapApplication(RaizComponent, appConfig)
+bootstrapApplication(Raiz, appConfig)
   .catch((err) => console.error(err));

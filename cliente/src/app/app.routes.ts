@@ -1,9 +1,9 @@
 import { Routes } from '@angular/router';
-import { InicioComponent } from './inicio.component';
-import { AppComponent } from './app.component';
+import { Inicio } from './shared/common/inicio/inicio';
+import { tareaRoutes } from './features/tarea/paginas/tarea.routes';
 
 export const routes: Routes = [
-  { path: '', component: InicioComponent },
-  { path: 'tareas', component: AppComponent },
+  { path: '', component: Inicio },
+  ...tareaRoutes,
   { path: '**', redirectTo: '' }
 ];
