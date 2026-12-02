@@ -4,7 +4,7 @@ title: Tareas de la refactorización del cliente Angular
 description: Siete pasos para subir el cliente a Angular 21 con Material 21, sacar las llamadas al servidor a api/, mover las páginas a la estructura de carpetas de clase y añadir mlt-dialogo y DialogoConfirmar.
 sources:
   - resource: diseno.md
-revisado-contra: 93586418be0431e4b503cff9e019e87d0167e153
+revisado-contra: 9e2f2de61307db191ce0ed3539edea08b9b5cbca
 ---
 
 # Tareas de la refactorización del cliente Angular
