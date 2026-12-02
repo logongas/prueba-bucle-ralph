@@ -1,6 +1,6 @@
 ---
 type: tecnico
-description: "Cómo está hecho el cliente Angular: Angular 21 con Material 21, la estructura de carpetas (features/, shared/, api/), los nombres, los selectores y las rutas, el marco de los diálogos (mlt-dialogo), los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos"
+description: "Cómo está hecho el cliente Angular: Angular 21 con Material 21, la estructura de carpetas (features/, shared/, api/), los nombres, los selectores y las rutas, el marco de los diálogos (mlt-dialogo) y cómo se crea y se abre un diálogo (DialogoConfirmar), los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos"
 tags: []
 ---
 
@@ -24,8 +24,10 @@ cliente/src/
    │  ├─ common/
    │  │  └─ inicio/              Inicio, la página de inicio
    │  └─ ui/
-   │     └─ componentes/
-   │        └─ dialogo/          Dialogo (mlt-dialogo), el marco de los diálogos
+   │     ├─ componentes/
+   │     │  └─ dialogo/          Dialogo (mlt-dialogo), el marco de los diálogos
+   │     └─ dialogos/
+   │        └─ dialogo-confirmar/  DialogoConfirmar y DialogoConfirmarService
    └─ features/
       └─ tarea/
          └─ paginas/
@@ -54,7 +56,30 @@ Cada funcionalidad declara sus rutas en `features/<funcionalidad>/paginas/<funci
 - `Dialogo`, selector `mlt-dialogo`, con el input obligatorio `titulo`: la cabecera con el título y el botón × (`mat-dialog-close`, `aria-label="Cerrar"`) y, debajo, el contenido que se le proyecta.
 - `ConfiguracionDialogo` (`titulo`, y opcionales `width` y `maxWidth`), el primer argumento del `open()` de los servicios de diálogo.
 
-Usa `ViewEncapsulation.None` y la clase BEM `c-dialogo` en el host; sus estilos usan los tokens `--mlt-sys-*`, que todavía no tienen valor (ver [Estilos globales](#estilos-globales)). Hoy no lo usa ninguna página.
+Usa `ViewEncapsulation.None` y la clase BEM `c-dialogo` en el host; sus estilos usan los tokens `--mlt-sys-*`, que todavía no tienen valor (ver [Estilos globales](#estilos-globales)).
+
+## Cómo se crea y se abre un diálogo
+
+Como en la página de clase de diálogos, un diálogo son dos piezas en la misma carpeta: `shared/ui/dialogos/<dialogo>/` si sirve para cualquier funcionalidad, o `features/<funcionalidad>/dialogos/<dialogo>/` si es de una sola (ADR-04 de [ADR.md](ADR.md)).
+
+- **El componente de contenido** (`dialogo-x.ts` y `dialogo-x.html`, clase `DialogoX`, sin selector): su plantilla va entera dentro de `<mlt-dialogo [titulo]="data.titulo">`, y sus datos los recibe con `inject<DatosDialogoX>(MAT_DIALOG_DATA)`.
+- **El servicio** (`dialogo-x-service.ts`, `DialogoXService`, `providedIn: 'root'`): es el único sitio que usa `MatDialog`. Tiene un solo método, `open()`, cuyo primer argumento es una `ConfiguracionDialogo` y detrás los argumentos propios del diálogo. Abre el componente con `width` `configuracion.width ?? '480px'`, `maxWidth` `configuracion.maxWidth ?? '90vw'` (siempre en `vw`), `ariaLabel` el título y `autoFocus: 'dialog'`.
+
+Para abrirlo, la página inyecta el servicio del diálogo, nunca `MatDialog`, y llama a `open()`. `MatDialog` es `providedIn: 'root'`, así que no hay que declarar ningún provider.
+
+### `DialogoConfirmar`
+
+`shared/ui/dialogos/dialogo-confirmar/` (`dialogo-confirmar.ts`, `dialogo-confirmar.html` y `dialogo-confirmar-service.ts`) es el de la página de clase de diálogos, sección «Ejemplo: Confirmar», copiado sin cambios. Pregunta antes de una acción que no tiene vuelta atrás:
+
+```ts
+const aceptado = await inject(DialogoConfirmarService).open({ titulo: 'Borrar tarea' }, 'No se podrá recuperar.');
+```
+
+- Pinta el texto y los botones «Cancelar» (`[mat-dialog-close]="false"`) y «Aceptar» (`matButton="filled"`, `[mat-dialog-close]="true"`), y se abre con `role: 'alertdialog'`.
+- `open()` devuelve una `Promise<boolean>`: `true` solo con «Aceptar»; «Cancelar», la ×, Escape o un clic en el fondo dan `false`.
+- Los botones llevan las clases `l-flex…` del sistema de diseño, que todavía no existen: hasta entonces no van alineados a la derecha.
+
+Hoy ninguna página abre un diálogo: `Dialogo` y `DialogoConfirmar` están listos, pero no los usa nadie, así que el build los deja fuera del bundle.
 
 ## Las peticiones al servidor: `api/`
 

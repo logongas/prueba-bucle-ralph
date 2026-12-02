@@ -116,3 +116,13 @@
   - Tests no ejecutados: los `.spec.ts` viejos no compilan desde TAREA-05 (los mueve Depurando). `dialogo.spec.ts` no se ha escrito: es de Creando tests.
   - Wiki: `cliente/arquitectura.md`, el árbol con `shared/ui/componentes/dialogo/` y la sección «El marco de los diálogos: `mlt-dialogo`»; su `description` también en `index.md`. Sin ADR nuevo (las candidatas ya están en la wiki).
 - Probaría después: TAREA-07 (`DialogoConfirmar` y `DialogoConfirmarService`), comprobándolos también con `ngc` y un tsconfig temporal; después Creando tests (`dialogo.spec.ts`) y Depurando (los `.spec.ts` viejos).
+
+## 2026-12-02 00:30 · Implementando · TAREA-07 · El diálogo de confirmación: `DialogoConfirmar` y su servicio
+- Intentado: crear `shared/ui/dialogos/dialogo-confirmar/dialogo-confirmar.{ts,html}` y `dialogo-confirmar-service.ts` copiándolos tal cual de la página de diálogos (`&do=export_raw`), sección «Ejemplo: Confirmar».
+- Pasó:
+  - Los tres ficheros se sacaron con `awk` del texto descargado (lo que hay entre cada `<sxh …title:dialogo-confirmar…>` y su `</sxh>`), sin tocarlos. Ofrecen `DialogoConfirmar` (sin selector), `DatosDialogoConfirmar` y `DialogoConfirmarService.open(configuracion, texto): Promise<boolean>` (480px / 90vw por defecto, `role: 'alertdialog'`, `autoFocus: 'dialog'`). Nadie los importa (ESC-09).
+  - `cd cliente && npm run build` → bien (main 264,55 kB, igual que antes).
+  - `npx ngc -p` con un tsconfig temporal que extiende `tsconfig.json` (strictTemplates) y solo `dialogo-confirmar-service.ts` → rc 0, sin errores (compila también `dialogo-confirmar.ts`, su plantilla y `dialogo.ts`). El tsconfig temporal se borró.
+  - Tests no ejecutados: los `.spec.ts` viejos no compilan desde TAREA-05 (los mueve Depurando). `dialogo-confirmar.spec.ts` es de Creando tests.
+  - Wiki: `cliente/arquitectura.md`, el árbol con `shared/ui/dialogos/dialogo-confirmar/` y la sección «Cómo se crea y se abre un diálogo» (componente de contenido + servicio, `DialogoConfirmar`); su `description` también en `index.md`. Sin ADR nuevo: las cinco candidatas ya estaban pasadas.
+- Probaría después: todas las tareas están `[x]`. Creando tests (`tareas-api.spec.ts`, `health-api.spec.ts`, `dialogo.spec.ts`, `dialogo-confirmar.spec.ts`) y Depurando (mover y ajustar los tres `.spec.ts` viejos).
