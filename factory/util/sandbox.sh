@@ -179,8 +179,10 @@ network() {
       done ;;
     clear) need_args 1 "$@"
       local id out
+      # --force only skips the "are you sure?" prompt (sbx >= 0.55 asks it, and without a
+      # terminal it fails): the rules are already picked one by one, by ID, from local_rules.
       for id in $(local_rules "$1" | jq -r '.id'); do
-        out="$(sbx policy rm network --sandbox "$1" --id "$id" 2>&1)" || die "cannot remove the rule $id of $1: $out"
+        out="$(sbx policy rm network --force --sandbox "$1" --id "$id" 2>&1)" || die "cannot remove the rule $id of $1: $out"
       done ;;
     "") help_network ;;
     *) usage "unknown action: network $a" ;;
