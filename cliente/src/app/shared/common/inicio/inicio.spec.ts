@@ -5,8 +5,9 @@ import { Inicio } from './inicio';
 
 // Issue 23 · TAREA-01: la página de inicio tiene un título <h1> rojo
 // «Aplicación educativa de lista de tareas» y, después, el enlace «Lista de tareas» a /tareas.
-// Issue 31 · TAREA-01: entre los dos, un único <p> gris con el texto «Prueba 20261206-075140».
-describe('Inicio · página de inicio: título rojo (issue 23) y subtítulo gris (issue 31)', () => {
+// Issue 31 · TAREA-01: entre los dos, un <p> gris con el texto «Prueba 20261206-075140».
+// Issue 44 · TAREA-01: después de ese <p> y antes del enlace, otro <p> gris «Prueba 20261206-092653».
+describe('Inicio · página de inicio: título rojo (issue 23) y subtítulos grises (issues 31 y 44)', () => {
   let fixture: ComponentFixture<Inicio>;
   let host: HTMLElement;
 
@@ -53,17 +54,28 @@ describe('Inicio · página de inicio: título rojo (issue 23) y subtítulo gris
     expect(enlace.getAttribute('href')).toBe('/tareas');
   });
 
-  // Issue 31 · TAREA-01: entre el título y el enlace va el subtítulo gris «Prueba 20261206-075140»,
-  // así que los únicos elementos son ahora H1, P y A, en ese orden (sustituye al caso de solo H1 y A).
-  it('Issue 31 · TAREA-01: los únicos elementos son el título, el subtítulo y el enlace, en ese orden', () => {
+  // Issue 44 · TAREA-01: con el segundo subtítulo, los únicos elementos son H1, P, P y A, en ese orden
+  // (sustituye al caso del issue 31 de solo H1, P y A).
+  it('Issue 44 · TAREA-01: los únicos elementos son el título, los dos subtítulos y el enlace, en ese orden', () => {
     const elementos = Array.from(host.querySelectorAll('*')).map((e) => e.tagName);
-    expect(elementos).toEqual(['H1', 'P', 'A']);
+    expect(elementos).toEqual(['H1', 'P', 'P', 'A']);
   });
 
-  it('Issue 31 · TAREA-01: hay un único <p> con el texto exacto «Prueba 20261206-075140»', () => {
+  // Issue 44 · TAREA-01: hay exactamente dos <p> (sustituye al caso del issue 31 de un único <p>).
+  it('Issue 44 · TAREA-01: hay exactamente dos <p>: «Prueba 20261206-075140» y luego «Prueba 20261206-092653»', () => {
     const parrafos = host.querySelectorAll('p');
-    expect(parrafos.length).toBe(1);
+    expect(parrafos.length).toBe(2);
     expect(parrafos[0].textContent?.trim()).toBe('Prueba 20261206-075140');
+    expect(parrafos[1].textContent?.trim()).toBe('Prueba 20261206-092653');
+  });
+
+  it('Issue 44 · TAREA-01: el subtítulo «Prueba 20261206-075140» va justo después del título', () => {
+    const titulo = host.querySelector('h1') as HTMLElement;
+    expect(titulo).not.toBeNull();
+    const siguiente = titulo.nextElementSibling as HTMLElement;
+    expect(siguiente).not.toBeNull();
+    expect(siguiente.tagName).toBe('P');
+    expect(siguiente.textContent?.trim()).toBe('Prueba 20261206-075140');
   });
 
   it('Issue 31 · TAREA-01: el subtítulo va después del título', () => {
@@ -86,5 +98,36 @@ describe('Inicio · página de inicio: título rojo (issue 23) y subtítulo gris
     const subtitulo = host.querySelector('p') as HTMLElement;
     expect(subtitulo).not.toBeNull();
     expect(getComputedStyle(subtitulo).color).toBe('rgb(128, 128, 128)');
+  });
+
+  it('Issue 44 · TAREA-01: el subtítulo «Prueba 20261206-092653» va después del título', () => {
+    const titulo = host.querySelector('h1') as HTMLElement;
+    const nuevo = host.querySelectorAll('p')[1] as HTMLElement;
+    expect(titulo).not.toBeNull();
+    expect(nuevo).toBeDefined();
+    expect(titulo.compareDocumentPosition(nuevo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('Issue 44 · TAREA-01: el subtítulo «Prueba 20261206-092653» va justo después del «Prueba 20261206-075140»', () => {
+    const parrafos = host.querySelectorAll('p');
+    expect(parrafos.length).toBe(2);
+    const siguiente = parrafos[0].nextElementSibling as HTMLElement;
+    expect(siguiente).not.toBeNull();
+    expect(siguiente).toBe(parrafos[1]);
+    expect(siguiente.textContent?.trim()).toBe('Prueba 20261206-092653');
+  });
+
+  it('Issue 44 · TAREA-01: el subtítulo «Prueba 20261206-092653» va justo antes del enlace', () => {
+    const parrafos = host.querySelectorAll('p');
+    const enlace = host.querySelector('a') as HTMLAnchorElement;
+    expect(parrafos.length).toBe(2);
+    expect(enlace).not.toBeNull();
+    expect(parrafos[1].nextElementSibling).toBe(enlace);
+  });
+
+  it('Issue 44 · TAREA-01: el color calculado del subtítulo «Prueba 20261206-092653» es gris, rgb(128, 128, 128)', () => {
+    const parrafos = host.querySelectorAll('p');
+    expect(parrafos.length).toBe(2);
+    expect(getComputedStyle(parrafos[1]).color).toBe('rgb(128, 128, 128)');
   });
 });
