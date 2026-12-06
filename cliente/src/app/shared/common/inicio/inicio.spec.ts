@@ -5,7 +5,8 @@ import { Inicio } from './inicio';
 
 // Issue 23 · TAREA-01: la página de inicio tiene un título <h1> rojo
 // «Aplicación educativa de lista de tareas» y, después, el enlace «Lista de tareas» a /tareas.
-describe('Inicio · TAREA-01 · título rojo en la página de inicio', () => {
+// Issue 31 · TAREA-01: entre los dos, un único <p> gris con el texto «Prueba 20261206-075140».
+describe('Inicio · página de inicio: título rojo (issue 23) y subtítulo gris (issue 31)', () => {
   let fixture: ComponentFixture<Inicio>;
   let host: HTMLElement;
 
@@ -52,8 +53,38 @@ describe('Inicio · TAREA-01 · título rojo en la página de inicio', () => {
     expect(enlace.getAttribute('href')).toBe('/tareas');
   });
 
-  it('TAREA-01: no hay más elementos que el título y el enlace, en ese orden', () => {
+  // Issue 31 · TAREA-01: entre el título y el enlace va el subtítulo gris «Prueba 20261206-075140»,
+  // así que los únicos elementos son ahora H1, P y A, en ese orden (sustituye al caso de solo H1 y A).
+  it('Issue 31 · TAREA-01: los únicos elementos son el título, el subtítulo y el enlace, en ese orden', () => {
     const elementos = Array.from(host.querySelectorAll('*')).map((e) => e.tagName);
-    expect(elementos).toEqual(['H1', 'A']);
+    expect(elementos).toEqual(['H1', 'P', 'A']);
+  });
+
+  it('Issue 31 · TAREA-01: hay un único <p> con el texto exacto «Prueba 20261206-075140»', () => {
+    const parrafos = host.querySelectorAll('p');
+    expect(parrafos.length).toBe(1);
+    expect(parrafos[0].textContent?.trim()).toBe('Prueba 20261206-075140');
+  });
+
+  it('Issue 31 · TAREA-01: el subtítulo va después del título', () => {
+    const titulo = host.querySelector('h1') as HTMLElement;
+    const subtitulo = host.querySelector('p') as HTMLElement;
+    expect(titulo).not.toBeNull();
+    expect(subtitulo).not.toBeNull();
+    expect(titulo.compareDocumentPosition(subtitulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('Issue 31 · TAREA-01: el subtítulo va antes del enlace', () => {
+    const subtitulo = host.querySelector('p') as HTMLElement;
+    const enlace = host.querySelector('a') as HTMLAnchorElement;
+    expect(subtitulo).not.toBeNull();
+    expect(enlace).not.toBeNull();
+    expect(subtitulo.compareDocumentPosition(enlace) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('Issue 31 · TAREA-01: el color calculado del subtítulo es gris, rgb(128, 128, 128)', () => {
+    const subtitulo = host.querySelector('p') as HTMLElement;
+    expect(subtitulo).not.toBeNull();
+    expect(getComputedStyle(subtitulo).color).toBe('rgb(128, 128, 128)');
   });
 });
