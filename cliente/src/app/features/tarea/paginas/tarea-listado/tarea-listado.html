@@ -18,4 +18,7 @@
     }
   </ul>
   <p>{{ tareasPendientes }} pendientes</p>
+  @if (completadas !== null) {
+    <p>Llevas {{ completadas }} completadas</p>
+  }
 }

@@ -43,4 +43,10 @@ public class TareasService {
                 return t;
             });
     }
+
+    public ResumenTareas resumen() {
+        long total = tareas.size();
+        long completadas = tareas.stream().filter(Tarea::isCompletada).count();
+        return new ResumenTareas(total, completadas, total - completadas);
+    }
 }

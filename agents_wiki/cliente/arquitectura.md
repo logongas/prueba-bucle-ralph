@@ -86,7 +86,7 @@ Hoy ninguna página abre un diálogo: `Dialogo` y `DialogoConfirmar` están list
 `cliente/src/app/api/` tiene un servicio por controlador del servidor, con el nombre del controlador y el sufijo `Api`:
 
 - `api/api.ts`: `API_BASE_URL` (`http://localhost:8080`), `apiUrl(ruta)`, que le pone delante la base a una ruta que empieza por `/`, y `mensajesError(error)`, que saca de un `HttpErrorResponse` el `detail` de Problem Details (`[detail]`, o `[]` si no hay).
-- `api/tareas/tareas-api.ts`: `TareasApi`, las peticiones a `/tareas`. Su modelo, `Tarea`, está en `api/tareas/tarea.model.ts`.
+- `api/tareas/tareas-api.ts`: `TareasApi`, las peticiones a `/tareas`. Sus modelos están al lado: `Tarea` en `api/tareas/tarea.model.ts` y `ResumenTareas` (lo que devuelve `GET /tareas/resumen`) en `api/tareas/resumen-tareas.model.ts`.
 - `api/health/health-api.ts`: `HealthApi`, el `GET /health`, que devuelve texto.
 
 Los servicios son `@Injectable({ providedIn: 'root' })`, usan `HttpClient` y devuelven el `Observable` sin suscribirse ni tratar los errores: qué se hace con la respuesta o con el error lo decide quien llama. Las URLs se construyen siempre con `apiUrl()`.

@@ -30,6 +30,11 @@ public class TareasController {
         return tareasService.listarTareas();
     }
 
+    @GetMapping("/tareas/resumen")
+    public ResumenTareas resumen() {
+        return tareasService.resumen();
+    }
+
     @PostMapping("/tareas")
     public ResponseEntity<Tarea> crearTarea(@Valid @RequestBody NuevaTareaRequest request) {
         Tarea tarea = tareasService.crearTarea(request.getTexto());

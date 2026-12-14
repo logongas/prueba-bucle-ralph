@@ -41,6 +41,10 @@ describe('TareaListado · TAREA-01 · anadirTarea()', () => {
     expect(req.request.method).toBe('POST');
     req.flush(tareaCreada, { status: 201, statusText: 'Created' });
 
+    // Issue 86 · TAREA-03: tras el 201 la página vuelve a pedir el resumen.
+    const resumen = httpMock.expectOne(r => r.method === 'GET' && r.url === 'http://localhost:8080/tareas/resumen');
+    resumen.flush({ total: 1, completadas: 0, pendientes: 1 });
+
     expect(component.tareas.length).toBe(1);
     expect(component.tareas[0]).toEqual(tareaCreada);
   });
@@ -55,6 +59,10 @@ describe('TareaListado · TAREA-01 · anadirTarea()', () => {
 
     const req = httpMock.expectOne('http://localhost:8080/tareas');
     req.flush(tareaCreada, { status: 201, statusText: 'Created' });
+
+    // Issue 86 · TAREA-03: tras el 201 la página vuelve a pedir el resumen.
+    const resumen = httpMock.expectOne(r => r.method === 'GET' && r.url === 'http://localhost:8080/tareas/resumen');
+    resumen.flush({ total: 1, completadas: 0, pendientes: 1 });
 
     expect(component.textoNuevaTarea).toBe('');
     expect(component.mensajeError).toBe('');
@@ -142,6 +150,10 @@ describe('TareaListado · TAREA-02 · tareasPendientes y contador', () => {
     const actualizada: Tarea = { id: 1, texto: 'T1', completada: true };
     req.flush(actualizada, { status: 200, statusText: 'OK' });
 
+    // Issue 86 · TAREA-03: tras el 200 la página vuelve a pedir el resumen.
+    const resumen = httpMock.expectOne(r => r.method === 'GET' && r.url === 'http://localhost:8080/tareas/resumen');
+    resumen.flush({ total: 1, completadas: 1, pendientes: 0 });
+
     expect(component.tareasPendientes).toBe(0);
   });
 
@@ -157,6 +169,10 @@ describe('TareaListado · TAREA-02 · tareasPendientes y contador', () => {
     expect(req.request.method).toBe('PATCH');
     const actualizada: Tarea = { id: 1, texto: 'T1', completada: false };
     req.flush(actualizada, { status: 200, statusText: 'OK' });
+
+    // Issue 86 · TAREA-03: tras el 200 la página vuelve a pedir el resumen.
+    const resumen = httpMock.expectOne(r => r.method === 'GET' && r.url === 'http://localhost:8080/tareas/resumen');
+    resumen.flush({ total: 1, completadas: 0, pendientes: 1 });
 
     expect(component.tareasPendientes).toBe(1);
   });
@@ -175,6 +191,10 @@ describe('TareaListado · TAREA-02 · tareasPendientes y contador', () => {
     expect(req.request.method).toBe('DELETE');
     req.flush(null, { status: 204, statusText: 'No Content' });
 
+    // Issue 86 · TAREA-03: tras el 204 la página vuelve a pedir el resumen.
+    const resumen = httpMock.expectOne(r => r.method === 'GET' && r.url === 'http://localhost:8080/tareas/resumen');
+    resumen.flush({ total: 1, completadas: 0, pendientes: 1 });
+
     expect(component.tareasPendientes).toBe(1);
   });
 
@@ -191,6 +211,10 @@ describe('TareaListado · TAREA-02 · tareasPendientes y contador', () => {
     const req = httpMock.expectOne('http://localhost:8080/tareas/2');
     expect(req.request.method).toBe('DELETE');
     req.flush(null, { status: 204, statusText: 'No Content' });
+
+    // Issue 86 · TAREA-03: tras el 204 la página vuelve a pedir el resumen.
+    const resumen = httpMock.expectOne(r => r.method === 'GET' && r.url === 'http://localhost:8080/tareas/resumen');
+    resumen.flush({ total: 1, completadas: 0, pendientes: 1 });
 
     expect(component.tareasPendientes).toBe(1);
   });
@@ -314,6 +338,11 @@ describe('TareaListado · Issue 11 · TAREA-01 · hayCompletadas y borrarComplet
     reqA.flush(null, { status: 204, statusText: 'No Content' });
     reqB.flush(null, { status: 204, statusText: 'No Content' });
 
+    // Issue 86 · TAREA-03: tras cada 204 la página vuelve a pedir el resumen (una petición por borrado).
+    const resumenes = httpMock.match(r => r.method === 'GET' && r.url === 'http://localhost:8080/tareas/resumen');
+    expect(resumenes.length).toBe(2);
+    resumenes.forEach(r => r.flush({ total: 2, completadas: 0, pendientes: 2 }));
+
     expect(component.tareas.length).toBe(2);
     expect(component.tareas.map(t => t.id)).toEqual([1, 3]);
     expect(component.tareas.some(t => t.completada)).toBe(false);
@@ -348,6 +377,11 @@ describe('TareaListado · Issue 11 · TAREA-01 · hayCompletadas y borrarComplet
     expect(req6.request.method).toBe('DELETE');
     req5.flush(null, { status: 204, statusText: 'No Content' });
     req6.flush(null, { status: 204, statusText: 'No Content' });
+
+    // Issue 86 · TAREA-03: tras cada 204 la página vuelve a pedir el resumen (una petición por borrado).
+    const resumenes = httpMock.match(r => r.method === 'GET' && r.url === 'http://localhost:8080/tareas/resumen');
+    expect(resumenes.length).toBe(2);
+    resumenes.forEach(r => r.flush({ total: 0, completadas: 0, pendientes: 0 }));
 
     expect(component.tareas.length).toBe(0);
   });
@@ -734,6 +768,10 @@ describe('TareaListado · Issue 16 · TAREA-01 · «N pendientes» debajo de la 
     const peticiones = httpMock.match(req => req.method !== 'GET');
     expect(peticiones.length).toBe(1);
     peticiones[0].flush({ id: 1, texto: 'T1', completada: true }, { status: 200, statusText: 'OK' });
+
+    // Issue 86 · TAREA-03: tras el 200 la página vuelve a pedir el resumen.
+    const resumen = httpMock.expectOne(r => r.method === 'GET' && r.url === 'http://localhost:8080/tareas/resumen');
+    resumen.flush({ total: 2, completadas: 1, pendientes: 1 });
     fixture.detectChanges();
 
     const parrafos = parrafosPendientes(raiz);

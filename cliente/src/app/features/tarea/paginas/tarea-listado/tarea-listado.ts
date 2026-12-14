@@ -15,6 +15,7 @@ export class TareaListado implements OnInit {
   textoNuevaTarea = '';
   mensajeError = '';
   tareas: Tarea[] = [];
+  completadas: number | null = null;
   private tareasApi = inject(TareasApi);
   private healthApi = inject(HealthApi);
 
@@ -25,6 +26,7 @@ export class TareaListado implements OnInit {
     this.tareasApi.listar().subscribe(tareas => {
       this.tareas = tareas;
     });
+    this.actualizarResumen();
   }
 
   cambiarCompletada(tarea: Tarea, event: Event) {
@@ -34,6 +36,7 @@ export class TareaListado implements OnInit {
       .subscribe({
         next: (actualizada) => {
           tarea.completada = actualizada.completada;
+          this.actualizarResumen();
         },
         error: () => {
           input.checked = tarea.completada;
@@ -47,6 +50,7 @@ export class TareaListado implements OnInit {
         this.tareas.push(tareaCreada);
         this.textoNuevaTarea = '';
         this.mensajeError = '';
+        this.actualizarResumen();
       },
       error: (err) => {
         this.mensajeError = mensajesError(err)[0] ?? '';
@@ -72,9 +76,20 @@ export class TareaListado implements OnInit {
         next: (response) => {
           if (response.status === 204) {
             this.tareas = this.tareas.filter(t => t.id !== tarea.id);
+            this.actualizarResumen();
           }
         },
         error: () => {}
       });
+  }
+
+  /** Pide el resumen al servidor y guarda las completadas; si falla, deja el último número (sin mensaje). */
+  private actualizarResumen() {
+    this.tareasApi.resumen().subscribe({
+      next: (resumen) => {
+        this.completadas = resumen.completadas;
+      },
+      error: () => {}
+    });
   }
 }

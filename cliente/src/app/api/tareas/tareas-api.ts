@@ -3,6 +3,7 @@ import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { apiUrl } from '../api';
 import { Tarea } from './tarea.model';
+import { ResumenTareas } from './resumen-tareas.model';
 
 /** Las peticiones a /tareas. Devuelve el Observable sin suscribirse ni tratar los errores. */
 @Injectable({ providedIn: 'root' })
@@ -23,5 +24,9 @@ export class TareasApi {
 
   borrar(id: number): Observable<HttpResponse<unknown>> {
     return this.http.delete<unknown>(apiUrl('/tareas/' + id), { observe: 'response' });
+  }
+
+  resumen(): Observable<ResumenTareas> {
+    return this.http.get<ResumenTareas>(apiUrl('/tareas/resumen'));
   }
 }
