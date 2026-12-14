@@ -29,6 +29,14 @@ dependencias_cliente() {
 }
 
 cd "$(dirname "$0")/../../.."
+
+# El proyecto pide Java 25 (servidor/pom.xml). Donde el JDK por defecto es otro (la VM de
+# agent-sandbox trae el 21 por defecto y el 25 instalado) se usa el 25.
+jdk25=/usr/lib/jvm/java-25-openjdk-amd64
+if [ -d "$jdk25" ]; then
+  export JAVA_HOME="$jdk25"
+  export PATH="$jdk25/bin:$PATH"
+fi
 [ $# -ge 1 ] || uso
 accion=$1
 shift
