@@ -470,9 +470,9 @@ describe('TareaListado · Issue 11 · TAREA-02 · botón «Borrar completadas»'
   });
 });
 
-// Issue 14 · TAREA-01: <h1> «Lista de tareas» como primer elemento de tarea-listado.html,
+// Issue 14 · TAREA-01: <h1> como primer elemento de tarea-listado.html (su texto, desde el issue 88, en el bloque «Issue 88»),
 // encima de <p>{{ estadoServidor }}</p>. Se prueba en caja negra: solo el DOM renderizado.
-describe('TareaListado · Issue 14 · TAREA-01 · <h1> «Lista de tareas»', () => {
+describe('TareaListado · Issue 14 · TAREA-01 · <h1> como primer elemento', () => {
   let fixture: ComponentFixture<TareaListado>;
   let httpMock: HttpTestingController;
 
@@ -509,13 +509,8 @@ describe('TareaListado · Issue 14 · TAREA-01 · <h1> «Lista de tareas»', () 
     expect(primero!.tagName).toBe('H1');
   });
 
-  // TAREA-01: el <h1> tiene el texto exacto «Lista de tareas»
-  it('el <h1> tiene el texto exacto «Lista de tareas»', () => {
-    const raiz = iniciar();
-    const h1 = raiz.querySelector('h1');
-    expect(h1).not.toBeNull();
-    expect(h1!.textContent?.trim()).toBe('Lista de tareas');
-  });
+  // El caso «el <h1> tiene el texto exacto «Lista de tareas»» se quitó en el issue 88,
+  // que cambia el texto del <h1> a «Mi lista de tareas» (ver el bloque «Issue 88 · TAREA-01»).
 
   // TAREA-01: solo hay un <h1> en la plantilla
   it('hay exactamente un <h1> en la plantilla', () => {
@@ -531,6 +526,70 @@ describe('TareaListado · Issue 14 · TAREA-01 · <h1> «Lista de tareas»', () 
     const siguiente = h1!.nextElementSibling;
     expect(siguiente).not.toBeNull();
     expect(siguiente!.tagName).toBe('P');
+  });
+});
+
+// Issue 88 · TAREA-01: el <h1> de la página de la lista dice exactamente «Mi lista de tareas»,
+// sigue siendo el primer elemento de la plantilla y el único <h1>.
+// Se prueba en caja negra: solo el DOM renderizado.
+describe('TareaListado · Issue 88 · TAREA-01 · <h1> «Mi lista de tareas»', () => {
+  let fixture: ComponentFixture<TareaListado>;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [TareaListado],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting()
+      ]
+    });
+
+    fixture = TestBed.createComponent(TareaListado);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  // Arranca el componente y responde con [] a los GET iniciales, para que el DOM quede estable.
+  function iniciar(): HTMLElement {
+    fixture.detectChanges();
+    httpMock.match(req => req.method === 'GET').forEach(req => req.flush([]));
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  // TAREA-01: el <h1> tiene el texto exacto «Mi lista de tareas»
+  it('el <h1> tiene el texto exacto «Mi lista de tareas»', () => {
+    const raiz = iniciar();
+    const h1 = raiz.querySelector('h1');
+    expect(h1).not.toBeNull();
+    expect(h1!.textContent?.trim()).toBe('Mi lista de tareas');
+  });
+
+  // TAREA-01: el <h1> ya no dice «Lista de tareas» (el texto anterior)
+  it('el <h1> no tiene el texto anterior «Lista de tareas»', () => {
+    const raiz = iniciar();
+    const h1 = raiz.querySelector('h1');
+    expect(h1).not.toBeNull();
+    expect(h1!.textContent?.trim()).not.toBe('Lista de tareas');
+  });
+
+  // TAREA-01: el <h1> «Mi lista de tareas» sigue siendo el primer elemento de la plantilla
+  it('el primer elemento de la plantilla es el <h1> «Mi lista de tareas»', () => {
+    const raiz = iniciar();
+    const primero = raiz.firstElementChild;
+    expect(primero).not.toBeNull();
+    expect(primero!.tagName).toBe('H1');
+    expect(primero!.textContent?.trim()).toBe('Mi lista de tareas');
+  });
+
+  // TAREA-01: sigue habiendo un solo <h1>
+  it('hay exactamente un <h1> en la plantilla', () => {
+    const raiz = iniciar();
+    expect(raiz.querySelectorAll('h1').length).toBe(1);
   });
 });
 
