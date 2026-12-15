@@ -8,7 +8,12 @@
 } @else {
   <p>{{ tareasPendientes }}/{{ tareas.length }} tareas</p>
   <button (click)="borrarCompletadas()" [disabled]="!hayCompletadas">Borrar completadas</button>
-  <ul>
+  <div class="tareas-cabecera">
+    <span>Hecha</span>
+    <span>Tarea</span>
+    <span>Acciones</span>
+  </div>
+  <ul class="tareas-tabla">
     @for (tarea of tareas; track tarea.id) {
       <li class="tarea">
         <input type="checkbox" [checked]="tarea.completada" (change)="cambiarCompletada(tarea, $event)" />

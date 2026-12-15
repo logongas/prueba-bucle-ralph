@@ -1,7 +1,76 @@
+// Aspecto de tabla de la lista: la cabecera (.tareas-cabecera) y el <ul class="tareas-tabla">
+// son hermanos y se estilan juntos como una sola tarjeta.
+$tabla-azul: #6178e6;
+$tabla-cebra: #f5f6fa;
+$tabla-linea: #e3e6ef;
+$tabla-texto: #2b3445;
+$tabla-ancho-maximo: 48rem;
+$tabla-sombra: 0 4px 16px rgba(43, 52, 69, 0.08);
+
+%tabla-fila {
+  display: grid;
+  grid-template-columns: 4rem 1fr auto;
+  align-items: center;
+
+  > * {
+    padding: 0.75rem 1rem;
+    border-left: 1px solid $tabla-linea;
+  }
+
+  > :first-child {
+    border-left: none;
+    justify-self: center;
+  }
+}
+
+.tareas-cabecera {
+  @extend %tabla-fila;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: $tabla-ancho-maximo;
+  background: $tabla-azul;
+  color: #fff;
+  font-weight: bold;
+  border-radius: 8px 8px 0 0;
+  box-shadow: $tabla-sombra;
+
+  > * {
+    border-left-color: rgba(255, 255, 255, 0.25);
+  }
+}
+
+ul.tareas-tabla {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: $tabla-ancho-maximo;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  color: $tabla-texto;
+  border-radius: 0 0 8px 8px;
+  box-shadow: $tabla-sombra;
+  overflow: hidden;
+
+  li.tarea {
+    @extend %tabla-fila;
+    border-top: 1px solid $tabla-linea;
+
+    &:first-child {
+      border-top: none;
+    }
+
+    &:nth-child(even) {
+      background: $tabla-cebra;
+    }
+  }
+}
+
 .completada {
   text-decoration: line-through;
 }
 
 .tarea-texto {
-  font-weight: 500;
+  font-weight: bold;
+  color: $tabla-texto;
 }
