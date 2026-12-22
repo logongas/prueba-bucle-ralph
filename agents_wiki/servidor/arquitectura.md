@@ -34,7 +34,7 @@ La clase con `@SpringBootApplication` arranca la aplicación y no pertenece a ni
 
 ## Dónde se comprueban
 
-Estas reglas las comprueba `ArquitecturaTest` (`servidor/src/test/java/com/example/servidor/ArquitecturaTest.java`) con ArchUnit, y forma parte de los tests normales: se ejecuta con la orden de pasar los tests de [desarrollo.md](/comun/desarrollo.md) y, si una regla deja de cumplirse, el build falla. La lista exacta de reglas está en esa clase, no aquí.
+Estas reglas las comprueba `ArquitecturaTest` (`servidor/src/test/java/com/example/servidor/ArquitecturaTest.java`) con ArchUnit, y forma parte de los tests normales: se ejecuta con `just test-offline-fast` (ver [desarrollo.md](/comun/desarrollo.md)) y, si una regla deja de cumplirse, los tests fallan. La lista exacta de reglas está en esa clase, no aquí.
 
 - Es una clase JUnit 5 corriente, sin `@SpringBootTest` ni anotaciones de ArchUnit (ADR-10 de [ADR.md](ADR.md)): un campo estático importa las clases de producción del paquete (sin los tests, que están en el mismo paquete) y cada regla es un método `@Test` propio, con nombre en castellano, que llama a `.check(CLASES)`. Así, cuando una falla, el informe de Surefire dice cuál.
 - Una regla nueva se añade ahí como un método `@Test` más. Si sale de una decisión, lleva `.because("ADR-nn de agents_wiki/servidor/ADR.md")`, y la decisión se escribe en [ADR.md](ADR.md) y la regla en esta página.

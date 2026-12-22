@@ -42,3 +42,14 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 - Renombrar `TEMA.md` a `index.md`: la idea del tema deja de ser un concepto, porque en OKF un `index.md` no lleva `type` ni `description`.
 
 **Consecuencias:** `TEMA.md`, `type: tema` y `noindex` son convenciones propias, válidas en OKF porque sus tipos y tags son libres. `noindex` no impide encontrar una página interna buscando en la wiki: solo dice que no se enlaza desde fuera ni aparece en `index.md`.
+
+## ADR-04 · Los puertos son fijos: 8080 el servidor y 4200 el cliente
+
+**Contexto:** el `justfile` estándar permite cambiar los puertos con `BACK_PORT` y `FRONT_PORT` en un `.env`, pero el cliente lleva escrita la URL de la API (`cliente/src/app/api/api.ts`) y los controladores, el origen que admiten (`@CrossOrigin`).
+
+**Decisión:** la app usa siempre 8080 y 4200. `just start` falla con un aviso si alguno está ocupado.
+
+**Alternativas descartadas:**
+- Que el cliente y el CORS respeten `BACK_PORT` y `FRONT_PORT`: obliga a cambiar código de la app solo para que conviva con otros proyectos en el mismo equipo.
+
+**Consecuencias:** para arrancar la app hay que liberar antes esos puertos. Cambiarlos en el `.env` deja al cliente sin servidor.

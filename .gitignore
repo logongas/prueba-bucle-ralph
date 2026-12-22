@@ -12,5 +12,12 @@ dist/
 *.iml
 .DS_Store
 
-# Intercambio de ficheros entre el sandbox y el host (factory/formatos.md)
-.factory/
+# Logs, pids y vídeos de las recetas de just, y su configuración local
+.run/
+.env
+
+# Tests e2e (Playwright)
+test-results/
+playwright-report/
+blob-report/
+.playwright-cli/
