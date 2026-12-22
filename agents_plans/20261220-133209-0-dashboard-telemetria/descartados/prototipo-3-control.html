@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo 3 · Sala de control de la fábrica</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script src="datos.js"></script>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --ink:#efefef; --ink2:#9c9c9c; --line:#262a33; --ok:#0aac23; --bad:#eb6263; --warn:#d28e05; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font: 13px/1.45 "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:14px 22px; border-bottom:1px solid var(--line); flex-wrap:wrap; gap:10px; }
+  h1 { font-size:16px; margin:0; letter-spacing:.08em; text-transform:uppercase; }
+  h1 small { color:var(--ink2); font-weight:400; letter-spacing:0; text-transform:none; margin-left:10px; }
+  .aviso { color:#f2c14e; border:1px solid #5b4a1a; background:#2a230f; padding:3px 9px; border-radius:4px; font-size:12px; }
+  .aviso a { color:inherit; }
+  .estado { display:grid; grid-template-columns: repeat(6, 1fr); gap:1px; background:var(--line); border-bottom:1px solid var(--line); }
+  .estado div { background:var(--bg); padding:12px 18px; }
+  .estado .v { font-size:22px; font-variant-numeric: tabular-nums; }
+  .estado .l { color:var(--ink2); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+  .estado .d { font-size:11px; margin-top:2px; }
+  .up { color:var(--bad); } .down { color:var(--ok); }
+  .grid { display:grid; grid-template-columns: repeat(12, 1fr); gap:12px; padding:14px 22px 30px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:10px 12px; min-width:0; }
+  .card h2 { font-size:12px; margin:0; text-transform:uppercase; letter-spacing:.06em; color:#cfd3da; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .card p { color:var(--ink2); margin:3px 0 4px; font-size:11.5px; }
+  .ch { width:100%; height:300px; }
+  .w12{grid-column:span 12}.w8{grid-column:span 8}.w7{grid-column:span 7}.w5{grid-column:span 5}.w6{grid-column:span 6}.w4{grid-column:span 4}
+  @media (max-width: 1100px) { .w8,.w7,.w6,.w5,.w4 { grid-column: span 12; } .estado { grid-template-columns: repeat(3,1fr); } }
+  select { background:#0f1115; color:var(--ink); border:1px solid var(--line); font:inherit; padding:2px 6px; border-radius:4px; }
+  .alarmas { list-style:none; margin:6px 0 0; padding:0; max-height:270px; overflow:auto; }
+  .alarmas li { padding:5px 0; border-bottom:1px dashed var(--line); display:flex; gap:8px; }
+  .alarmas .t { color:var(--ink2); min-width:78px; }
+  .tag { padding:0 6px; border-radius:3px; font-size:11px; }
+  .tag.r { background:#4a1d1f; color:#ff9b9c; } .tag.a { background:#3d2f0b; color:#f2c14e; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sala de control <small>control estadístico de procesos sobre la telemetría</small></h1>
+  <span class="aviso" id="aviso"></span>
+</header>
+<section class="estado" id="estado"></section>
+<main class="grid">
+  <div class="card w8"><h2>Gráfico de control I-MR · <select id="spc-var"></select></h2>
+    <p>Valores individuales por issue con límites de Shewhart: X̄ ± 2,66·MR̄. Puntos rojos: fuera de control (regla 1); ámbar: 8 seguidos al mismo lado (regla de Nelson 2).</p>
+    <div id="spc" class="ch" style="height:330px"></div></div>
+  <div class="card w4"><h2>Alarmas</h2><p>Lo que el control estadístico marca como raro.</p><ul class="alarmas" id="alarmas"></ul></div>
+  <div class="card w6"><h2>CUSUM del coste</h2><p>Suma acumulada de (xᵢ − μ₀) con μ₀ = media de los 20 primeros issues: si sube, el proceso se ha encarecido; si baja, ha mejorado.</p><div id="cusum" class="ch"></div></div>
+  <div class="card w6"><h2>Rango móvil (MR)</h2><p>|xᵢ − xᵢ₋₁| con su límite superior 3,267·MR̄: mide la inestabilidad entre issues seguidos.</p><div id="mr" class="ch"></div></div>
+  <div class="card w7"><h2>Flujo entre fases</h2><p>Sankey de las transiciones de fase de una vuelta a la siguiente, sumando todos los issues. Los bucles de vuelta atrás son retrabajo.</p><div id="sankey" class="ch" style="height:360px"></div></div>
+  <div class="card w5"><h2>Pareto del coste por sesión</h2><p>Qué tipos de sesión acumulan el 80 % del gasto.</p><div id="pareto" class="ch" style="height:360px"></div></div>
+  <div class="card w12"><h2>Línea de tiempo de un issue · <select id="issue-sel"></select></h2><p>Diagrama de Gantt: cada barra es una sesión (color = fase), en su hora real. La anchura es la duración.</p><div id="gantt" class="ch" style="height:280px"></div></div>
+  <div class="card w12"><h2>Calendario de gasto</h2><p>Coste diario (escala secuencial de un solo tono).</p><div id="cal" class="ch" style="height:200px"></div></div>
+  <div class="card w6"><h2>Fiabilidad por fase</h2><p>Proporción de sesiones con fallo, con intervalo de Wilson al 95 %.</p><div id="fiab" class="ch"></div></div>
+  <div class="card w6"><h2>Tiempo hasta el cierre (Kaplan–Meier)</h2><p>Probabilidad de que un issue siga abierto tras t horas de trabajo de agente, por número de vueltas de Depurando.</p><div id="km" class="ch"></div></div>
+</main>
+<script>
+(async function () {
+  const T = window.TL, S = T.st, F = T.fmt;
+  const D = T.preparar(await T.cargar());
+  document.getElementById("aviso").innerHTML = D.origen === "inventados"
+    ? `⚠ DATOS INVENTADOS · ${D.issues.length} issues · ${D.sesiones.length} sesiones · <a href="?datos=reales">usar los reales</a>`
+    : `datos reales: ${D.origen} · <a href="?">ver inventados</a>`;
+  const I = [...D.issues].sort((a, b) => a.cerrado - b.cerrado);
+  const C = { ink: "#efefef", ink2: "#9c9c9c", grid: "#262a33", p: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"] };
+  const FASE_DARK = Object.fromEntries(T.FASES.map((f, i) => [f, C.p[i]]));
+  const base = { backgroundColor: "transparent", textStyle: { color: C.ink, fontFamily: "ui-monospace, monospace" }, grid: { left: 50, right: 18, top: 24, bottom: 34 },
+    tooltip: { backgroundColor: "#22262e", borderColor: "#333", textStyle: { color: C.ink } } };
+  const ax = (o = {}) => ({ axisLine: { lineStyle: { color: C.grid } }, axisLabel: { color: C.ink2 }, splitLine: { lineStyle: { color: C.grid } }, nameTextStyle: { color: C.ink2 }, ...o });
+  const charts = {}; const ch = (id) => (charts[id] ||= echarts.init(document.getElementById(id), null, { renderer: "canvas" }));
+  addEventListener("resize", () => Object.values(charts).forEach((c) => c.resize()));
+
+  // ---- Barra de estado: últimos 10 issues frente a los 10 anteriores ----
+  const ult = I.slice(-10), ant = I.slice(-20, -10);
+  const est = [["coste medio", (a) => S.mean(a.map((i) => i.coste)), F.usd], ["min de agente", (a) => S.median(a.map((i) => i.minAgente)), F.min],
+    ["vueltas", (a) => S.mean(a.map((i) => i.vueltas)), (x) => F.n(x, 1)], ["sesiones con fallo", (a) => S.sum(a.map((i) => i.fallos)) / S.sum(a.map((i) => i.n)), F.pct],
+    ["redes en rojo", (a) => S.sum(a.map((i) => i.redesMal)), (x) => F.n(x)], ["tokens de salida", (a) => S.mean(a.map((i) => i.salida)), F.tk]];
+  document.getElementById("estado").innerHTML = est.map(([l, f, fm]) => { const a = f(ult), b = f(ant), d = b ? (a - b) / b : 0;
+    return `<div><div class="l">${l} · últimos 10</div><div class="v">${fm(a)}</div><div class="d ${d > 0.02 ? "up" : d < -0.02 ? "down" : ""}">${d > 0 ? "▲" : d < 0 ? "▼" : "■"} ${F.pct(Math.abs(d))} frente a los 10 anteriores</div></div>`; }).join("");
+
+  // ---- SPC ----
+  const VARS = [["coste", "Coste por issue ($)"], ["minAgente", "Minutos de agente"], ["vueltas", "Vueltas"], ["turnos", "Turnos"], ["salida", "Tokens de salida"]];
+  const sel = document.getElementById("spc-var"); sel.innerHTML = VARS.map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
+  function spc() {
+    const k = sel.value, x = I.map((i) => i[k]), mr = x.slice(1).map((v, j) => Math.abs(v - x[j]));
+    const xb = S.mean(x), mrb = S.mean(mr), ucl = xb + 2.66 * mrb, lcl = Math.max(0, xb - 2.66 * mrb);
+    const regla2 = new Set(); for (let j = 7; j < x.length; j++) { const w = x.slice(j - 7, j + 1); if (w.every((v) => v > xb) || w.every((v) => v < xb)) for (let q = j - 7; q <= j; q++) regla2.add(q); }
+    const datos = I.map((i, j) => ({ value: [j + 1, x[j]], name: `#${i.issue} ${i.titulo}`, itemStyle: { color: x[j] > ucl || x[j] < lcl ? "#eb6263" : regla2.has(j) ? "#d28e05" : "#338ced" }, symbolSize: x[j] > ucl || x[j] < lcl ? 10 : 6 }));
+    const lim = (y, n, c, t = "dashed") => ({ yAxis: y, name: n, lineStyle: { color: c, type: t }, label: { formatter: `${n} ${F.n(y, 2)}`, color: c, position: "insideEndTop" } });
+    ch("spc").setOption({ ...base, tooltip: { ...base.tooltip, trigger: "item", formatter: (p) => `${p.name}<br>${F.n(p.value[1], 2)}` },
+      xAxis: ax({ type: "value", name: "issue (orden de cierre)", nameLocation: "middle", nameGap: 22, min: 1, max: x.length, splitLine: { show: false } }), yAxis: ax({ type: "value" }),
+      series: [{ type: "line", data: datos, lineStyle: { color: "#338ced", width: 1, opacity: .6 }, symbol: "circle",
+        markLine: { symbol: "none", silent: true, data: [lim(ucl, "LSC", "#eb6263"), lim(xb, "X̄", "#efefef", "solid"), lim(lcl, "LIC", "#eb6263")] },
+        markArea: { silent: true, itemStyle: { color: "rgba(51,140,237,.06)" }, data: [[{ yAxis: xb - (ucl - xb) / 3 }, { yAxis: xb + (ucl - xb) / 3 }]] } }] }, true);
+    ch("mr").setOption({ ...base, tooltip: { ...base.tooltip, trigger: "axis" }, xAxis: ax({ type: "category", data: mr.map((_, j) => j + 2), splitLine: { show: false } }), yAxis: ax({ type: "value" }),
+      series: [{ type: "bar", data: mr.map((v) => ({ value: v, itemStyle: { color: v > 3.267 * mrb ? "#eb6263" : "#00a888", borderRadius: [3, 3, 0, 0] } })), barWidth: "60%",
+        markLine: { symbol: "none", data: [lim(3.267 * mrb, "LSC", "#eb6263"), lim(mrb, "MR̄", "#efefef", "solid")] } }] }, true);
+    const al = []; I.forEach((i, j) => { if (x[j] > ucl) al.push(["r", i, `${VARS.find((v) => v[0] === k)[1]} = ${F.n(x[j], 2)} > LSC`]); });
+    I.forEach((i) => { if (i.redesMal) al.push(["r", i, `red de seguridad en rojo (${i.redesMal})`]); if (i.sesiones.some((s) => s.resultado === "timeout")) al.push(["a", i, "sesión cortada por timeout"]); if (i.depuraciones >= 3) al.push(["a", i, `${i.depuraciones} vueltas de Depurando`]); });
+    al.sort((a, b) => b[1].cerrado - a[1].cerrado);
+    document.getElementById("alarmas").innerHTML = al.map(([c, i, m]) => `<li><span class="t">${i.t.toLocaleDateString("es-ES", { day: "2-digit", month: "short" })}</span><span><span class="tag ${c}">#${i.issue}</span> ${m}</span></li>`).join("") || "<li>Sin alarmas.</li>";
+  }
+  sel.onchange = spc; spc();
+
+  // ---- CUSUM ----
+  { const x = I.map((i) => i.coste), mu0 = S.mean(x.slice(0, 20)); let c = 0; const cs = x.map((v) => (c += v - mu0));
+    ch("cusum").setOption({ ...base, tooltip: { ...base.tooltip, trigger: "axis" }, xAxis: ax({ type: "category", data: I.map((i) => "#" + i.issue), splitLine: { show: false } }), yAxis: ax({ type: "value", name: "Σ (x − μ₀) $" }),
+      series: [{ name: "encarece", type: "line", data: cs.map((v) => Math.max(0, v)), symbol: "none", lineStyle: { width: 0 }, itemStyle: { color: "#eb6263" }, areaStyle: { opacity: .25 } },
+        { name: "abarata", type: "line", data: cs.map((v) => Math.min(0, v)), symbol: "none", lineStyle: { width: 0 }, itemStyle: { color: "#0aac23" }, areaStyle: { opacity: .25 } },
+        { name: "CUSUM", type: "line", data: cs.map((v) => +v.toFixed(2)), symbol: "none", lineStyle: { width: 2, color: "#efefef" }, itemStyle: { color: "#efefef" } }] }); }
+
+  // ---- Sankey de transiciones ----
+  { const links = new Map();
+    for (const i of I) { const fv = new Map(); for (const s of i.sesiones) if (s.tipo !== "red") fv.set(s.vuelta, s.fase); const seq = [...fv].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+      const nodos = ["Inicio", ...seq, "Cerrado"]; for (let j = 1; j < nodos.length; j++) { const a = nodos[j - 1], b = nodos[j]; if (a === b) continue; const k = a + "→" + b; links.set(k, (links.get(k) || 0) + 1); } }
+    // el Sankey no admite ciclos: las vueltas atrás van a un nodo «(otra vez)»
+    const orden = ["Inicio", "Humano", "Respondido", "Planeando", "Implementando", "Creando tests", "Depurando", "Terminado", "Cerrado"];
+    const L = [...links].map(([k, v]) => { let [a, b] = k.split("→"); if (orden.indexOf(b) <= orden.indexOf(a)) b = b + " (otra vez)"; return { source: a, target: b, value: v }; });
+    const agg = new Map(); for (const l of L) { const k = l.source + "→" + l.target; agg.set(k, { ...l, value: (agg.get(k)?.value || 0) + l.value }); }
+    const names = [...new Set([...agg.values()].flatMap((l) => [l.source, l.target]))];
+    ch("sankey").setOption({ ...base, tooltip: { ...base.tooltip, trigger: "item" }, series: [{ type: "sankey", left: 10, right: 150, top: 10, bottom: 10, nodeGap: 10, nodeWidth: 12, emphasis: { focus: "adjacency" },
+      data: names.map((n) => ({ name: n, itemStyle: { color: FASE_DARK[n.replace(" (otra vez)", "")] || "#9c9c9c" } })), links: [...agg.values()], label: { color: C.ink, fontSize: 11 }, lineStyle: { color: "gradient", opacity: .35 } }] }); }
+
+  // ---- Pareto ----
+  { const porS = {}; for (const s of D.sesiones) porS[s.sesion] = (porS[s.sesion] || 0) + s.coste;
+    const e = Object.entries(porS).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), tot = S.sum(e.map((x) => x[1])); let acc = 0; const cum = e.map(([, v]) => (acc += v) / tot);
+    ch("pareto").setOption({ ...base, grid: { left: 50, right: 46, top: 24, bottom: 110 }, tooltip: { ...base.tooltip, trigger: "axis" }, legend: { textStyle: { color: C.ink2 }, top: 0 },
+      xAxis: ax({ type: "category", data: e.map((x) => x[0].replace("do-factory-fase-", "fase-")), axisLabel: { color: C.ink2, rotate: 40, fontSize: 10 }, splitLine: { show: false } }),
+      yAxis: [ax({ type: "value", name: "$" }), ax({ type: "value", min: 0, max: 1, axisLabel: { color: C.ink2, formatter: (v) => v * 100 + "%" }, splitLine: { show: false } })],
+      series: [{ name: "coste", type: "bar", data: e.map((x) => +x[1].toFixed(2)), itemStyle: { color: "#338ced", borderRadius: [3, 3, 0, 0] } },
+        { name: "% acumulado", type: "line", yAxisIndex: 1, data: cum, itemStyle: { color: "#e76624" }, markLine: { symbol: "none", data: [{ yAxis: .8 }], lineStyle: { color: C.ink2 }, label: { formatter: "80 %", color: C.ink2 } } }] }); }
+  // (aquí hay dos ejes Y, pero los dos dicen lo mismo — barras y su acumulado en % — que es la forma canónica del Pareto)
+
+  // ---- Gantt de un issue ----
+  { const s2 = document.getElementById("issue-sel"); s2.innerHTML = [...I].sort((a, b) => b.coste - a.coste).map((i) => `<option value="${i.issue}">#${i.issue} ${i.titulo} — ${F.usd(i.coste)}</option>`).join("");
+    const gantt = () => { const i = I.find((x) => x.issue === +s2.value), ss = i.sesiones, filas = [...new Set(ss.map((s) => s.sesion))];
+      ch("gantt").setOption({ ...base, grid: { left: 210, right: 20, top: 10, bottom: 30 }, tooltip: { ...base.tooltip, formatter: (p) => `${p.data.s.sesion} · ${p.data.s.fase}<br>vuelta ${p.data.s.vuelta} · ${F.min(p.data.s.min)}<br>${F.usd(p.data.s.coste)} · ${p.data.s.resultado}` },
+        xAxis: ax({ type: "time" }), yAxis: ax({ type: "category", data: filas, splitLine: { show: false } }),
+        series: [{ type: "custom", renderItem: (params, api) => { const y = api.value(0), a = api.coord([api.value(1), y]), b = api.coord([api.value(2), y]), h = api.size([0, 1])[1] * .6;
+            return { type: "rect", shape: { x: a[0], y: a[1] - h / 2, width: Math.max(2, b[0] - a[0]), height: h, r: 2 }, style: api.style() }; },
+          encode: { x: [1, 2], y: 0 }, data: ss.map((s) => ({ value: [filas.indexOf(s.sesion), s.inicio_ms, s.inicio_ms + s.duracion_ms], s, itemStyle: { color: s.fallo ? "#eb6263" : FASE_DARK[s.fase] } })) }] }, true); };
+    s2.onchange = gantt; gantt(); }
+
+  // ---- Calendario ----
+  { const dia = new Map(); for (const s of D.sesiones) { const k = echarts.time.format(s.t, "{yyyy}-{MM}-{dd}", false); dia.set(k, (dia.get(k) || 0) + s.coste); }
+    const ks = [...dia.keys()].sort(), mx = Math.max(...dia.values());
+    ch("cal").setOption({ ...base, tooltip: { ...base.tooltip, formatter: (p) => `${p.value[0]}: ${F.usd(p.value[1])}` },
+      visualMap: { min: 0, max: mx, orient: "horizontal", left: "center", bottom: 0, textStyle: { color: C.ink2 }, inRange: { color: ["#1d2533", "#1757ac", "#338ced", "#84b9f3", "#cce3fd"] } },
+      calendar: { range: [ks[0], ks[ks.length - 1]], top: 22, left: 40, right: 20, cellSize: ["auto", 16], itemStyle: { color: "#14171d", borderColor: "#0f1115", borderWidth: 2 }, splitLine: { lineStyle: { color: "#3a3f4a" } },
+        dayLabel: { color: C.ink2, firstDay: 1, nameMap: ["D", "L", "M", "X", "J", "V", "S"] }, monthLabel: { color: C.ink2, nameMap: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] }, yearLabel: { show: false } },
+      series: [{ type: "heatmap", coordinateSystem: "calendar", data: ks.map((k) => [k, +dia.get(k).toFixed(2)]) }] }); }
+
+  // ---- Fiabilidad con Wilson ----
+  { const wilson = (k, n, z = 1.96) => { const p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [p, Math.max(0, c - h), c + h]; };
+    const fs = T.FASES.filter((f) => D.sesiones.some((s) => s.fase === f)), w = fs.map((f) => { const ss = D.sesiones.filter((s) => s.fase === f); return wilson(ss.filter((s) => s.fallo).length, ss.length).concat(ss.length); });
+    ch("fiab").setOption({ ...base, grid: { left: 110, right: 30, top: 10, bottom: 30 }, tooltip: { ...base.tooltip, formatter: (p) => `${fs[p.dataIndex]}: ${F.pct(w[p.dataIndex][0])} [${F.pct(w[p.dataIndex][1])}, ${F.pct(w[p.dataIndex][2])}] · n = ${w[p.dataIndex][3]}` },
+      yAxis: ax({ type: "category", data: fs, splitLine: { show: false } }), xAxis: ax({ type: "value", axisLabel: { color: C.ink2, formatter: (v) => (v * 100).toFixed(0) + "%" } }),
+      series: [{ type: "custom", renderItem: (params, api) => { const a = api.coord([api.value(1), api.value(0)]), b = api.coord([api.value(2), api.value(0)]), p = api.coord([api.value(3), api.value(0)]);
+          return { type: "group", children: [{ type: "line", shape: { x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, style: { stroke: "#9887ef", lineWidth: 2 } }, { type: "circle", shape: { cx: p[0], cy: p[1], r: 5 }, style: { fill: "#9887ef", stroke: "#0f1115", lineWidth: 2 } }] }; },
+        encode: { x: [1, 2, 3], y: 0 }, data: w.map((v, j) => [j, v[1], v[2], v[0]]) }] }); }
+
+  // ---- Kaplan–Meier ----
+  { const grupos = [["0–1 depuraciones", (i) => i.depuraciones <= 1], ["2", (i) => i.depuraciones === 2], ["3 o más", (i) => i.depuraciones >= 3]];
+    const km = (ts) => { const s = S.sorted(ts); let surv = 1, n = s.length; const pts = [[0, 1]]; s.forEach((t) => { pts.push([t, surv]); surv *= (n - 1) / n; n--; pts.push([t, surv]); }); return pts; };
+    ch("km").setOption({ ...base, legend: { textStyle: { color: C.ink2 }, top: 0 }, tooltip: { ...base.tooltip, trigger: "axis" }, grid: { left: 50, right: 18, top: 30, bottom: 34 },
+      xAxis: ax({ type: "value", name: "horas de agente", nameLocation: "middle", nameGap: 22 }), yAxis: ax({ type: "value", min: 0, max: 1, name: "S(t)" }),
+      series: grupos.map(([n, f], j) => ({ name: n, type: "line", symbol: "none", step: false, lineStyle: { width: 2 }, itemStyle: { color: C.p[j] }, data: km(I.filter(f).map((i) => i.minAgente / 60)) })) }); }
+})();
+</script>
+</body>
+</html>

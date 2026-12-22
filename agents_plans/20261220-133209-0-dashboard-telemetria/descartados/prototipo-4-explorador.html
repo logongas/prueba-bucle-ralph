@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo 4 · Laboratorio de datos de la fábrica</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="datos.js"></script>
+<style>
+  :root { --bg:#fafafa; --ink:#191919; --ink2:#666; --line:#e6e6e6; --acc:#6a4ce2; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 14px/1.45 Inter, system-ui, sans-serif; color:var(--ink); background:var(--bg); display:grid; grid-template-columns: 290px 1fr; min-height:100vh; }
+  aside { background:#fff; border-right:1px solid var(--line); padding:18px 18px 30px; position:sticky; top:0; height:100vh; overflow:auto; }
+  aside h1 { font-size:18px; margin:0 0 2px; }
+  aside .sub { color:var(--ink2); font-size:12px; margin-bottom:12px; }
+  .aviso { font-size:12px; background:#f1edff; border:1px solid #d6ccff; color:#3f2a9e; padding:6px 8px; border-radius:6px; margin-bottom:14px; }
+  .aviso a { color:inherit; }
+  label { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink2); margin:12px 0 4px; }
+  select { width:100%; font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .seg button { flex:1; border:0; background:#fff; padding:6px 4px; font:inherit; font-size:12px; cursor:pointer; color:var(--ink2); }
+  .seg button.on { background:var(--acc); color:#fff; }
+  .chk { display:flex; align-items:center; gap:6px; font-size:13px; margin-top:10px; }
+  .formula { margin-top:16px; font: 12px ui-monospace, monospace; background:#f6f6f6; padding:8px; border-radius:6px; color:#333; white-space:pre-wrap; }
+  main { padding:18px 24px 40px; min-width:0; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0; }
+  .card p { color:var(--ink2); font-size:12.5px; margin:2px 0 6px; }
+  .fila { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width: 1200px) { .fila { grid-template-columns: 1fr; } }
+  .stats { display:flex; flex-wrap:wrap; gap:6px 18px; font: 12px ui-monospace, monospace; color:#333; margin-top:6px; }
+  .stats b { color:var(--acc); }
+  table.piv { border-collapse:collapse; font-variant-numeric: tabular-nums; font-size:12.5px; width:100%; }
+  table.piv th, table.piv td { padding:6px 8px; text-align:right; border:1px solid #fff; }
+  table.piv th { background:#f3f3f3; font-weight:600; }
+  table.piv th:first-child, table.piv td:first-child { text-align:left; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Laboratorio</h1>
+  <div class="sub">Telemetría de la fábrica, a la carta.</div>
+  <div class="aviso" id="aviso"></div>
+  <label>Unidad de análisis</label>
+  <div class="seg" id="unidad"><button data-v="issue" class="on">Issue</button><button data-v="sesion">Sesión</button></div>
+  <label>Gráfico</label>
+  <select id="tipo">
+    <option value="hist">Histograma</option><option value="box">Caja por grupo</option><option value="violin">Violín por grupo</option>
+    <option value="scatter">Dispersión X–Y</option><option value="serie">Serie temporal agregada</option><option value="barras">Barras agregadas por grupo</option><option value="ecdf">ECDF por grupo</option>
+  </select>
+  <label>Variable (Y)</label><select id="y"></select>
+  <label>Variable X (dispersión)</label><select id="x"></select>
+  <label>Agrupar / color por</label><select id="g"></select>
+  <label>Agregación</label>
+  <select id="agg"><option value="mean">media</option><option value="median">mediana</option><option value="sum">suma</option><option value="count">n</option><option value="p90">P90</option><option value="sd">desviación típica</option></select>
+  <label>Periodo de la serie</label>
+  <div class="seg" id="grano"><button data-v="dia">Día</button><button data-v="semana" class="on">Semana</button><button data-v="mes">Mes</button></div>
+  <div class="chk"><input type="checkbox" id="log"><span>Escala logarítmica</span></div>
+  <div class="chk"><input type="checkbox" id="norm" checked><span>Histograma como densidad</span></div>
+  <div class="chk"><input type="checkbox" id="exfallo"><span>Excluir sesiones con fallo</span></div>
+  <div class="formula" id="formula"></div>
+</aside>
+<main>
+  <div class="card"><h2 id="titulo">Constructor</h2><p id="desc"></p><div id="libre" style="height:430px"></div><div class="stats" id="stats"></div></div>
+  <div class="card"><h2>Matriz de dispersión de los issues</h2><p>SPLOM (triángulo inferior): selecciona con el lazo en un panel y se resaltan los mismos issues en todos. Variables en log₁₀.</p><div id="splom" style="height:640px"></div></div>
+  <div class="fila">
+    <div class="card"><h2>Ridgeline: coste por issue, mes a mes</h2><p>Densidades (KDE) apiladas: se ve cómo se mueve y se ensancha la distribución.</p><div id="ridge" style="height:440px"></div></div>
+    <div class="card"><h2>Tiempo entre cierres</h2><p>Si los cierres son un proceso de Poisson, el tiempo entre ellos es exponencial: Exp(λ̂ = 1/x̄).</p><div id="inter" style="height:440px"></div></div>
+  </div>
+  <div class="card"><h2>Tabla dinámica: fase × modelo</h2><p id="piv-desc"></p>
+    <div style="display:flex;gap:10px;margin-bottom:8px"><select id="piv-m" style="width:auto"><option value="coste">coste medio por sesión ($)</option><option value="min">minutos medios por sesión</option><option value="turnos">turnos medios</option><option value="n">nº de sesiones</option><option value="salida">tokens de salida medios</option></select></div>
+    <div style="overflow:auto"><table class="piv" id="piv"></table></div></div>
+  <div class="fila">
+    <div class="card"><h2>Composición de los tokens</h2><p>Proporción de entrada, salida, caché leída y escrita por semana (área apilada al 100 %).</p><div id="tok" style="height:340px"></div></div>
+    <div class="card"><h2>Ley de potencias: turnos frente a tokens de caché leída</h2><p>Recta en log–log ⇒ relación y ∝ xᵇ. El exponente b sale de la regresión.</p><div id="pot" style="height:340px"></div></div>
+  </div>
+</main>
+<script>
+(async function () {
+  const T = window.TL, S = T.st, F = T.fmt;
+  const D = T.preparar(await T.cargar());
+  document.getElementById("aviso").innerHTML = D.origen === "inventados"
+    ? `⚠ Datos <b>inventados</b>: ${D.issues.length} issues, ${D.sesiones.length} sesiones.<br><a href="?datos=reales">Cargar los reales de GitHub</a>`
+    : `Datos reales: ${D.origen}<br><a href="?">Ver los inventados</a>`;
+  const CFG = { displaylogo: false, responsive: true };
+  const L = (o) => Object.assign({ margin: { l: 56, r: 16, t: 10, b: 44 }, paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { family: "Inter, system-ui", size: 12, color: "#333" },
+    xaxis: { gridcolor: "#efefef", zeroline: false }, yaxis: { gridcolor: "#efefef", zeroline: false }, legend: { orientation: "h", y: -0.2 } }, o);
+
+  // ---- Definición de variables por unidad ----
+  const V = {
+    issue: { num: { coste: "coste ($)", minAgente: "minutos de agente", vueltas: "vueltas", n: "sesiones", turnos: "turnos", salida: "tokens de salida", tk: "tokens totales", leadH: "plazo (h)", fallos: "sesiones con fallo", depuraciones: "vueltas de Depurando" },
+      cat: { ninguno: "(sin agrupar)", mes: "mes de cierre", humano: "¿preguntó al humano?", tramoCoste: "cuartil de coste", dia: "día de la semana" }, filas: () => D.issues.map((i) => ({ ...i, mes: mes(i.t), humano: i.humano ? "sí" : "no", dia: DIAS[(i.t.getDay() + 6) % 7] })) },
+    sesion: { num: { coste: "coste ($)", min: "minutos", turnos: "turnos", salida: "tokens de salida", cacheLeida: "caché leída", razon: "tokens de razonamiento", hitRatio: "acierto de caché", apiRatio: "fracción de tiempo en API", subagentes: "subagentes" },
+      cat: { ninguno: "(sin agrupar)", fase: "fase", modelo: "modelo", sesion: "sesión", donde: "dónde", tipo: "tipo", mes: "mes", resultado: "resultado", dia: "día de la semana" },
+      filas: () => D.sesiones.map((s) => ({ ...s, mes: mes(s.t), salida: s.tokens?.salida, cacheLeida: s.tokens?.cache_leida, razon: s.tokens?.razonamiento, dia: DIAS[(s.t.getDay() + 6) % 7] })) },
+  };
+  const DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
+  const mes = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  { const q = D.issues.map((i) => i.coste), q1 = S.quantile(q, .25), q2 = S.median(q), q3 = S.quantile(q, .75); D.issues.forEach((i) => (i.tramoCoste = i.coste <= q1 ? "Q1" : i.coste <= q2 ? "Q2" : i.coste <= q3 ? "Q3" : "Q4")); }
+  const AGG = { mean: S.mean, median: S.median, sum: S.sum, count: (a) => a.length, p90: (a) => S.quantile(a, .9), sd: (a) => (a.length > 1 ? S.sd(a) : 0) };
+  const colorDe = (g, k, idx) => (g === "fase" ? T.colorFase[k] : g === "modelo" ? T.colorModelo[k] : T.PALETA[idx % 8]);
+
+  const st = { unidad: "issue", grano: "semana" };
+  const $ = (id) => document.getElementById(id);
+  const seg = (id, key) => $(id).querySelectorAll("button").forEach((b) => (b.onclick = () => { $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); st[key] = b.dataset.v; if (key === "unidad") opciones(); libre(); }));
+  seg("unidad", "unidad"); seg("grano", "grano");
+  function opciones() {
+    const v = V[st.unidad], o = (m) => Object.entries(m).map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
+    $("y").innerHTML = o(v.num); $("x").innerHTML = o(v.num); $("g").innerHTML = o(v.cat);
+    $("x").value = st.unidad === "issue" ? "minAgente" : "salida"; $("g").value = st.unidad === "issue" ? "ninguno" : "fase";
+  }
+  ["tipo", "y", "x", "g", "agg", "log", "norm", "exfallo"].forEach((id) => ($(id).onchange = libre));
+
+  function libre() {
+    const v = V[st.unidad], tipo = $("tipo").value, y = $("y").value, x = $("x").value, g = $("g").value, agg = $("agg").value, lg = $("log").checked;
+    let filas = v.filas().filter((r) => r[y] != null && !isNaN(r[y]));
+    if ($("exfallo").checked && st.unidad === "sesion") filas = filas.filter((r) => !r.fallo);
+    const grupos = g === "ninguno" ? [["todos", filas]] : [...filas.reduce((m, r) => m.set(r[g], [...(m.get(r[g]) || []), r]), new Map())].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    let tr = [], lay = L({}), desc = "";
+    const yl = v.num[y], ax = { title: yl, type: lg ? "log" : "linear", gridcolor: "#efefef" };
+    if (tipo === "hist") {
+      const all = filas.map((r) => r[y]);
+      tr = grupos.map(([k, rs], j) => ({ type: "histogram", name: String(k), x: rs.map((r) => (lg ? Math.log10(Math.max(r[y], 1e-6)) : r[y])), opacity: grupos.length > 1 ? .55 : .85, nbinsx: S.fdBins(all),
+        histnorm: $("norm").checked ? "probability density" : "", marker: { color: colorDe(g, k, j), line: { color: "#fff", width: 1 } } }));
+      if (grupos.length === 1) { const vv = all.map((a) => (lg ? Math.log10(Math.max(a, 1e-6)) : a)), xs = S.linspace(Math.min(...vv), Math.max(...vv), 200), de = S.kde(vv, xs);
+        tr.push({ x: xs, y: $("norm").checked ? de : de.map((d) => d * vv.length * (xs[199] - xs[0]) / S.fdBins(vv)), mode: "lines", name: "KDE", line: { color: "#191919", width: 2 } });
+        const mu = S.mean(vv), sg = S.sd(vv); tr.push({ x: xs, y: xs.map((t) => Math.exp(-0.5 * ((t - mu) / sg) ** 2) / (sg * Math.sqrt(2 * Math.PI)) * ($("norm").checked ? 1 : vv.length * (xs[199] - xs[0]) / S.fdBins(vv))), mode: "lines", name: "normal ajustada", line: { color: "#ec4647", width: 1.5, dash: "dash" } }); }
+      lay = L({ barmode: "overlay", xaxis: { title: lg ? `log₁₀(${yl})` : yl, gridcolor: "#efefef" }, yaxis: { title: $("norm").checked ? "densidad" : "frecuencia", gridcolor: "#efefef" } });
+      desc = "Bins de Freedman–Diaconis. Con un solo grupo se superponen la KDE y la normal ajustada (con escala log, la normal sobre log₁₀ es la lognormal).";
+    } else if (tipo === "box" || tipo === "violin") {
+      tr = grupos.map(([k, rs], j) => ({ type: tipo, name: String(k), y: rs.map((r) => r[y]), boxmean: "sd", meanline: { visible: true }, box: { visible: true }, points: "outliers", marker: { color: colorDe(g, k, j), size: 4 }, line: { color: colorDe(g, k, j) } }));
+      lay = L({ showlegend: false, yaxis: ax }); desc = "Caja: Q₁, mediana, Q₃ y bigotes a 1,5·IQR; la línea discontinua es la media y el rombo ±1σ.";
+    } else if (tipo === "scatter") {
+      tr = grupos.map(([k, rs], j) => ({ type: "scattergl", mode: "markers", name: String(k), x: rs.map((r) => r[x]), y: rs.map((r) => r[y]), marker: { size: 7, color: colorDe(g, k, j), opacity: .7, line: { color: "#fff", width: 1 } },
+        text: rs.map((r) => `#${r.issue}${r.titulo ? " " + r.titulo : " · " + r.sesion}`), hovertemplate: "%{text}<br>%{x:.3~f} → %{y:.3~f}<extra></extra>" }));
+      const ok = filas.filter((r) => r[x] != null && (!lg || (r[x] > 0 && r[y] > 0)));
+      const f = (a) => (lg ? Math.log10(a) : a), r = S.linreg(ok.map((q) => f(q[x])), ok.map((q) => f(q[y]))), xs = [Math.min(...ok.map((q) => f(q[x]))), Math.max(...ok.map((q) => f(q[x])))];
+      tr.push({ mode: "lines", name: `MCO: R² = ${r.r2.toFixed(3)}`, x: xs.map((q) => (lg ? 10 ** q : q)), y: xs.map((q) => (lg ? 10 ** (r.a + r.b * q) : r.a + r.b * q)), line: { color: "#191919", dash: "dash", width: 2 } });
+      lay = L({ xaxis: { ...ax, title: v.num[x] }, yaxis: ax }); desc = `Regresión por mínimos cuadrados${lg ? " en log–log (b es una elasticidad)" : ""}: pendiente b = ${r.b.toFixed(4)}, r de Pearson = ${r.r.toFixed(3)}.`;
+    } else if (tipo === "serie") {
+      const key = (d) => +(st.grano === "mes" ? new Date(d.getFullYear(), d.getMonth(), 1) : st.grano === "semana" ? T.semana(d) : new Date(d.getFullYear(), d.getMonth(), d.getDate()));
+      tr = grupos.map(([k, rs], j) => { const m = new Map(); rs.forEach((r) => { const q = key(r.t); m.set(q, [...(m.get(q) || []), r[y]]); }); const ks = [...m.keys()].sort((a, b) => a - b);
+        return { mode: "lines+markers", name: String(k), x: ks.map((q) => new Date(q)), y: ks.map((q) => AGG[agg](m.get(q))), line: { color: colorDe(g, k, j), width: 2 }, marker: { size: 6 }, customdata: ks.map((q) => m.get(q).length), hovertemplate: "%{x|%d %b %Y}: %{y:.3~f} (n = %{customdata})<extra>" + k + "</extra>" }; });
+      lay = L({ yaxis: { ...ax, title: `${$("agg").selectedOptions[0].text} de ${yl}` }, hovermode: "x unified" }); desc = `Agregado por ${st.grano}.`;
+    } else if (tipo === "barras") {
+      const ks = grupos.map((q) => String(q[0])), vals = grupos.map(([, rs]) => AGG[agg](rs.map((r) => r[y])));
+      const err = agg === "mean" ? grupos.map(([, rs]) => { const a = rs.map((r) => r[y]); return a.length > 1 ? 1.96 * S.sd(a) / Math.sqrt(a.length) : 0; }) : null;
+      tr = [{ type: "bar", x: ks, y: vals, marker: { color: grupos.map(([k], j) => colorDe(g, k, j)) }, error_y: err ? { type: "data", array: err, color: "#555", thickness: 1.5 } : undefined, text: grupos.map(([, rs]) => "n=" + rs.length), textposition: "outside", hovertemplate: "%{x}: %{y:.3~f}<extra></extra>" }];
+      lay = L({ yaxis: { ...ax, title: `${$("agg").selectedOptions[0].text} de ${yl}` }, showlegend: false }); desc = agg === "mean" ? "Barras de error: IC95 de la media (±1,96·s/√n)." : "";
+    } else if (tipo === "ecdf") {
+      tr = grupos.map(([k, rs], j) => { const e = S.ecdf(rs.map((r) => r[y])); return { mode: "lines", line: { shape: "hv", color: colorDe(g, k, j), width: 2 }, name: String(k), x: e.x, y: e.y }; });
+      lay = L({ xaxis: ax, yaxis: { title: "F̂ₙ(x)", range: [0, 1.02], gridcolor: "#efefef" } }); desc = "Función de distribución empírica: la curva más a la derecha domina estocásticamente.";
+    }
+    Plotly.react("libre", tr, lay, CFG);
+    $("titulo").textContent = `${$("tipo").selectedOptions[0].text}: ${yl}${g !== "ninguno" ? " por " + v.cat[g] : ""}`;
+    $("desc").textContent = desc;
+    const a = filas.map((r) => r[y]);
+    $("stats").innerHTML = [["n", a.length], ["x̄", F.n(S.mean(a), 3)], ["s", F.n(S.sd(a), 3)], ["mediana", F.n(S.median(a), 3)], ["IQR", F.n(S.quantile(a, .75) - S.quantile(a, .25), 3)], ["asimetría", F.n(S.skew(a), 2)], ["curtosis", F.n(S.kurt(a), 2)], ["mín", F.n(Math.min(...a), 3)], ["máx", F.n(Math.max(...a), 3)]].map(([k, val]) => `<span>${k} = <b>${val}</b></span>`).join("");
+    $("formula").textContent = `unidad = ${st.unidad}\nfiltrar(${$("exfallo").checked ? "sin fallos" : "todo"})\n|> agrupar(${g})\n|> ${tipo}(${tipo === "scatter" ? x + ", " : ""}${y}${tipo === "serie" || tipo === "barras" ? ", " + agg : ""})${lg ? "\n|> escala log" : ""}`;
+  }
+  opciones(); libre();
+
+  // ---- SPLOM ----
+  { const ks = [["coste", "coste"], ["minAgente", "min"], ["vueltas", "vueltas"], ["turnos", "turnos"], ["salida", "salida"]];
+    Plotly.react("splom", [{ type: "splom", dimensions: ks.map(([k, n]) => ({ label: "log " + n, values: D.issues.map((i) => Math.log10(i[k])) })), text: D.issues.map((i) => `#${i.issue} ${i.titulo}`),
+      marker: { size: 6, color: D.issues.map((i) => i.cerrado), colorscale: [[0, "#cce3fd"], [1, "#0e3d7e"]], line: { color: "#fff", width: .5 }, showscale: true, colorbar: { title: "cierre", thickness: 10, tickvals: [], }, }, diagonal: { visible: false }, showupperhalf: false,
+      selected: { marker: { color: "#ec4647", size: 8 } }, unselected: { marker: { opacity: .25 } } }],
+      L({ dragmode: "select", margin: { l: 60, r: 20, t: 10, b: 50 }, ...Object.fromEntries(ks.flatMap((_, j) => [[`xaxis${j ? j + 1 : ""}`, { gridcolor: "#efefef", zeroline: false }], [`yaxis${j ? j + 1 : ""}`, { gridcolor: "#efefef", zeroline: false }]])) }), CFG); }
+
+  // ---- Ridgeline ----
+  { const ms = [...new Set(D.issues.map((i) => mes(i.t)))].sort(), all = D.issues.map((i) => Math.log10(i.coste)), xs = S.linspace(Math.min(...all) - .2, Math.max(...all) + .2, 200);
+    const h = 1.6; const tr = [];
+    ms.forEach((m, j) => { const v = D.issues.filter((i) => mes(i.t) === m).map((i) => Math.log10(i.coste)); if (v.length < 2) return; const d = S.kde(v, xs, 0.12), mx = Math.max(...d), off = (ms.length - 1 - j);
+      tr.push({ x: xs.map((q) => 10 ** q), y: xs.map(() => off), mode: "lines", line: { width: 0 }, showlegend: false, hoverinfo: "skip" });
+      tr.push({ x: xs.map((q) => 10 ** q), y: d.map((q) => off + h * q / mx), mode: "lines", fill: "tonexty", fillcolor: "rgba(106,76,226,0.18)", line: { color: "#6a4ce2", width: 1.5 }, name: m, hovertemplate: `${m} (n=${v.length})<extra></extra>` });
+      tr.push({ x: [10 ** S.median(v)], y: [off], mode: "markers", marker: { symbol: "line-ns-open", size: 14, color: "#191919", line: { width: 2 } }, showlegend: false, hovertemplate: `mediana ${m}: %{x:.2f} $<extra></extra>` }); });
+    Plotly.react("ridge", tr, L({ showlegend: false, xaxis: { type: "log", title: "coste por issue ($)", gridcolor: "#efefef" }, yaxis: { tickvals: ms.map((_, j) => ms.length - 1 - j), ticktext: ms, gridcolor: "#efefef" } }), CFG); }
+
+  // ---- Tiempo entre cierres ----
+  { const c = D.issues.map((i) => i.cerrado).sort((a, b) => a - b), d = c.slice(1).map((v, j) => (v - c[j]) / 3600e3), mu = S.mean(d), xs = S.linspace(0, Math.max(...d), 200);
+    const cv = S.sd(d) / mu;
+    Plotly.react("inter", [{ type: "histogram", x: d, histnorm: "probability density", nbinsx: S.fdBins(d), marker: { color: "#84b9f3", line: { color: "#fff", width: 1 } }, name: "observado" },
+      { x: xs, y: xs.map((x) => Math.exp(-x / mu) / mu), mode: "lines", name: `Exp(λ̂ = 1/${mu.toFixed(1)} h)`, line: { color: "#f47230", width: 2 } }],
+      L({ xaxis: { title: "horas entre cierres consecutivos", gridcolor: "#efefef" }, yaxis: { title: "densidad", gridcolor: "#efefef" },
+        annotations: [{ x: 1, y: 1, xref: "paper", yref: "paper", xanchor: "right", showarrow: false, align: "right", text: `x̄ = ${mu.toFixed(1)} h · CV = ${cv.toFixed(2)}<br>(CV ≈ 1 en una exponencial)`, font: { size: 12, color: "#666" } }] }), CFG); }
+
+  // ---- Tabla dinámica ----
+  function pivote() { const m = $("piv-m").value, fs = ["Planeando", "Implementando", "Creando tests", "Depurando", "Terminado", "Respondido", "Humano"], ss = D.sesiones.filter((s) => s.modelo !== "sin modelo");
+    const mods = T.MODELOS.filter((x) => ss.some((s) => s.modelo === x)), val = (a) => (m === "n" ? a.length : a.length ? S.mean(a.map((s) => (m === "salida" ? s.tokens.salida : s[m]))) : null);
+    const cell = {}; let mx = 0; fs.forEach((f) => mods.forEach((mo) => { const v = val(ss.filter((s) => s.fase === f && s.modelo === mo)); cell[f + mo] = v; if (v != null) mx = Math.max(mx, v); }));
+    const fm = (v) => (v == null ? "·" : m === "coste" ? v.toFixed(3) : m === "n" ? v : m === "salida" ? F.tk(v) : v.toFixed(1));
+    const bg = (v) => { if (v == null || !(v > 0)) return "#fafafa"; const t = v / mx; const c1 = [204, 227, 253], c2 = [14, 61, 126]; return `rgb(${c1.map((c, k) => Math.round(c + (c2[k] - c) * t)).join(",")})`; };
+    $("piv").innerHTML = `<tr><th>fase \\ modelo</th>${mods.map((x) => `<th>${x}</th>`).join("")}<th>todas</th></tr>` + fs.map((f) => `<tr><td>${f}</td>${mods.map((mo) => { const v = cell[f + mo]; return `<td style="background:${bg(v)};color:${v / mx > .55 ? "#fff" : "#191919"}">${fm(v)}</td>`; }).join("")}<td><b>${fm(val(ss.filter((s) => s.fase === f)))}</b></td></tr>`).join("") +
+      `<tr><td><b>todas</b></td>${mods.map((mo) => `<td><b>${fm(val(ss.filter((s) => s.modelo === mo)))}</b></td>`).join("")}<td><b>${fm(val(ss))}</b></td></tr>`;
+    $("piv-desc").textContent = "Celdas con escala secuencial de un solo tono; los márgenes son los valores de toda la fila o columna."; }
+  $("piv-m").onchange = pivote; pivote();
+
+  // ---- Composición de tokens ----
+  { const m = new Map(); D.sesiones.filter((s) => s.tokens).forEach((s) => { const k = +T.semana(s.t), o = m.get(k) || { e: 0, s: 0, l: 0, w: 0 }; o.e += s.tokens.entrada; o.s += s.tokens.salida; o.l += s.tokens.cache_leida; o.w += s.tokens.cache_escrita; m.set(k, o); });
+    const ks = [...m.keys()].sort((a, b) => a - b), x = ks.map((k) => new Date(k));
+    const ser = [["l", "caché leída", "#257de0"], ["w", "caché escrita", "#f47230"], ["s", "salida", "#00b894"], ["e", "entrada", "#6a4ce2"]];
+    Plotly.react("tok", ser.map(([k, n, c]) => ({ x, y: ks.map((q) => m.get(q)[k]), name: n, stackgroup: "a", groupnorm: "percent", line: { color: c, width: 1 }, fillcolor: c + "aa", hovertemplate: `${n}: %{y:.2f} %<extra></extra>` })),
+      L({ yaxis: { title: "% de los tokens", ticksuffix: " %", gridcolor: "#efefef" }, hovermode: "x unified" }), CFG); }
+
+  // ---- Ley de potencias ----
+  { const ss = D.sesiones.filter((s) => s.turnos && s.tokens), lx = ss.map((s) => Math.log10(s.turnos)), ly = ss.map((s) => Math.log10(s.tokens.cache_leida)), r = S.linreg(lx, ly), xs = [Math.min(...lx), Math.max(...lx)];
+    Plotly.react("pot", [{ type: "scattergl", mode: "markers", x: ss.map((s) => s.turnos), y: ss.map((s) => s.tokens.cache_leida), marker: { size: 5, color: "#6a4ce2", opacity: .35 }, name: "sesión" },
+      { mode: "lines", x: xs.map((q) => 10 ** q), y: xs.map((q) => 10 ** (r.a + r.b * q)), line: { color: "#191919", dash: "dash", width: 2 }, name: `y ≈ ${(10 ** r.a).toFixed(0)}·x^${r.b.toFixed(2)} (R² ${r.r2.toFixed(2)})` }],
+      L({ xaxis: { type: "log", title: "turnos", gridcolor: "#efefef" }, yaxis: { type: "log", title: "tokens de caché leída", gridcolor: "#efefef" }, legend: { x: 0, y: 1, orientation: "v" } }), CFG); }
+})();
+</script>
+</body>
+</html>

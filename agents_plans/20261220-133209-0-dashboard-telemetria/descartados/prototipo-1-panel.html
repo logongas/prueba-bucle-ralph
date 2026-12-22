@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo 1 · Panel de la fábrica</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="datos.js"></script>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#191919; --ink2:#666; --line:#e3e5e8; --accent:#257de0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:18px 28px 8px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  h1 { font-size:22px; margin:0; }
+  .aviso { background:#fff4d6; border:1px solid #f2d27a; color:#6b4e00; padding:4px 10px; border-radius:6px; font-size:12px; }
+  .aviso a { color:inherit; }
+  .filtros { display:flex; gap:12px; padding:6px 28px 14px; align-items:center; flex-wrap:wrap; color:var(--ink2); }
+  select, button { font:inherit; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  .kpis { display:grid; grid-template-columns: repeat(auto-fill, minmax(190px,1fr)); gap:12px; padding:0 28px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .kpi .v { font-size:24px; font-weight:650; font-variant-numeric: tabular-nums; }
+  .kpi .l { color:var(--ink2); font-size:12px; }
+  .kpi .s { color:var(--ink2); font-size:12px; margin-top:2px; font-variant-numeric: tabular-nums; }
+  .grid { display:grid; grid-template-columns: repeat(12, 1fr); gap:12px; padding:12px 28px 28px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+  .card h2 { font-size:14px; margin:2px 4px 0; }
+  .card p { margin:2px 4px 4px; color:var(--ink2); font-size:12px; }
+  .w12{grid-column:span 12}.w8{grid-column:span 8}.w6{grid-column:span 6}.w4{grid-column:span 4}
+  @media (max-width: 1000px) { .w8,.w6,.w4 { grid-column: span 12; } }
+  table { border-collapse:collapse; width:100%; font-variant-numeric: tabular-nums; }
+  th, td { padding:5px 8px; border-bottom:1px solid var(--line); text-align:right; }
+  th:nth-child(-n+2), td:nth-child(-n+2) { text-align:left; }
+  th { cursor:pointer; color:var(--ink2); font-weight:600; font-size:12px; user-select:none; }
+  .plot { width:100%; height:320px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Telemetría de la fábrica</h1>
+  <span class="aviso" id="aviso"></span>
+</header>
+<div class="filtros">
+  Periodo <select id="periodo"><option value="0">Todo</option><option value="30">Últimos 30 días</option><option value="60">Últimos 60 días</option></select>
+  Agrupar por <select id="grano"><option value="semana">Semana</option><option value="mes">Mes</option></select>
+  Métrica <select id="metrica"><option value="coste">Coste por issue ($)</option><option value="minAgente">Minutos de agente por issue</option><option value="vueltas">Vueltas por issue</option><option value="turnos">Turnos por issue</option></select>
+</div>
+<section class="kpis" id="kpis"></section>
+<main class="grid">
+  <div class="card w12"><h2 id="t-serie"></h2><p>Cada punto es un issue cerrado. Media móvil (7 issues), EWMA (α = 0,2) y banda de ±1σ móvil.</p><div id="serie" class="plot" style="height:360px"></div></div>
+  <div class="card w6"><h2 id="t-hist"></h2><p>Bins de Freedman–Diaconis, estimación de densidad por núcleo gaussiano (Silverman), media y mediana.</p><div id="hist" class="plot"></div></div>
+  <div class="card w6"><h2>Coste por periodo y modelo</h2><p>Barras apiladas: dónde se va el dinero y cómo cambia la mezcla de modelos.</p><div id="apilado" class="plot"></div></div>
+  <div class="card w6"><h2>Duración de las sesiones de fase</h2><p>Violín + caja por fase (minutos, escala log).</p><div id="violin" class="plot"></div></div>
+  <div class="card w6"><h2>¿Cuándo trabaja la fábrica?</h2><p>Sesiones por día de la semana y hora de inicio.</p><div id="calor" class="plot"></div></div>
+  <div class="card w8"><h2>Tokens de salida frente a coste</h2><p>Una sesión por punto, log–log, con recta de regresión en log (elasticidad).</p><div id="disp" class="plot" style="height:360px"></div></div>
+  <div class="card w4"><h2>Reparto del coste por fase</h2><p>Total del periodo.</p><div id="fases" class="plot" style="height:360px"></div></div>
+  <div class="card w12"><h2>Issues</h2><p>Pulsa en una cabecera para ordenar.</p><div style="max-height:380px;overflow:auto"><table id="tabla"></table></div></div>
+</main>
+<script>
+(async function () {
+  const T = window.TL, S = T.st, F = T.fmt;
+  const D0 = T.preparar(await T.cargar());
+  document.getElementById("aviso").innerHTML = D0.origen === "inventados"
+    ? `⚠ Datos INVENTADOS (${D0.issues.length} issues, ${D0.sesiones.length} sesiones). <a href="?datos=reales">Probar con los reales de GitHub</a>`
+    : `Datos reales: ${D0.origen} · <a href="?">ver inventados</a>`;
+  const CFG = { displaylogo:false, responsive:true, modeBarButtonsToRemove:["lasso2d","select2d"] };
+  const LAY = (o) => Object.assign({ margin:{l:50,r:14,t:10,b:40}, paper_bgcolor:"#fff", plot_bgcolor:"#fff", font:{family:"system-ui",size:12,color:"#333"},
+    xaxis:{gridcolor:"#eef0f2",zeroline:false}, yaxis:{gridcolor:"#eef0f2",zeroline:false}, legend:{orientation:"h",y:-0.18}, hoverlabel:{bgcolor:"#fff"} }, o);
+  const NOM = { coste:"Coste por issue ($)", minAgente:"Minutos de agente por issue", vueltas:"Vueltas por issue", turnos:"Turnos por issue" };
+  const fmtM = (m, x) => m === "coste" ? F.usd(x) : m === "minAgente" ? F.min(x) : F.n(x, 1);
+
+  function filtrar() {
+    const dias = +document.getElementById("periodo").value;
+    if (!dias) return D0;
+    const fin = Math.max(...D0.issues.map(i => i.cerrado)), ini = fin - dias * 864e5;
+    const issues = D0.issues.filter(i => i.cerrado >= ini), ids = new Set(issues.map(i => i.issue));
+    return { ...D0, issues, sesiones: D0.sesiones.filter(s => ids.has(s.issue)) };
+  }
+  const clave = (d, g) => g === "mes" ? new Date(d.getFullYear(), d.getMonth(), 1) : T.semana(d);
+
+  function pintar() {
+    const D = filtrar(), m = document.getElementById("metrica").value, g = document.getElementById("grano").value;
+    const I = [...D.issues].sort((a, b) => a.cerrado - b.cerrado), vals = I.map(i => i[m]);
+    // ----- KPIs -----
+    const costes = I.map(i => i.coste), ci = S.bootstrapCI(costes);
+    const fases = D.sesiones.filter(s => s.tipo !== "red");
+    const tk = fases.filter(s => s.tokens), hit = S.sum(tk.map(s => s.tokens.cache_leida)) / S.sum(tk.map(s => s.tokens.cache_leida + s.tokens.cache_escrita + s.tokens.entrada));
+    const kp = [
+      ["Issues cerrados", F.n(I.length), `${F.n(D.sesiones.length)} sesiones · ${F.n(S.mean(I.map(i => i.n)), 1)} por issue`],
+      ["Coste total*", F.usd(S.sum(costes)), `precio de lista de la API`],
+      ["Coste medio por issue", F.usd(S.mean(costes)), `IC95 bootstrap [${F.usd(ci[0])}, ${F.usd(ci[1])}] · σ ${F.usd(S.sd(costes))}`],
+      ["Mediana minutos de agente", F.min(S.median(I.map(i => i.minAgente))), `P90 ${F.min(S.quantile(I.map(i => i.minAgente), 0.9))}`],
+      ["Vueltas por issue", F.n(S.mean(I.map(i => i.vueltas)), 1), `mediana ${F.n(S.median(I.map(i => i.vueltas)))} · máx ${Math.max(...I.map(i => i.vueltas))}`],
+      ["Sesiones con fallo", F.pct(D.sesiones.filter(s => s.fallo).length / D.sesiones.length), `${D.sesiones.filter(s => s.resultado === "timeout").length} timeouts · ${D.sesiones.filter(s => s.resultado === "mal").length} redes en rojo`],
+      ["Acierto de caché", F.pct(hit), `caché leída / (leída + escrita + entrada)`],
+      ["Issues con dudas al humano", F.pct(I.filter(i => i.humano).length / I.length), `${I.filter(i => i.humano).length} de ${I.length}`],
+    ];
+    document.getElementById("kpis").innerHTML = kp.map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+    // ----- Serie temporal -----
+    document.getElementById("t-serie").textContent = NOM[m] + " a lo largo del tiempo";
+    const x = I.map(i => i.t), mm = S.rolling(vals, 7), sdv = S.rolling(vals, 7, a => a.length > 1 ? S.sd(a) : 0), ew = S.ewma(vals, 0.2);
+    Plotly.react("serie", [
+      { x, y: mm.map((v, k) => v + sdv[k]), mode: "lines", line: { width: 0 }, hoverinfo: "skip", showlegend: false },
+      { x, y: mm.map((v, k) => Math.max(0, v - sdv[k])), mode: "lines", line: { width: 0 }, fill: "tonexty", fillcolor: "rgba(37,125,224,.12)", name: "±1σ móvil", hoverinfo: "skip" },
+      { x, y: vals, mode: "markers", name: "issue", marker: { size: 8, color: "#257de0", opacity: .55, line: { color: "#fff", width: 1 } },
+        text: I.map(i => `#${i.issue} ${i.titulo}`), hovertemplate: "%{text}<br>%{x|%d %b}<br>%{y:.2f}<extra></extra>" },
+      { x, y: mm, mode: "lines", name: "media móvil 7", line: { color: "#191919", width: 2 } },
+      { x, y: ew, mode: "lines", name: "EWMA α=0,2", line: { color: "#f47230", width: 2, dash: "dot" } },
+    ], LAY({ hovermode: "closest", yaxis: { title: NOM[m], gridcolor: "#eef0f2", rangemode: "tozero" } }), CFG);
+
+    // ----- Histograma + KDE -----
+    document.getElementById("t-hist").textContent = "Distribución: " + NOM[m].toLowerCase();
+    const nb = S.fdBins(vals), lo = Math.min(...vals), hi = Math.max(...vals), w = (hi - lo) / nb;
+    const xs = S.linspace(lo, hi, 200), dens = S.kde(vals, xs).map(d => d * vals.length * w);
+    const mu = S.mean(vals), me = S.median(vals);
+    Plotly.react("hist", [
+      { x: vals, type: "histogram", xbins: { start: lo, end: hi + 1e-9, size: w }, marker: { color: "#84b9f3", line: { color: "#fff", width: 1 } }, name: "frecuencia", hovertemplate: "%{x}: %{y} issues<extra></extra>" },
+      { x: xs, y: dens, mode: "lines", line: { color: "#0f4a96", width: 2 }, name: "KDE" },
+    ], LAY({ bargap: 0, showlegend: false, yaxis: { title: "issues", gridcolor: "#eef0f2" }, xaxis: { title: NOM[m] },
+      shapes: [mu, me].map((v, k) => ({ type: "line", x0: v, x1: v, y0: 0, y1: 1, yref: "paper", line: { color: k ? "#f47230" : "#191919", width: 2, dash: k ? "dot" : "solid" } })),
+      annotations: [{ x: mu, y: 1, yref: "paper", text: `media ${fmtM(m, mu)}`, showarrow: false, xanchor: "left", yanchor: "top", font: { size: 11 } },
+        { x: me, y: .9, yref: "paper", text: `mediana ${fmtM(m, me)}`, showarrow: false, xanchor: "right", yanchor: "top", font: { size: 11, color: "#b4521c" } },
+        { x: 1, y: .75, xref: "paper", yref: "paper", xanchor: "right", showarrow: false, align: "right", font: { size: 11, color: "#666" },
+          text: `n = ${vals.length}<br>σ = ${F.n(S.sd(vals), 2)}<br>asimetría = ${F.n(S.skew(vals), 2)}<br>curtosis exc. = ${F.n(S.kurt(vals), 2)}` }] }), CFG);
+
+    // ----- Apilado por modelo -----
+    const grupos = new Map();
+    for (const s of D.sesiones) { const k = +clave(s.t, g); if (!grupos.has(k)) grupos.set(k, {}); const o = grupos.get(k); o[s.modelo] = (o[s.modelo] || 0) + s.coste; }
+    const ks = [...grupos.keys()].sort((a, b) => a - b), mods = T.MODELOS.filter(mo => mo !== "sin modelo" && ks.some(k => grupos.get(k)[mo]));
+    Plotly.react("apilado", mods.map(mo => ({ type: "bar", name: mo, x: ks.map(k => new Date(k)), y: ks.map(k => grupos.get(k)[mo] || 0),
+      marker: { color: T.colorModelo[mo], line: { color: "#fff", width: 1 } }, hovertemplate: `${mo}<br>%{x|%d %b}: %{y:.2f} $<extra></extra>` })),
+      LAY({ barmode: "stack", bargap: .15, yaxis: { title: "$", gridcolor: "#eef0f2" } }), CFG);
+
+    // ----- Violín por fase -----
+    const FS = ["Planeando", "Implementando", "Creando tests", "Depurando"];
+    Plotly.react("violin", FS.map(f => ({ type: "violin", name: f, y: D.sesiones.filter(s => s.tipo === "fase" && s.fase === f && s.resultado !== "timeout").map(s => s.min),
+      box: { visible: true }, meanline: { visible: true }, points: "outliers", line: { color: T.colorFase[f], width: 1.5 }, fillcolor: T.colorFase[f] + "33", spanmode: "hard" })),
+      LAY({ showlegend: false, yaxis: { type: "log", title: "minutos", gridcolor: "#eef0f2" } }), CFG);
+
+    // ----- Mapa de calor día × hora -----
+    const DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"], z = DIAS.map(() => Array(24).fill(0));
+    for (const s of D.sesiones) z[(s.t.getDay() + 6) % 7][s.t.getHours()]++;
+    Plotly.react("calor", [{ type: "heatmap", z, x: [...Array(24).keys()].map(h => h + "h"), y: DIAS, colorscale: [[0, "#f3f7fd"], [.25, "#b6d5f8"], [.5, "#6aabf1"], [.75, "#2370cd"], [1, "#0e3d7e"]],
+      xgap: 2, ygap: 2, hovertemplate: "%{y} %{x}: %{z} sesiones<extra></extra>", colorbar: { thickness: 10 } }],
+      LAY({ yaxis: { autorange: "reversed" }, margin: { l: 40, r: 10, t: 10, b: 30 } }), CFG);
+
+    // ----- Dispersión salida vs coste -----
+    const ss = D.sesiones.filter(s => s.tokens && s.coste > 0 && s.tokens.salida > 0);
+    const lx = ss.map(s => Math.log10(s.tokens.salida)), ly = ss.map(s => Math.log10(s.coste)), r = S.linreg(lx, ly);
+    const mods2 = T.MODELOS.filter(mo => ss.some(s => s.modelo === mo)), ext = [Math.min(...lx), Math.max(...lx)];
+    Plotly.react("disp", [...mods2.map(mo => { const q = ss.filter(s => s.modelo === mo); return { type: "scattergl", mode: "markers", name: mo, x: q.map(s => s.tokens.salida), y: q.map(s => s.coste),
+      marker: { size: 7, color: T.colorModelo[mo], opacity: .7, line: { color: "#fff", width: 1 } }, text: q.map(s => `#${s.issue} · ${s.sesion}`), hovertemplate: "%{text}<br>%{x} tokens → %{y:.3f} $<extra>" + mo + "</extra>" }; }),
+      { mode: "lines", name: `log y = ${r.a.toFixed(2)} + ${r.b.toFixed(2)}·log x  (R² = ${r.r2.toFixed(2)})`, x: ext.map(v => 10 ** v), y: ext.map(v => 10 ** (r.a + r.b * v)), line: { color: "#191919", width: 2, dash: "dash" } }],
+      LAY({ xaxis: { type: "log", title: "tokens de salida", gridcolor: "#eef0f2" }, yaxis: { type: "log", title: "coste ($)", gridcolor: "#eef0f2" }, legend: { orientation: "v", x: 1.01, y: 1 } }), CFG);
+
+    // ----- Coste por fase -----
+    const porFase = {}; for (const s of D.sesiones) porFase[s.fase] = (porFase[s.fase] || 0) + s.coste;
+    const fs = T.FASES.filter(f => porFase[f] > 0).sort((a, b) => porFase[a] - porFase[b]);
+    Plotly.react("fases", [{ type: "bar", orientation: "h", y: fs, x: fs.map(f => porFase[f]), marker: { color: fs.map(f => T.colorFase[f]) },
+      text: fs.map(f => F.usd(porFase[f]) + " · " + F.pct(porFase[f] / S.sum(Object.values(porFase)))), textposition: "outside", cliponaxis: false, hovertemplate: "%{y}: %{x:.2f} $<extra></extra>" }],
+      LAY({ margin: { l: 100, r: 70, t: 10, b: 30 }, xaxis: { showticklabels: false, gridcolor: "#eef0f2" } }), CFG);
+
+    tabla(I);
+  }
+
+  let orden = { k: "coste", d: -1 };
+  function tabla(I) {
+    const C = [["issue", "#", v => "#" + v], ["titulo", "Título", v => v], ["t", "Cerrado", v => v.toLocaleDateString("es-ES")], ["vueltas", "Vueltas", v => v], ["n", "Sesiones", v => v],
+      ["minAgente", "Agente", F.min], ["leadH", "Plazo (h)", v => F.n(v, 1)], ["turnos", "Turnos", F.n], ["salida", "Tokens salida", F.tk], ["fallos", "Fallos", v => v], ["coste", "Coste*", F.usd]];
+    const R = [...I].sort((a, b) => (a[orden.k] > b[orden.k] ? 1 : -1) * orden.d);
+    const el = document.getElementById("tabla");
+    el.innerHTML = `<thead><tr>${C.map(([k, n]) => `<th data-k="${k}">${n}${orden.k === k ? (orden.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>` +
+      `<tbody>${R.map(i => `<tr>${C.map(([k, , f]) => `<td>${f(i[k])}</td>`).join("")}</tr>`).join("")}</tbody>`;
+    el.querySelectorAll("th").forEach(th => th.onclick = () => { orden = { k: th.dataset.k, d: orden.k === th.dataset.k ? -orden.d : -1 }; tabla(I); });
+  }
+
+  ["periodo", "grano", "metrica"].forEach(id => document.getElementById(id).onchange = pintar);
+  pintar();
+})();
+</script>
+</body>
+</html>

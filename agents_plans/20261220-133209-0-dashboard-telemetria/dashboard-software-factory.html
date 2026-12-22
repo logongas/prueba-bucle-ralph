@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo 5 · Panel de gestión de la fábrica</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Symbols+Outlined" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="datos.js"></script>
+<script src="datos-5.js"></script>
+<style>
+  /* Aspecto de human-markdown: tokens de su sistema (pizarra, índigo como principal, ámbar para avisos) */
+  :root {
+    --pizarra-1:#0F172B; --pizarra-2:#1D293D; --pizarra-3:#314158; --pizarra-4:#45556C; --pizarra-5:#62748E; --pizarra-6:#90A1B9; --pizarra-7:#CAD5E2; --pizarra-8:#E2E8F0; --pizarra-9:#F1F5F9;
+    --principal-3:#432DD7; --principal-4:#4F39F6; --principal-9:#E0E7FF;
+    --aviso-2:#894B00; --aviso-6:#FDC700; --aviso-9:#FEF9C2;
+    --sombra-2: 0 1px 2px rgba(20,24,40,.06), 0 4px 16px rgba(20,24,40,.06);
+    --ancho-menu:248px; --alto-cabecera:64px;
+    --bg:var(--pizarra-9); --card:#fff; --ink:var(--pizarra-1); --ink2:var(--pizarra-5); --line:var(--pizarra-8); --good:#006c10; --bad:#b42324;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body { margin:0; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; }
+  .icono { font-family:"Material Symbols Outlined"; font-weight:normal; font-style:normal; font-size:20px; line-height:1; letter-spacing:normal; text-transform:none; white-space:nowrap; direction:ltr; font-feature-settings:"liga"; -webkit-font-smoothing:antialiased; }
+  :focus-visible { outline:2px solid var(--principal-4); outline-offset:2px; }
+
+  /* Cabecera: barra blanca a todo el ancho, con el logo, el nombre, el aviso de los datos y los filtros a la derecha */
+  header { position:sticky; top:0; z-index:20; min-height:var(--alto-cabecera); display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:8px 16px; background:#fff; border-bottom:1px solid var(--line); }
+  .cab-menu { display:none; border:0; background:none; color:var(--pizarra-3); padding:8px; border-radius:999px; cursor:pointer; }
+  .cab-menu:hover { background:var(--pizarra-9); }
+  .logo { flex:none; width:32px; height:32px; border-radius:12px; background:var(--principal-4); color:#fff; font-size:13px; font-weight:800; line-height:32px; text-align:center; }
+  .nombre { min-width:0; line-height:1.2; }
+  .nombre h1 { margin:0; font-size:16px; font-weight:800; }
+  .nombre .sub { font-size:11px; color:var(--ink2); }
+  .aviso { margin-left:4px; padding:4px 10px; border-radius:999px; background:var(--aviso-9); color:var(--aviso-2); font-size:11px; font-weight:600; }
+  .aviso a { color:inherit; }
+  .filtros { margin-left:auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--ink2); }
+  .filtros label { display:inline-flex; align-items:center; gap:6px; }
+  #rango { font-size:12px; padding-left:4px; font-variant-numeric:tabular-nums; }
+  select { font:inherit; font-size:13px; color:var(--ink); padding:6px 10px; border:1px solid var(--pizarra-7); border-radius:8px; background:#fff; cursor:pointer; }
+  select:hover { border-color:var(--pizarra-6); }
+
+  /* Menú lateral: blanco, con la opción activa en índigo claro */
+  .app { display:flex; min-height:calc(100vh - var(--alto-cabecera)); }
+  aside { position:sticky; top:var(--alto-cabecera); height:calc(100vh - var(--alto-cabecera)); width:var(--ancho-menu); flex:none; overflow-y:auto; background:#fff; border-right:1px solid var(--line); padding:8px; }
+  aside .grupo { margin:16px 8px 2px; font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--ink2); }
+  aside nav { display:flex; flex-direction:column; gap:2px; min-height:100%; }
+  aside nav .abajo { margin-top:auto; padding-top:16px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:2px; }
+  aside nav button.opcion { font:inherit; border:0; background:none; cursor:pointer; text-align:left; width:100%; }
+  aside nav .fichero { font-size:12px; color:var(--ink2); padding:0 12px 8px; overflow-wrap:anywhere; }
+  aside nav a, aside nav button.opcion { display:flex; align-items:center; gap:8px; color:var(--pizarra-3); text-decoration:none; font-size:14px; padding:10px 12px; border-radius:12px; transition:background-color 120ms ease, color 120ms ease; }
+  aside nav a .icono, aside nav button.opcion .icono { color:var(--pizarra-4); font-size:18px; }
+  aside nav a:hover, aside nav button.opcion:hover { background:rgba(69,85,108,.12); color:var(--pizarra-1); }
+  aside nav a.activo { background:var(--principal-9); color:var(--principal-3); font-weight:600; }
+  aside nav a.activo .icono { color:var(--principal-3); }
+  .velo { display:none; }
+  /* Menos de 900 px: el menú flota sobre la página y se abre con el botón de la cabecera */
+  @media (max-width: 900px) {
+    .cab-menu { display:inline-flex; }
+    aside { position:fixed; z-index:30; left:0; top:0; height:100vh; box-shadow:0 14px 40px rgba(20,24,40,.22); transform:translateX(-100%); transition:transform 200ms ease; }
+    body.menu-abierto aside { transform:none; }
+    body.menu-abierto .velo { display:block; position:fixed; inset:0; z-index:25; background:rgba(15,23,43,.32); }
+  }
+
+  /* Página */
+  .contenido { flex:1; min-width:0; display:flex; flex-direction:column; }
+  section { padding:24px 32px 8px; }
+  section { scroll-margin-top:var(--alto-cabecera); }
+  section[hidden] { display:none; }
+  section > h2 { font-size:20px; font-weight:700; margin:0 0 2px; display:flex; align-items:center; gap:6px; }
+  /* El icono del título va en un ::before para que no entre en el textContent del h2 (de ahí sale el título de la pestaña del navegador) */
+  section > h2[data-icono]::before { content:attr(data-icono); font-family:"Material Symbols Outlined"; font-weight:normal; font-size:24px; line-height:1; color:var(--principal-4); font-feature-settings:"liga"; }
+  section > .pregunta { color:var(--ink2); font-size:15px; margin:0 0 20px; max-width:960px; }
+  .kpis { display:grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap:16px; margin-bottom:16px; }
+  #k-calidad, #k-producto { grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; box-shadow:var(--sombra-2); }
+  .kpi .l { color:var(--ink2); font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
+  .kpi .v { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .kpi .d { font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .grid { display:grid; grid-template-columns: repeat(12, 1fr); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; min-width:0; box-shadow:var(--sombra-2); }
+  .card h3 { font-size:14px; font-weight:700; margin:0 4px 2px; }
+  .card p { margin:2px 4px 6px; color:var(--ink2); font-size:13px; }
+  .w12{grid-column:span 12}.w3{grid-column:span 3}.w8{grid-column:span 8}.w7{grid-column:span 7}.w6{grid-column:span 6}.w5{grid-column:span 5}.w4{grid-column:span 4}
+  @media (max-width: 1000px) { .w8,.w7,.w6,.w5,.w4,.w3 { grid-column: span 12; } section { padding:20px 16px 8px; } }
+  .plot { width:100%; height:300px; }
+  .plot.bajo { height:220px; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { padding:7px 8px; border-bottom:1px solid var(--line); text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--ink2); font-weight:600; font-size:12px; }
+  .nota { color:var(--ink2); font-size:12px; margin:8px 4px 0; }
+  .cab { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:2px; }
+  /* Control segmentado: un solo botón partido en opciones; la elegida va rellena en azul pizarra suave y las demás apagadas */
+  .pestanas { display:inline-flex; border:1px solid var(--pizarra-7); border-radius:8px; overflow:hidden; background:var(--pizarra-9); }
+  .pestanas button { font:inherit; font-size:13px; font-weight:600; border:0; background:transparent; color:var(--pizarra-6); padding:5px 12px; cursor:pointer; transition:background-color 120ms ease, color 120ms ease; }
+  .pestanas button + button { border-left:1px solid var(--pizarra-7); }
+  .pestanas button:hover:not([aria-selected="true"]) { color:var(--ink2); background:var(--pizarra-8); }
+  .pestanas button:focus-visible { outline:2px solid #587599; outline-offset:-2px; }
+  .pestanas button[aria-selected="true"] { background:#587599; color:#fff; cursor:default; }
+  .controles { display:flex; align-items:center; gap:16px; }
+  .chk { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--ink2); cursor:pointer; user-select:none; }
+  /* Las casillas son interruptores redondeados, del mismo azul pizarra que el control segmentado */
+  .chk input { appearance:none; -webkit-appearance:none; position:relative; flex:none; width:30px; height:18px; margin:0; border-radius:999px; background:var(--pizarra-7); cursor:pointer; transition:background-color 150ms ease; }
+  .chk input::before { content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(20,24,40,.25); transition:transform 150ms ease; }
+  .chk input:checked { background:#587599; }
+  .chk input:checked::before { transform:translateX(12px); }
+  .chk input:focus-visible { outline:2px solid #587599; outline-offset:2px; }
+  .par { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+  .grid > *, .par > * { min-width:0; } /* una gráfica pintada oculta (700 px) no ensancha su columna */
+  @media (max-width: 1000px) { .par { grid-template-columns:minmax(0,1fr); } }
+  .par h4 { font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--pizarra-4); margin:8px 4px 0; }
+  .corte { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--ink2); }
+  .corte input { accent-color:#587599; width:220px; }
+  .corte b { color:var(--ink); font-variant-numeric:tabular-nums; min-width:48px; }
+  .vacio { color:var(--ink2); font-style:italic; padding:30px; text-align:center; }
+  .tabla-issues table { margin-top:6px; font-size:13px; }
+  .tabla-issues th, .tabla-issues td { text-align:left; vertical-align:top; }
+  .tabla-issues td.num { white-space:nowrap; font-weight:600; }
+  .tabla-issues ul { margin:0; padding-left:18px; }
+  .tabla-issues tbody tr { cursor:pointer; transition:background-color 120ms ease; }
+  .tabla-issues tbody tr:hover { background:var(--pizarra-9); }
+  .tabla-issues tbody tr:focus-visible { outline:2px solid #587599; outline-offset:-2px; }
+
+  /* Diálogo con el radar de un issue: un panel en mitad de la pantalla, con el resto oscurecido */
+  dialog.radar { width:min(720px, calc(100vw - 32px)); max-height:calc(100vh - 32px); padding:0; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--ink); box-shadow:0 24px 60px rgba(15,23,43,.28); }
+  dialog.radar::backdrop { background:rgba(15,23,43,.45); }
+  dialog.radar .cab-dlg { display:flex; align-items:flex-start; gap:12px; padding:16px 16px 4px 20px; }
+  dialog.radar h3 { margin:0; font-size:16px; font-weight:700; }
+  dialog.radar .sub { font-size:13px; color:var(--ink2); margin-top:2px; }
+  dialog.radar .cerrar { margin-left:auto; flex:none; border:0; background:none; color:var(--pizarra-4); padding:6px; border-radius:999px; cursor:pointer; }
+  dialog.radar .cerrar:hover { background:var(--pizarra-9); color:var(--ink); }
+  dialog.radar .cerrar:focus-visible { outline-color:#587599; }
+  dialog.radar .cuerpo { padding:0 20px 18px; }
+  dialog.radar .expl { margin:4px 0 0; font-size:13px; color:var(--ink2); }
+  dialog.radar #g-radar { width:100%; height:440px; }
+  dialog.radar h4 { font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--pizarra-4); margin:4px 0 4px; }
+  dialog.radar ul { margin:0; padding-left:18px; font-size:13px; }
+
+  /* Pie */
+  footer { margin-top:auto; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 32px; margin-top:40px; border-top:1px solid var(--line); font-size:13px; color:var(--ink2); }
+</style>
+</head>
+<body>
+<header>
+  <button type="button" class="cab-menu" id="abrirMenu" aria-label="Abrir el menú" aria-controls="lateral" aria-expanded="false"><span class="icono">menu</span></button>
+  <span class="logo" aria-hidden="true">FS</span>
+  <div class="nombre">
+    <h1>Fábrica de software</h1>
+    <div class="sub">Panel de gestión · prototipo 5</div>
+  </div>
+  <span class="aviso" id="aviso"></span>
+  <div class="filtros">
+    <label>Periodo <select id="periodo"><option value="30">Últimos 30 días</option><option value="60" selected>Últimos 60 días</option><option value="90">Últimos 90 días</option><option value="0">Todo</option></select></label>
+    <label>Agrupar por <select id="grano"><option value="dia">Día</option><option value="semana" selected>Semana</option><option value="mes">Mes</option><option value="anyo">Año</option></select></label>
+    <span id="rango"></span>
+  </div>
+</header>
+<div class="app">
+<aside id="lateral">
+  <nav id="menu">
+    <div class="grupo">Análisis</div>
+    <a href="#eficiencia"><span class="icono">insights</span>Eficiencia</a>
+    <a href="#riesgo"><span class="icono">flag</span>Issues a revisar</a>
+    <div class="grupo">Indicadores</div>
+    <a href="#dinero"><span class="icono">payments</span>Dinero</a>
+    <a href="#velocidad"><span class="icono">speed</span>Velocidad</a>
+    <a href="#tamano"><span class="icono">straighten</span>Tamaño</a>
+    <a href="#producto"><span class="icono">inventory_2</span>Métricas del Sw del proyecto</a>
+    <a href="#calidad"><span class="icono">difference</span>Métricas del Sw de los issues</a>
+    <div class="abajo">
+      <div class="grupo">Datos</div>
+      <button type="button" class="opcion" id="elegirJson"><span class="icono">upload_file</span>Seleccionar fichero JSON</button>
+      <div class="fichero" id="nombreJson"></div>
+      <input type="file" id="ficheroJson" accept=".json,application/json" hidden>
+    </div>
+  </nav>
+</aside>
+<div class="velo" id="velo"></div>
+<dialog class="radar" id="dlgRadar" aria-labelledby="dlgRadarTitulo">
+  <div class="cab-dlg">
+    <div><h3 id="dlgRadarTitulo"></h3><div class="sub" id="dlgRadarSub"></div></div>
+    <button type="button" class="cerrar" id="dlgRadarCerrar" aria-label="Cerrar"><span class="icono">close</span></button>
+  </div>
+  <div class="cuerpo">
+    <p class="expl">Cada eje es una métrica del issue comparada con los demás issues del periodo: el valor es el % de issues que quedan por debajo. Hacia fuera es más grande o peor; la línea discontinua es el issue típico (la mediana, 50 %).</p>
+    <div id="g-radar"></div>
+    <div id="dlgRadarMotivos"></div>
+  </div>
+</dialog>
+<div class="contenido">
+
+<section id="eficiencia">
+  <h2 data-icono="insights">Eficiencia: ¿qué hace que un issue cueste más, tarde más o estropee el producto?</h2>
+  <p class="pregunta">Las otras secciones dicen cómo estamos; esta busca <b>por qué</b>. Primero se cruzan <b>todas</b> las métricas de los issues entre sí (las mismas del radar de cada issue) y se mide su <b>correlación</b> (r de Pearson, de −1 a 1). Debajo solo salen las parejas que tienen una correlación de más del 30 % (|r| &gt; 0,3), cada punto un issue: las demás no dicen nada con nuestros datos.</p>
+  <div class="kpis" id="k-eficiencia"></div>
+  <div class="grid">
+    <div class="card w12"><h3>Todas las métricas contra todas</h3><p id="p-pairplot">Abajo de la diagonal, cada issue como un punto; arriba, la correlación de cada pareja: azul si suben juntas, rojo si cuando una sube la otra baja; cuanto más intenso, más fuerte. Las recuadradas pasan del 30 % y tienen su gráfica debajo.</p><div id="d-pairplot" class="plot" style="height:960px"></div></div>
+  </div>
+  <div class="grid" id="g-eficiencia"></div>
+  <div class="grid">
+    <div class="card w12"><h3>Issues ineficientes</h3><p>Los que salen peor de lo normal en alguna de las gráficas de arriba: quedan más de 2 desviaciones típicas por encima de la recta (más grande o peor de lo que tocaría para su valor en el otro eje). Los que quedan por debajo no salen: salir mejor de lo normal no es un problema.</p><div id="t-ineficientes" class="tabla-issues"></div></div>
+  </div>
+</section>
+
+<section id="riesgo">
+  <h2 data-icono="flag">Issues a revisar: ¿qué cambios debería mirar una persona?</h2>
+  <p class="pregunta">Cada issue tiene una <b>puntuación de riesgo</b>: cuánto se sale de lo normal <b>del proyecto</b>, en la dirección peligrosa, en las métricas de riesgo (tamaño, depuración, preguntas, complejidad al empezar, código sin tests y lo que empeoró la calidad). Cada métrica se pasa a logaritmo (tienen colas muy largas) y a sigmas con la mediana y la desviación de todo el histórico; de cada pareja muy correlacionada (|r| &gt; 0,8) solo cuenta una. La puntuación es la media de esas sigmas, vuelta a pasar a sigmas, así que «2 σ» en el corte significa lo que dice. Mide lo raro, no la probabilidad de que haya un error.</p>
+  <div class="kpis" id="k-riesgo"></div>
+  <div class="grid">
+    <div class="card w12">
+      <div class="cab"><h3>Corte</h3>
+        <label class="corte">Revisar desde <input type="range" id="corteRiesgo" min="0.5" max="4" step="0.1" value="2"> <b id="corteValor">2,0 σ</b></label>
+      </div>
+      <p id="p-corte"></p>
+      <div id="g-riesgo" class="plot bajo"></div>
+      <p class="nota" id="n-riesgo"></p>
+    </div>
+  </div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card w12"><h3>Issues a revisar</h3><p>Los del periodo con la puntuación por encima del corte, de más a menos riesgo, y también los que tienen <b>una sola métrica</b> a más de 3 σ, aunque la media no llegue (para que la media no diluya un pico). Al pinchar uno se abre su radar.</p><div id="t-revisar" class="tabla-issues"></div></div>
+  </div>
+</section>
+
+<section id="dinero">
+  <h2 data-icono="payments">Dinero: ¿cuánto gastamos y en qué?</h2>
+  <p class="pregunta">Para ahorrar hay que saber dónde se va el dinero. Se va en la IA: cada modelo tiene su precio, y los más listos son los más caros. (El tiempo que trabajan las máquinas está en Velocidad).</p>
+  <div class="kpis" id="k-dinero"></div>
+  <div class="grid">
+    <div class="card w12">
+      <div class="cab"><h3 id="t-porModelo">Gasto en IA por periodo y modelo</h3>
+        <div class="controles"><div class="pestanas" id="pestPorModelo" role="tablist"><button role="tab" data-v="total" aria-selected="true">Total</button><button role="tab" data-v="issue" aria-selected="false">Por issue</button></div>
+          <label class="chk"><input type="checkbox" role="switch" id="desgPorModelo" checked> Desglosar por modelo</label></div></div>
+      <p id="p-porModelo"></p><div id="g-porModelo" class="plot"></div></div>
+    <div class="card w6">
+      <h3>¿Cuánto cuesta un issue?</h3>
+      <p>Histograma: cuántos issues hay de cada coste. Sirve para presupuestar un issue y para ver los que se salen.</p><div id="g-histIssue" class="plot"></div></div>
+    <div class="card w6">
+      <div class="cab"><h3 id="t-fases">Reparto del gasto por fase</h3>
+        <div class="controles"><div class="pestanas" id="pestFases" role="tablist"><button role="tab" data-v="total" aria-selected="true">Total</button><button role="tab" data-v="issue" aria-selected="false">Por issue</button></div>
+          <label class="chk"><input type="checkbox" role="switch" id="desgFases" checked> Desglosar por modelo</label></div></div>
+      <p id="p-fases"></p><div id="g-fases" class="plot"></div></div>
+  </div>
+</section>
+
+<section id="velocidad">
+  <h2 data-icono="speed">Velocidad: ¿cuánto tardamos?</h2>
+  <p class="pregunta">El plazo de un issue es el tiempo de reloj desde que empieza hasta que se cierra. Una parte trabaja la máquina, otra se espera a que una persona conteste dudas, y el resto son esperas entre sesiones.</p>
+  <div class="kpis" id="k-velocidad"></div>
+  <div class="grid">
+    <div class="card w12">
+      <div class="cab"><h3 id="t-tiempo">Plazo medio de un issue por periodo</h3>
+        <div class="controles"><div class="pestanas" id="pestTiempo" role="tablist"><button role="tab" data-v="total" aria-selected="false">Total</button><button role="tab" data-v="issue" aria-selected="true">Por issue</button></div>
+          <label class="chk"><input type="checkbox" role="switch" id="desgTiempo" checked> Desglosar por modelo</label></div></div>
+      <p id="p-tiempo"></p><div id="g-tiempo" class="plot"></div></div>
+    <div class="card w12"><h3>Issues cerrados por periodo</h3><p>Cuánto trabajo sale de la fábrica. Si el tiempo total sube, mira aquí: puede ser que simplemente se hagan más issues.</p><div id="g-cerrados" class="plot"></div></div>
+    <div class="card w12"><h3>¿Cuántos issues preguntan a una persona?</h3>
+      <p>% de los issues del periodo que tuvieron que preguntar dudas a una persona. Si es alto, los issues llegan mal explicados: se arregla escribiéndolos mejor, no con un modelo mejor.</p><div id="g-dudas" class="plot"></div></div>
+    <div class="card w12">
+      <div class="cab"><h3 id="t-preguntas">Preguntas a una persona por periodo</h3>
+        <div class="pestanas" id="pestPreguntas" role="tablist"><button role="tab" data-v="total" aria-selected="true">Total</button><button role="tab" data-v="issue" aria-selected="false">Por issue</button></div></div>
+      <p id="p-preguntas"></p><div id="g-preguntas" class="plot"></div></div>
+    <div class="card w12"><h3>¿Cuánto tardamos en contestar una duda?</h3>
+      <p>Horas de media desde que la fábrica pregunta hasta que una persona contesta, solo en los issues que preguntaron. Si es alto, la persona que contesta es el cuello de botella: se arregla contestando antes, no con un modelo mejor.</p><div id="g-respuesta" class="plot"></div></div>
+    <div class="card w6">
+      <div class="cab"><h3 id="t-histPlazo">¿Cuánto tarda un issue?</h3>
+        <div class="pestanas" id="pestPlazo" role="tablist"><button role="tab" data-v="plazo" aria-selected="true">Plazo</button><button role="tab" data-v="maquina" aria-selected="false">Máquina</button></div></div>
+      <p id="p-histPlazo"></p><div id="g-histPlazo" class="plot"></div></div>
+    <div class="card w6"><h3>¿Cuántas preguntas hace un issue?</h3>
+      <p id="p-histPreg"></p><div id="g-histPreg" class="plot"></div></div>
+    <div class="card w6">
+      <div class="cab"><h3 id="t-fasesT">Plazo medio de un issue por fase</h3>
+        <div class="controles"><div class="pestanas" id="pestFasesT" role="tablist"><button role="tab" data-v="total" aria-selected="false">Total</button><button role="tab" data-v="issue" aria-selected="true">Por issue</button></div>
+          <label class="chk"><input type="checkbox" role="switch" id="desgFasesT" checked> Desglosar por modelo</label></div></div>
+      <p id="p-fasesT"></p><div id="g-fasesT" class="plot" style="height:340px"></div></div>
+  </div>
+</section>
+
+<section id="tamano">
+  <h2 data-icono="straighten">Tamaño: ¿cuánto trabajo entregamos?</h2>
+  <p class="pregunta">Un issue grande cuesta más y tarda más: para comparar hay que saber su tamaño. Se mide en líneas cambiadas en el código del producto (servidor y cliente), sin contar los planes ni la documentación.</p>
+  <div class="kpis" id="k-tamano"></div>
+  <div class="grid">
+    <div class="card w12">
+      <div class="cab"><h3 id="t-lineas">Líneas cambiadas por periodo</h3>
+        <div class="controles"><div class="pestanas" id="pestLineas" role="tablist"><button role="tab" data-v="total" aria-selected="true">Total</button><button role="tab" data-v="issue" aria-selected="false">Por issue</button></div>
+          <label class="chk"><input type="checkbox" role="switch" id="desgLineas" checked> Desglosar por tipo de cambio</label></div></div>
+      <p id="p-lineas"></p><div id="g-lineas" class="plot"></div></div>
+    <div class="card w6"><h3>¿De qué tamaño es un issue?</h3><p>Histograma: cuántos issues hay de cada tamaño, en líneas cambiadas. Sirve para saber qué tamaño de issue es el normal en la fábrica.</p><div id="g-tallas" class="plot"></div></div>
+    <div class="card w6">
+      <div class="cab"><h3 id="t-reparto">Reparto entre código y tests</h3>
+        <div class="controles"><div class="pestanas" id="pestReparto" role="tablist"><button role="tab" data-v="total" aria-selected="true">Total</button><button role="tab" data-v="issue" aria-selected="false">Por issue</button></div>
+          <label class="chk"><input type="checkbox" role="switch" id="desgReparto" checked> Desglosar por tipo de cambio</label></div></div>
+      <p id="p-reparto"></p><div id="g-reparto" class="plot"></div></div>
+  </div>
+</section>
+
+<section id="producto">
+  <h2 data-icono="inventory_2">Métricas del Sw del proyecto: ¿cómo está el producto?</h2>
+  <p class="pregunta">La foto del producto con sus <b>valores absolutos</b>: <b>cobertura de código</b>, <b>complejidad ciclomática</b>, <b>CRAP</b> (Change Risk Anti-Patterns), <b>tamaño de función</b> y <b>de fichero</b> y <b>duplicación de código</b>. Cada indicador, con su valor al final del periodo y cuánto ha cambiado en todo el periodo (en verde si mejora, en rojo si empeora); su evolución, con el valor al final de cada día, semana, mes o año; y su histograma, cómo se reparten las funciones o los ficheros al empezar y al acabar el periodo. Lo que cambia cada issue está en «Métricas del Sw de los issues».</p>
+  <div class="kpis" id="k-producto"></div>
+  <div class="grid" id="g-producto"></div>
+</section>
+
+<section id="calidad">
+  <h2 data-icono="difference">Métricas del Sw de los issues: ¿cada issue mejora o empeora el producto?</h2>
+  <p class="pregunta">Ahorrar no sirve si el producto se estropea. Siete indicadores: <b>cobertura de código</b>, <b>complejidad ciclomática</b>, <b>CRAP</b> (Change Risk Anti-Patterns), <b>tamaño de función</b> y <b>de fichero</b>, <b>tasa de defectos</b> y <b>duplicación de código</b>. Cada issue se valora por <b>cuánto cambia</b> cada indicador respecto al commit anterior (positivo o negativo); en cada periodo, la <b>media de esos cambios por issue</b>. En verde lo que mejora el producto; en rojo, lo que lo empeora. Los valores absolutos del producto están en «Métricas del Sw del proyecto».</p>
+  <div class="kpis" id="k-calidad"></div>
+  <div class="grid" id="g-calidad"></div>
+</section>
+<footer><span>Fábrica de software · panel de gestión</span><span>Prototipo 5</span></footer>
+</div>
+</div>
+
+<script>
+// Convierte el JSON de metricas/telemetria_repo.sh (+ inventar_datos.py) al formato de datos.js:
+// las sesiones de cada issue son sus líneas de telemetría y lo que sale de su commit va en una línea "cierre".
+function desdeJsonTelemetria(J) {
+  if (!Array.isArray(J.issues) || !J.issues.length) throw new Error("el JSON no tiene issues");
+  const conSesiones = J.issues.filter((i) => Array.isArray(i.sesiones) && i.sesiones.length);
+  if (!conSesiones.length) throw new Error("ningún issue tiene sesiones: faltan los datos inventados (inventar_datos.py)");
+  const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 60);
+  const issues = [], lineas = [];
+  for (const i of conSesiones) {
+    issues.push({ issue: i.issue, titulo: i.titulo || i.asunto, carpeta: `${(i.commit || "").slice(0, 8)} ${slug(i.titulo || "")}`, cerrado: i.cerrado_ms, commit: i.commit, numero_issue: i.numero_issue });
+    for (const l of i.sesiones) lineas.push(l);
+    lineas.push({ fecha: i.fecha, inicio_ms: i.cerrado_ms, issue: i.issue, sesion: "cierre", tipo: i.tipo, preguntas: i.preguntas,
+      tamano: { ficheros: i.tamano.ficheros, codigo: i.tamano.codigo, tests: i.tamano.tests }, calidad: i.calidad,
+      ...("calidad_cambio" in i ? { calidad_cambio: i.calidad_cambio } : {}) });
+  }
+  issues.sort((a, b) => a.cerrado - b.cerrado);
+  lineas.sort((a, b) => a.inicio_ms - b.inicio_ms);
+  return { origen: "json", nombre: J.nombre || J.repositorio, rama: J.rama, inventados: J.datos_inventados, sinSesiones: J.issues.length - conSesiones.length, issues, lineas };
+}
+
+let irActual = null;   // el manejador de hashchange del último pintado
+async function iniciar(datos) {
+  const T = window.TL, S = T.st, F = T.fmt;
+  const D0 = T.preparar5(datos);
+  document.getElementById("aviso").innerHTML = D0.origen === "json"
+    ? `Fichero JSON: ${D0.nombre}${D0.rama ? " @" + D0.rama : ""} · ${D0.issues.length} issues${D0.inventados ? " (IA, tiempos y cobertura inventados)" : ""}${D0.sinSesiones ? ` · ${D0.sinSesiones} sin sesiones, fuera` : ""} · <a href="?">ver inventados</a>`
+    : D0.origen === "inventados"
+    ? `⚠ Datos INVENTADOS (${D0.issues.length} issues). <a href="?datos=reales">Probar con los reales de GitHub</a>`
+    : `Datos reales: ${D0.origen} · <a href="?">ver inventados</a>`;
+
+  const CFG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ["lasso2d", "select2d", "autoScale2d"] };
+  const GRID = "#e7e7e7";
+  const LAY = (o = {}) => Object.assign({ margin: { l: 54, r: 14, t: 10, b: 36 }, paper_bgcolor: "#fff", plot_bgcolor: "#fff", font: { family: "system-ui", size: 12, color: "#333" },
+    xaxis: { gridcolor: GRID, zeroline: false, linecolor: "#c2c2c2" }, yaxis: { gridcolor: GRID, zeroline: false, rangemode: "tozero" },
+    legend: { orientation: "h", y: -0.16 }, hoverlabel: { bgcolor: "#fff" }, bargap: .18 }, o);
+  const [AZUL, NARANJA, VERDE, AMARILLO] = T.PALETA;
+  // Color de cada familia de modelos, como un semáforo del gasto: haiku gris (tan barato que no importa),
+  // sonnet verde (lo correcto: la mejor relación calidad-precio), opus ámbar (caro: cuidado), fable rojo (peligroso).
+  // Dentro de una familia, la versión nueva es la más oscura. Ordenados de menos a más inteligente (pila y leyenda).
+  const MODELOS_ORDEN = ["haiku-4-5", "sonnet-4-6", "sonnet-5-5", "opus-4-8[1m]", "opus-5-5", "fable-5-1"];
+  const COLOR_MODELO = { "haiku-4-5": "#a7acb2", "sonnet-4-6": "#8fb996", "sonnet-5-5": "#5b9469", "opus-4-8[1m]": "#e0b07a", "opus-5-5": "#c98546", "fable-5-1": "#b9564f", "sin modelo": "#d5d8dc" };
+
+  // Horas de máquina de cada issue: cada sesión con su modelo. Las sesiones sin modelo son las que acabaron por timeout (no lo guardan)
+  // y la verificación es la red de seguridad del final, que no usa IA. Las redes que van dentro de una sesión no cuentan: ya son de la sesión.
+  const EXTRA_Q = ["sin modelo", "verificación"];
+  const NOM_Q = { "sin modelo": "timeout (sin modelo)", "verificación": "verificación (sin IA)" };
+  const COL_Q = { ...COLOR_MODELO, "sin modelo": "#6b7079", "verificación": "#d5d8dc" };
+  for (const i of D0.issues)
+    i.maq = i.sesiones.filter(s => !s.dentro_de_sesion).map(s => ({ fase: s.fase, quien: s.tipo === "red" ? "verificación" : s.modelo, h: s.min / 60 }));
+
+  // Calidad del producto cuando empezó cada issue: la foto del cierre del issue anterior
+  { let prev = null; for (const i of [...D0.issues].sort((a, b) => a.cerrado - b.cerrado)) { i.calAntes = prev; if (i.cal) prev = i.cal; } }
+
+  // ---------- Periodo y agrupación ----------
+  const FIN = Math.max(...D0.issues.map(i => i.cerrado));
+  const clave = (ms, g) => { const d = new Date(ms); if (g === "dia") return new Date(d.getFullYear(), d.getMonth(), d.getDate()); if (g === "semana") return T.semana(d); if (g === "mes") return new Date(d.getFullYear(), d.getMonth(), 1); return new Date(d.getFullYear(), 0, 1); };
+  const fmtX = { dia: "%d %b", semana: "sem. %d %b", mes: "%b %Y", anyo: "%Y" };
+  const NOMG = { dia: "día", semana: "semana", mes: "mes", anyo: "año" };
+  function agrupar(items, g, tiempo, f) { // -> {x:[fechas], y:[valores]}
+    const m = new Map(); for (const it of items) { const k = +clave(tiempo(it), g); if (!m.has(k)) m.set(k, []); m.get(k).push(it); }
+    const ks = [...m.keys()].sort((a, b) => a - b); return { x: ks.map(k => new Date(k)), y: ks.map(k => f(m.get(k))), grupos: ks.map(k => m.get(k)) };
+  }
+  const fmin = m => m == null || isNaN(m) ? "—" : m < 60 ? F.n(m, 0) + " min" : `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, "0")} min`;
+  const horas = ss => S.sum(ss.filter(s => !s.dentro_de_sesion && s.tipo !== "red").map(s => s.min)) / 60;
+
+  // Tarjeta de un indicador: solo su nombre y su valor medio
+  const kpi = (l, v) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`;
+  const nulo = v => v == null || isNaN(v);
+  const kn = (v, dec = 1, suf = "") => nulo(v) ? "—" : F.n(v, dec) + suf;
+  const vacio = (id, txt) => { Plotly.purge(id); document.getElementById(id).innerHTML = `<div class="vacio">${txt}</div>`; };
+  const barras = (x, y, color, nombre, hover) => ({ type: "bar", x, y, name: nombre, marker: { color, line: { color: "#fff", width: 1.5 } }, hovertemplate: hover });
+
+  // Histograma con los grupos calculados aquí (Plotly perdía el grupo del valor más alto), con cortes redondos (1, 2, 2,5, 5 × 10^k)
+  // o.centro0: un tramo centrado en el 0 (para cambios: «no cambia» va en su propia barra); o.color(centro): color de cada tramo
+  function histo(id, vals, titulo, fmtV, o = {}) {
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    const crudo = (hi - lo) / 15 || (o.centro0 ? Math.abs(hi) || 1 : 1), p = 10 ** Math.floor(Math.log10(crudo)), paso = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= crudo);
+    const ini = o.centro0 ? (Math.floor(lo / paso - 0.5) + 0.5) * paso : Math.floor(lo / paso) * paso, nb = Math.max(1, Math.ceil((hi - ini) / paso + 1e-9));
+    const cuenta = Array(nb).fill(0); for (const v of vals) cuenta[Math.min(nb - 1, Math.floor((v - ini) / paso))]++;
+    const bordes = cuenta.map((_, k) => [ini + k * paso, ini + (k + 1) * paso]);
+    Plotly.react(id, [{ type: "bar", x: bordes.map(([a, b]) => (a + b) / 2), y: cuenta, width: paso, marker: { color: o.color ? bordes.map(([a, b]) => o.color((a + b) / 2)) : "#6f8db5", line: { color: "#fff", width: 1.5 } },
+      customdata: bordes.map(([a, b]) => `de ${fmtV(a)} a ${fmtV(b)}`), hovertemplate: "%{customdata}: %{y} issues<extra></extra>" }],
+      LAY({ bargap: 0, showlegend: false, xaxis: { title: titulo, gridcolor: GRID, range: [ini, ini + nb * paso], exponentformat: "none", ...(o.centro0 ? { zeroline: true, zerolinecolor: "#888" } : {}) }, yaxis: { title: "issues", gridcolor: GRID, dtick: Math.max(1, Math.ceil(Math.max(...cuenta) / 5)) },
+        margin: { l: 54, r: 14, t: 24, b: 36 } }), CFG);
+  }
+
+  // Métricas de cada issue (las del radar y las del pairplot de Eficiencia). Radar de un issue: cada métrica como el % de issues del periodo que quedan por debajo (los empates cuentan la mitad),
+  // orientada para que hacia fuera sea más grande o peor. Las métricas que el issue no tiene no salen.
+  const fmtCambio = (v, d, suf = "") => (v >= 0 ? "+" : "−") + F.n(Math.abs(v), d) + suf;
+  const RADAR = [
+    { n: "Líneas<br>cambiadas", f: i => i.lineas, v: x => F.n(x, 0) + " líneas" },
+    { n: "Coste", f: i => i.coste, v: x => F.usd(x) },
+    { n: "Coste por<br>100 líneas", f: i => i.lineas ? 100 * i.coste / i.lineas : null, v: x => F.usd(x) + " por 100 líneas" },
+    { n: "Horas de<br>máquina", f: i => horas(i.sesiones), v: x => fmin(60 * x) },
+    { n: "Plazo", f: i => i.plazoMin, v: x => fmin(x) },
+    { n: "Vueltas de<br>depuración", f: i => i.depuraciones, v: x => F.n(x, 0) + (x === 1 ? " vuelta" : " vueltas") },
+    { n: "Preguntas a<br>una persona", f: i => i.preguntas, v: x => F.n(x, 0) + (x === 1 ? " pregunta" : " preguntas") },
+    { n: "Complejidad<br>al empezar", f: i => i.calAntes?.complejidad, v: x => "complejidad " + F.n(x, 2) },
+    { n: "Código<br>sin tests", f: i => i.lineas ? 100 * i.lineasCodigo / i.lineas : null, v: x => F.n(x, 0) + " % del cambio es código, no tests" },
+    { n: "Bajada de<br>cobertura", f: i => i.calCambio ? -i.calCambio.cobertura : null, v: x => "cobertura " + fmtCambio(-x, 2, " puntos") },
+    { n: "Subida de<br>complejidad", f: i => i.calCambio?.complejidad, v: x => "complejidad " + fmtCambio(x, 3) },
+    { n: "Subida de<br>CRAP", f: i => i.calCambio?.crap, v: x => fmtCambio(x, 2, " puntos") + " de funciones con CRAP > 30" },
+    { n: "Subida del tamaño<br>de función", f: i => i.calCambio?.tamFuncion, v: x => fmtCambio(x, 2, " líneas") + " por función" },
+    { n: "Subida de<br>duplicación", f: i => i.calCambio?.duplicacion, v: x => fmtCambio(x, 2, " puntos") + " de líneas duplicadas" },
+  ];
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  // Al pinchar un issue de una tabla (o pulsar Intro o la barra espaciadora sobre él) se abre su radar con sus motivos
+  function filasConRadar(id, filas, todos) {
+    document.querySelectorAll(`#${id} tbody tr`).forEach((tr, k) => {
+      const { i, ms } = filas[k];
+      tr.tabIndex = 0; tr.title = "Ver el radar de sus métricas";
+      tr.onclick = () => abrirRadar(i, ms, todos);
+      tr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirRadar(i, ms, todos); } };
+    });
+  }
+
+  // ---------- Issues a revisar: puntuación de riesgo de cada issue ----------
+  // Métricas de riesgo (del RADAR, ya orientadas para que más alto sea peor). El coste, las horas y el plazo no: son de eficiencia.
+  // log: se pasa a sign(x)·log(1 + |x|) porque tiene una cola muy larga; «Código sin tests» es un % de 0 a 100 y se queda como está.
+  const RIESGO = [["Líneas", true], ["Vueltas", true], ["Preguntas", true], ["Complejidad<br>al empezar", true], ["Código<br>sin tests", false],
+    ["Bajada de<br>cobertura", true], ["Subida de<br>complejidad", true], ["Subida de<br>CRAP", true], ["Subida del tamaño", true], ["Subida de<br>duplicación", true]]
+    .map(([pre, log]) => ({ ...RADAR.find(m => m.n.startsWith(pre)), log }));
+  const R_REDUNDANTE = 0.8, Z_PICO = 3, MIN_HIST = 5, DESDE_MOTIVO = 1;
+  const slog = x => Math.sign(x) * Math.log1p(Math.abs(x));
+  const nomR = m => m.n.replace(/<br>/g, " ");
+  // Centro y escala robustos (mediana y MAD), para que un issue enorme no mueva la escala; si la MAD es 0, la desviación típica
+  const escalaDe = vs => { const med = S.median(vs), mad = 1.4826 * S.median(vs.map(v => Math.abs(v - med))); return { med, sc: mad > 0 ? mad : S.sd(vs) }; };
+  // Se calcula una vez con TODO el histórico del proyecto (lo normal del proyecto no depende del periodo elegido)
+  const RS = (() => {
+    const H = D0.issues.filter(i => i.lineas != null);
+    const ms = RIESGO.map(m => { const t = i => { const v = m.f(i); return nulo(v) ? null : (m.log ? slog(v) : v); }; return { ...m, t, vals: H.map(t) }; })
+      .filter(m => { const vs = m.vals.filter(v => v != null); return vs.length >= MIN_HIST && new Set(vs).size > 1; });
+    // Redundantes: de cada pareja con |r| > 0,8 se queda la que va antes en la lista
+    const usadas = [], fuera = [];
+    for (const m of ms) {
+      const choca = usadas.map(u => { const k = H.map((_, j) => j).filter(j => m.vals[j] != null && u.vals[j] != null);
+        return k.length >= MIN_HIST ? { u, r: S.pearson(k.map(j => u.vals[j]), k.map(j => m.vals[j])) } : null; }).find(c => c && Math.abs(c.r) > R_REDUNDANTE);
+      if (choca) fuera.push({ m, con: choca.u, r: choca.r }); else usadas.push(m);
+    }
+    for (const m of usadas) { const e = escalaDe(m.vals.filter(v => v != null)); m.med = e.med; m.sc = e.sc; }
+    const usables = usadas.filter(m => m.sc > 0);
+    // z de cada métrica de cada issue (cuántas sigmas se aleja de lo normal del proyecto, hacia lo peor) y su media
+    const zs = new Map(H.map((i, j) => [i, usables.map(m => m.vals[j] == null ? null : { m, x: m.f(i), z: (m.vals[j] - m.med) / m.sc }).filter(Boolean)]));
+    const bruta = new Map([...zs].filter(([, z]) => z.length >= 2).map(([i, z]) => [i, S.mean(z.map(c => c.z))]));
+    // La media se vuelve a pasar a sigmas, para que el corte del slider esté en sigmas de verdad
+    const eb = bruta.size >= MIN_HIST ? escalaDe([...bruta.values()]) : null;
+    const punt = new Map(eb && eb.sc > 0 ? [...bruta].map(([i, b]) => [i, (b - eb.med) / eb.sc]) : []);
+    return { H, usables, fuera, zs, punt };
+  })();
+  let riesgoI = [];   // los issues del periodo elegido (los pone pintar)
+  function pintarRiesgo() {
+    const corte = +document.getElementById("corteRiesgo").value;
+    document.getElementById("corteValor").textContent = F.n(corte, 1) + " σ";
+    const { usables, fuera, zs, punt } = RS;
+    const Ip = riesgoI.filter(i => punt.has(i)), It = riesgoI.filter(i => i.lineas != null);
+    if (!Ip.length) {
+      document.getElementById("k-riesgo").innerHTML = ""; document.getElementById("p-corte").textContent = ""; document.getElementById("n-riesgo").textContent = "";
+      vacio("g-riesgo", "Sin datos: hacen falta al menos 5 issues con tamaño y dos métricas de riesgo en el histórico del proyecto.");
+      document.getElementById("t-revisar").innerHTML = `<div class="vacio">No se puede puntuar el riesgo de los issues del periodo.</div>`;
+      return;
+    }
+    const pico = i => zs.get(i).some(c => c.z > Z_PICO);
+    const revisar = i => punt.get(i) >= corte || pico(i);
+    const semana = RS.H.filter(i => punt.has(i) && i.cerrado > FIN - 7 * 864e5);
+    const nP = Ip.filter(revisar).length, nS = semana.filter(revisar).length;
+    document.getElementById("k-riesgo").innerHTML = [
+      kpi("A revisar en el periodo", `${nP} de ${Ip.length}`),
+      kpi("A revisar en la última semana", `${nS} de ${semana.length}`),
+      kpi("Solo por un pico (> 3 σ)", Ip.filter(i => punt.get(i) < corte && pico(i)).length),
+      kpi("Métricas de riesgo usadas", `${usables.length} de ${RIESGO.length}`),
+    ].join("");
+    document.getElementById("p-corte").textContent = `Mueve el corte hasta que los issues a revisar sean los que tu equipo puede mirar: con ${F.n(corte, 1)} σ salen ${nP} de los ${Ip.length} issues del periodo y ${nS} de los ${semana.length} de la última semana. En rojo, las barras que quedan por encima del corte.`;
+    const sinUsar = RIESGO.filter(m => !usables.some(u => u.n === m.n) && !fuera.some(f => f.m.n === m.n)).map(nomR);
+    document.getElementById("n-riesgo").textContent = [
+      fuera.length ? "Fuera por redundantes: " + fuera.map(f => `${nomR(f.m)} (r = ${F.n(f.r, 2)} con ${nomR(f.con)})`).join("; ") + "." : "",
+      sinUsar.length ? "Sin datos suficientes: " + sinUsar.join(", ") + "." : "",
+    ].filter(Boolean).join(" ");
+    histo("g-riesgo", Ip.map(i => punt.get(i)), "puntuación de riesgo (σ sobre lo normal del proyecto)", v => F.n(v, 1) + " σ", { color: c => c >= corte ? "#d0312d" : "#6f8db5" });
+    // Tabla: cada issue con las métricas que más empujan (las de más de 1 σ hacia lo peor)
+    const fz = z => (z >= 0 ? "+" : "−") + F.n(Math.abs(z), 1) + " σ";
+    const filas = Ip.filter(revisar).sort((a, b) => punt.get(b) - punt.get(a)).map(i => {
+      const cs = zs.get(i).filter(c => c.z >= DESDE_MOTIVO).sort((a, b) => b.z - a.z);
+      const ms = cs.map(c => ({ z: c.z, txt: `${nomR(c.m)}: ${c.m.v(c.x)} (${fz(c.z)}${c.z > Z_PICO ? ", pico" : ""})` }));
+      if (punt.get(i) < corte) ms.unshift({ z: Infinity, txt: `Puntuación por debajo del corte (${fz(punt.get(i))}), pero con una métrica a más de 3 σ` });
+      return { i, ms };
+    });
+    document.getElementById("t-revisar").innerHTML = filas.length
+      ? `<table><thead><tr><th>Issue</th><th>Título</th><th>Talla</th><th>Riesgo</th><th>Por qué</th></tr></thead><tbody>${filas.map(({ i, ms }) =>
+          `<tr><td class="num">#${i.issue}</td><td>${esc(i.titulo)}</td><td>${i.talla ?? "—"}</td><td class="num">${fz(punt.get(i))}</td><td><ul>${ms.map(m => `<li>${esc(m.txt)}</li>`).join("")}</ul></td></tr>`).join("")}</tbody></table>`
+      : `<div class="vacio">Ningún issue del periodo pasa del corte de ${F.n(corte, 1)} σ.</div>`;
+    filasConRadar("t-revisar", filas, It);
+  }
+  document.getElementById("corteRiesgo").oninput = pintarRiesgo;
+
+  const vista = { pestPorModelo: "total", pestFases: "total", pestPlazo: "plazo", pestLineas: "total", pestReparto: "total", pestTiempo: "issue", pestFasesT: "issue", pestPreguntas: "total" }; // pestaña elegida en cada gráfica con pestañas
+  function pintar() {
+    const dias = +document.getElementById("periodo").value, g = document.getElementById("grano").value;
+    const ini = dias ? FIN - dias * 864e5 : -Infinity;
+    const dentro = (a, b) => D0.issues.filter(i => i.cerrado >= a && i.cerrado < b).sort((x, y) => x.cerrado - y.cerrado);
+    const I = dentro(ini, Infinity);
+    const ses = I.flatMap(i => i.sesiones);
+    document.getElementById("rango").textContent = I.length ? `${I[0].t.toLocaleDateString("es-ES")} – ${I.at(-1).t.toLocaleDateString("es-ES")} · ${I.length} issues` : "";
+    const xaxis = { gridcolor: GRID, tickformat: fmtX[g], linecolor: "#c2c2c2" };
+    const sumC = is => S.sum(is.map(i => i.coste));
+    // Media de las barras de una gráfica por periodo (con la agrupación elegida): solo cuentan los periodos con datos, como en la gráfica
+    const mediaPer = (items, tiempo, f) => S.mean(agrupar(items, g, tiempo, f).y.filter(v => !nulo(v)));
+    const porG = `por ${NOMG[g]}`;
+
+    // ================= 1 · DINERO =================
+    document.getElementById("k-dinero").innerHTML = [
+      kpi(`Gasto medio ${porG}`, F.usd(mediaPer(ses, s => s.inicio_ms, ss => S.sum(ss.map(s => s.coste))))),
+      kpi("Coste medio de un issue", F.usd(S.mean(I.map(i => i.coste)))),
+    ].join("");
+    const mods = MODELOS_ORDEN.filter(m => ses.some(s => s.modelo === m && s.coste > 0));
+    // Gasto por modelo: total de cada periodo, o coste medio de un issue del periodo partido por modelo
+    // (si el total sube, ¿es porque se hacen más issues o porque cada uno cuesta más?)
+    // Sin desglosar, un solo color (azul pizarra, que no es de ningún modelo), más oscuro cuanto mayor es el valor
+    const mezcla = (a, b, t) => "#" + [0, 2, 4].map(i => Math.round(parseInt(a.substr(i + 1, 2), 16) * (1 - t) + parseInt(b.substr(i + 1, 2), 16) * t).toString(16).padStart(2, "0")).join("");
+    const escala = ys => { const mx = Math.max(...ys); return ys.map(v => mezcla("#d3dceb", "#34557f", mx ? v / mx : 0)); };
+    const porIssue = vista.pestPorModelo === "issue", desgM = document.getElementById("desgPorModelo").checked;
+    // Serie del gasto de las sesiones que cumplen el filtro: total del periodo o medio por issue cerrado en el periodo
+    const serieGasto = filtro => porIssue ? agrupar(I, g, i => i.cerrado, is => S.sum(is.flatMap(i => i.sesiones).filter(filtro).map(s => s.coste)) / is.length)
+                                          : agrupar(ses.filter(filtro), g, s => s.inicio_ms, ss => S.sum(ss.map(s => s.coste)));
+    const sufijo = porIssue ? " por issue" : "";
+    // Margen inferior fijo con el hueco de la leyenda siempre reservado, para que la gráfica no cambie de tamaño al desglosar
+    const LEYENDA_ABAJO = { orientation: "h", yref: "container", y: 0, yanchor: "bottom", x: 0.5, xanchor: "center" };
+    // Valor total encima de cada barra (o de cada pila): una traza de solo texto, que no sale en la leyenda ni en el hover
+    const totalesEncima = (x, y, textos) => ({ type: "scatter", mode: "text", x, y, text: textos, textposition: "top center", cliponaxis: false, showlegend: false, hoverinfo: "skip", textfont: { size: 11, color: "#333" } });
+    const tot = serieGasto(() => true);
+    const trazas = desgM
+      ? mods.map(m => { const a = serieGasto(s => s.modelo === m); return barras(a.x, a.y, COLOR_MODELO[m], m, `${m}<br>%{x|${fmtX[g]}}: %{y:.2f} $${sufijo}<extra></extra>`); })
+      : [(a => barras(a.x, a.y, escala(a.y), "gasto", `%{x|${fmtX[g]}}: %{y:.2f} $${sufijo}<extra></extra>`))(tot)];
+    trazas.push(totalesEncima(tot.x, tot.y, tot.y.map(v => F.usd(v))));
+    document.getElementById("t-porModelo").textContent = (porIssue ? "Coste medio de un issue por periodo" : "Gasto en IA por periodo") + (desgM ? " y modelo" : "");
+    document.getElementById("p-porModelo").textContent = porIssue
+      ? `Lo que costó de media un issue cerrado en el periodo${desgM ? ", partido por modelo" : ""}. Si el gasto total sube pero esto no, es que se hacen más issues, no que salgan más caros.`
+      : desgM ? "Cada color es un modelo: se ve qué modelo se come el dinero y cómo cambia." : "Cuánto se gasta en IA en cada periodo.";
+    Plotly.react("g-porModelo", trazas, LAY({ barmode: "stack", showlegend: desgM, margin: { l: 54, r: 14, t: 24, b: 66, autoexpand: false }, legend: LEYENDA_ABAJO, xaxis, yaxis: { title: porIssue ? "$ por issue" : "$", gridcolor: GRID, rangemode: "tozero" } }), CFG);
+    // Barras verticales en un orden fijo (para que no se recoloquen al cambiar los datos), con el importe encima
+    const barrasH = (id, obj, colores, orden, ytit = "$", suf = "") => { const ks = orden.filter(k => obj[k] > 0);
+      Plotly.react(id, [{ type: "bar", x: ks, y: ks.map(k => obj[k]), marker: { color: ks.map(k => colores[k]), line: { color: "#fff", width: 1.5 } }, hovertemplate: `%{x}: %{y:.2f} $${suf}<extra></extra>` },
+        totalesEncima(ks, ks.map(k => obj[k]), ks.map(k => F.usd(obj[k])))],
+        LAY({ showlegend: false, margin: { l: 54, r: 14, t: 34, b: 76, autoexpand: false }, xaxis: { gridcolor: "rgba(0,0,0,0)", linecolor: "#c2c2c2", tickangle: 0, tickfont: { size: 11 }, tickvals: ks, ticktext: ks.map(k => k.includes(" ") ? k.replace(" ", "<br>") : k.length > 10 ? k.slice(0, 8) + "-<br>" + k.slice(8) : k) }, yaxis: { title: ytit, gridcolor: GRID, rangemode: "tozero" } }), CFG); };
+    // Total: gasto de cada fase en el periodo. Por issue: lo que cuesta de media cada fase en un issue.
+    // Encima solo el importe, sin %: el % sería el mismo en las dos pestañas (todas las fases se dividen entre los mismos issues)
+    const porIssueF = vista.pestFases === "issue", divF = porIssueF ? I.length : 1;
+    const fases = {}; for (const s of ses) fases[s.fase] = (fases[s.fase] || 0) + s.coste / divF;
+    const maxF = Math.max(...Object.values(fases));
+    // Total: un solo color, más oscuro cuanto más gasta. Por modelo: cada fase partida en el modelo que la hace (la fábrica elige el modelo de cada fase)
+    const porModeloF = document.getElementById("desgFases").checked;
+    document.getElementById("t-fases").textContent = (porIssueF ? "Coste medio de un issue por fase" : "Reparto del gasto por fase") + (porModeloF ? " y modelo" : "");
+    document.getElementById("p-fases").textContent = (porIssueF ? "Lo que cuesta de media cada fase en un issue. " : "¿Qué parte del trabajo es la más cara? ") + (porModeloF
+      ? "Cada fase usa el modelo que se le configura: si una fase cara la hace un modelo caro, ahí se puede probar uno más barato." : "");
+    // Las fases, siempre en el orden del flujo de trabajo (las que no están en T.FASES, al final)
+    const ordenF = [...T.FASES, ...Object.keys(fases).filter(k => !T.FASES.includes(k))];
+    if (!porModeloF) barrasH("g-fases", fases, Object.fromEntries(Object.entries(fases).map(([k, v]) => [k, mezcla("#d3dceb", "#34557f", v / maxF)])), ordenF, porIssueF ? "$ por issue" : "$", porIssueF ? " por issue" : "");
+    else {
+      const fs = ordenF.filter(k => fases[k] > 0);
+      Plotly.react("g-fases", [...mods.map(m => barras(fs, fs.map(f => S.sum(ses.filter(s => s.fase === f && s.modelo === m).map(s => s.coste)) / divF), COLOR_MODELO[m], m, `${m} en %{x}: %{y:.2f} $${porIssueF ? " por issue" : ""}<extra></extra>`)),
+        totalesEncima(fs, fs.map(f => fases[f]), fs.map(f => F.usd(fases[f])))],
+        LAY({ barmode: "stack", margin: { l: 54, r: 14, t: 34, b: 76, autoexpand: false }, legend: LEYENDA_ABAJO, xaxis: { gridcolor: "rgba(0,0,0,0)", linecolor: "#c2c2c2", tickangle: 0, tickfont: { size: 11 }, tickvals: fs, ticktext: fs.map(k => k.includes(" ") ? k.replace(" ", "<br>") : k.length > 10 ? k.slice(0, 8) + "-<br>" + k.slice(8) : k) }, yaxis: { title: porIssueF ? "$ por issue" : "$", gridcolor: GRID, rangemode: "tozero" } }), CFG);
+    }
+    histo("g-histIssue", I.map(i => i.coste), "coste del issue ($)", F.usd);
+
+    // ================= 2 · VELOCIDAD =================
+    const plazoH = is => S.mean(is.map(i => i.plazoMin / 60)), maqH = is => S.mean(is.map(i => i.minAgente / 60)), espH = is => S.mean(is.map(i => i.esperaMin / 60));
+    // Dudas: los issues que preguntaron (tienen sesión «Humano») y cuánto se tardó en contestarles (solo esos issues)
+    const conDudas = is => is.filter(i => i.humano), pctDudas = is => is.length ? conDudas(is).length / is.length : null;
+    const respH = is => { const q = conDudas(is); return q.length ? S.mean(q.map(i => i.esperaMin / 60)) : null; };
+    const Ip = I.filter(i => i.preguntas != null);
+    document.getElementById("k-velocidad").innerHTML = [
+      kpi(`Issues cerrados ${porG}`, kn(mediaPer(I, i => i.cerrado, is => is.length))),
+      kpi("Plazo medio de un issue", kn(plazoH(I), 1, " h")),
+      kpi("Horas de máquina medias de un issue", kn(maqH(I), 1, " h")),
+      kpi("Issues que preguntan a una persona", nulo(pctDudas(I)) ? "—" : F.pct(pctDudas(I))),
+      kpi("Preguntas medias de un issue", Ip.length ? kn(S.mean(Ip.map(i => i.preguntas))) : "—"),
+      kpi("Tiempo medio en contestar una duda", kn(respH(I), 1, " h")),
+    ].join("");
+    const ce = agrupar(I, g, i => i.cerrado, is => is.length);
+    Plotly.react("g-cerrados", [barras(ce.x, ce.y, escala(ce.y), "issues", `%{x|${fmtX[g]}}: %{y} issues<extra></extra>`), totalesEncima(ce.x, ce.y, ce.y.map(v => F.n(v)))],
+      LAY({ showlegend: false, margin: { l: 54, r: 14, t: 24, b: 36 }, xaxis, yaxis: { title: "issues", gridcolor: GRID, rangemode: "tozero" } }), CFG);
+    // Las gráficas de tiempo son las mismas que las de dinero, con las horas de máquina en vez de los $ y el mismo desglose por modelo.
+    // (La espera a una persona está en «Dudas a una persona»; el plazo de reloj, en el KPI y en el histograma)
+    const maq = I.flatMap(i => i.maq);
+    const quien = [...MODELOS_ORDEN, ...new Set(maq.map(t => t.quien).filter(q => !MODELOS_ORDEN.includes(q) && !EXTRA_Q.includes(q))), ...EXTRA_Q].filter(q => maq.some(t => t.quien === q && t.h > 0));
+    const fmtH = v => F.n(v, v >= 100 ? 0 : 1) + " h", txtH = v => v < 1 ? fmin(60 * v) : fmtH(v);
+    const unidad = max => max < 1 ? [60, "minutos", "min", 0] : [1, "horas", "h", 1]; // eje en minutos si todo es menos de una hora
+    const barraQ = (x, y, q, hover) => barras(x, y, COL_Q[q] || COLOR_MODELO["sin modelo"], NOM_Q[q] || q, hover);
+    // Por periodo: horas de máquina de los issues cerrados en el periodo, o las de un issue de media
+    const porIssueT = vista.pestTiempo === "issue", desgT = document.getElementById("desgTiempo").checked, sufT = porIssueT ? " por issue" : "";
+    const serieT = filtro => agrupar(I, g, i => i.cerrado, is => S.sum(is.flatMap(i => i.maq).filter(filtro).map(t => t.h)) / (porIssueT ? is.length : 1));
+    const totT = serieT(() => true), [kT, ejeT, uT, decT] = unidad(Math.max(...totT.y));
+    const trazasT = desgT
+      ? quien.map(q => { const a = serieT(t => t.quien === q); return barraQ(a.x, a.y.map(v => v * kT), q, `${NOM_Q[q] || q}<br>%{x|${fmtX[g]}}: %{y:.${decT}f} ${uT}${sufT}<extra></extra>`); })
+      : [barras(totT.x, totT.y.map(v => v * kT), escala(totT.y), "máquina", `%{x|${fmtX[g]}}: %{y:.${decT}f} ${uT}${sufT}<extra></extra>`)];
+    trazasT.push(totalesEncima(totT.x, totT.y.map(v => v * kT), totT.y.map(txtH)));
+    document.getElementById("t-tiempo").textContent = (porIssueT ? "Horas de máquina de un issue por periodo" : "Horas de máquina por periodo") + (desgT ? " y modelo" : "");
+    document.getElementById("p-tiempo").textContent = porIssueT
+      ? `Lo que trabajaron de media las máquinas en un issue cerrado en el periodo${desgT ? ", partido por modelo" : ""}. Si las horas totales suben pero esto no, es que se hacen más issues, no que cada uno lleve más trabajo.`
+      : desgT ? "Cada color es un modelo: se ve qué modelo se come el tiempo de máquina y cómo cambia." : "Cuántas horas trabajan las máquinas en cada periodo.";
+    Plotly.react("g-tiempo", trazasT, LAY({ barmode: "stack", showlegend: desgT, margin: { l: 54, r: 14, t: 24, b: 66, autoexpand: false }, legend: { ...LEYENDA_ABAJO, traceorder: "normal" }, xaxis, yaxis: { title: ejeT + sufT, gridcolor: GRID, rangemode: "tozero" } }), CFG);
+    // Por fase: solo las fases de trabajo. «Humano» y «Respondido» son el ciclo de las dudas y van aparte, en «Dudas a una persona»
+    const FASES_DUDAS = ["Humano", "Respondido"];
+    const porIssueFT = vista.pestFasesT === "issue", desgFT = document.getElementById("desgFasesT").checked, divFT = porIssueFT ? I.length : 1, sufFT = porIssueFT ? " por issue" : "";
+    const maqF = maq.filter(t => !FASES_DUDAS.includes(t.fase));
+    const fasesT = {}; for (const t of maqF) fasesT[t.fase] = (fasesT[t.fase] || 0) + t.h / divFT;
+    const fsT = [...T.FASES, ...Object.keys(fasesT).filter(k => !T.FASES.includes(k))].filter(k => fasesT[k] > 0), maxFT = Math.max(...Object.values(fasesT));
+    const [kF, ejeF, uF, decF] = unidad(maxFT);
+    document.getElementById("t-fasesT").textContent = (porIssueFT ? "Horas de máquina de un issue por fase" : "Horas de máquina por fase") + (desgFT ? " y modelo" : "");
+    document.getElementById("p-fasesT").textContent = (porIssueFT ? "Lo que trabaja de media la máquina en cada fase de un issue. " : "¿En qué parte del trabajo se va el tiempo de máquina? ")
+      + (desgFT ? "Cada fase usa el modelo que se le configura: si una fase lenta la hace un modelo lento, ahí se puede probar otro. " : "")
+      + "Las dudas a una persona (fases «Humano» y «Respondido») están aparte.";
+    Plotly.react("g-fasesT", [
+      ...(desgFT ? quien.map(q => barraQ(fsT, fsT.map(f => kF * S.sum(maqF.filter(t => t.fase === f && t.quien === q).map(t => t.h)) / divFT), q, `${NOM_Q[q] || q} en %{x}: %{y:.${decF}f} ${uF}${sufFT}<extra></extra>`))
+                 : [barras(fsT, fsT.map(f => fasesT[f] * kF), fsT.map(f => mezcla("#d3dceb", "#34557f", fasesT[f] / maxFT)), "máquina", `%{x}: %{y:.${decF}f} ${uF}${sufFT}<extra></extra>`)]),
+      totalesEncima(fsT, fsT.map(f => fasesT[f] * kF), fsT.map(f => txtH(fasesT[f])))],
+      LAY({ barmode: "stack", showlegend: desgFT, margin: { l: 54, r: 14, t: 34, b: 116, autoexpand: false }, legend: { ...LEYENDA_ABAJO, traceorder: "normal" }, xaxis: { gridcolor: "rgba(0,0,0,0)", linecolor: "#c2c2c2", tickangle: 0, tickfont: { size: 11 }, tickvals: fsT, ticktext: fsT.map(k => k.includes(" ") ? k.replace(" ", "<br>") : k.length > 10 ? k.slice(0, 8) + "-<br>" + k.slice(8) : k) }, yaxis: { title: ejeF + sufFT, gridcolor: GRID, rangemode: "tozero" } }), CFG);
+    // Histograma del plazo (tiempo de reloj) o de las horas que trabaja la máquina (pestañas)
+    const enMaq = vista.pestPlazo === "maquina";
+    document.getElementById("t-histPlazo").textContent = enMaq ? "¿Cuánto trabaja la máquina en un issue?" : "¿Cuánto tarda un issue?";
+    document.getElementById("p-histPlazo").textContent = enMaq
+      ? "Histograma de las horas que los agentes trabajan en cada issue. Compáralo con el plazo: la máquina trabaja solo una parte."
+      : "Histograma del plazo (tiempo de reloj, de principio a fin) en horas.";
+    // Dudas a una persona: cuántos issues preguntan (se arregla escribiendo mejor los issues) o cuánto se tarda en contestar
+    // (se arregla contestando antes). Ninguna de las dos se arregla con un modelo mejor. Dos gráficas, porque sus ejes Y son distintos.
+    const dudas = (id, f, hover, txt, yaxis) => { const du = agrupar(I, g, i => i.cerrado, f), y = du.y.map(v => v == null || isNaN(v) ? null : v);
+      Plotly.react(id, [barras(du.x, y, escala(y.map(v => v || 0)), "", hover), totalesEncima(du.x, y, y.map(v => v == null ? "" : txt(v)))],
+        LAY({ showlegend: false, margin: { l: 54, r: 14, t: 24, b: 36 }, xaxis, yaxis }), CFG); };
+    dudas("g-dudas", is => 100 * pctDudas(is), `%{x|${fmtX[g]}}: %{y:.0f} % de los issues preguntaron<extra></extra>`, v => F.n(v, 0) + " %", { title: "% de issues", gridcolor: GRID, range: [0, 105] });
+    dudas("g-respuesta", respH, `%{x|${fmtX[g]}}: %{y:.1f} h en contestar<extra></extra>`, fmtH, { title: "horas en contestar", gridcolor: GRID, rangemode: "tozero" });
+    // Preguntas a una persona: cuántas se hacen por periodo (total o de media por issue) y cuántos issues hacen 1, 2, 3... preguntas
+    if (!Ip.length) ["g-preguntas", "g-histPreg"].forEach(id => vacio(id, "Sin datos: la fábrica todavía no guarda cuántas preguntas hace cada issue."));
+    else {
+      const porIssueP = vista.pestPreguntas === "issue";
+      const pr = agrupar(Ip, g, i => i.cerrado, is => S.sum(is.map(i => i.preguntas)) / (porIssueP ? is.length : 1));
+      document.getElementById("t-preguntas").textContent = porIssueP ? "Preguntas de un issue por periodo" : "Preguntas a una persona por periodo";
+      document.getElementById("p-preguntas").textContent = porIssueP
+        ? "Las preguntas que hizo de media un issue cerrado en el periodo (contando los que no preguntaron). Si las preguntas totales suben pero esto no, es que se hacen más issues, no que lleguen peor explicados."
+        : "Cuántas preguntas tuvo que contestar una persona en cada periodo: es trabajo de alguien y tiempo que el issue está parado.";
+      Plotly.react("g-preguntas", [barras(pr.x, pr.y, escala(pr.y), "preguntas", `%{x|${fmtX[g]}}: %{y:.${porIssueP ? 1 : 0}f} preguntas${porIssueP ? " por issue" : ""}<extra></extra>`),
+        totalesEncima(pr.x, pr.y, pr.y.map(v => F.n(v, porIssueP ? 1 : 0)))],
+        LAY({ showlegend: false, margin: { l: 54, r: 14, t: 24, b: 36 }, xaxis, yaxis: { title: porIssueP ? "preguntas por issue" : "preguntas", gridcolor: GRID, rangemode: "tozero" } }), CFG);
+      // Histograma: solo los issues que preguntaron (los que no, ya están en «¿Cuántos issues preguntan?»), una barra por cada número de preguntas
+      const conP = Ip.filter(i => i.preguntas > 0), maxP = Math.max(1, ...conP.map(i => i.preguntas));
+      const nx = Array.from({ length: maxP }, (_, k) => k + 1), ny = nx.map(n => conP.filter(i => i.preguntas === n).length);
+      document.getElementById("p-histPreg").textContent = `Cuántos issues hicieron 1 pregunta, cuántos 2, etc. Solo los ${conP.length} issues que preguntaron (${Ip.length - conP.length} no preguntaron nada).`;
+      Plotly.react("g-histPreg", [{ type: "bar", x: nx, y: ny, marker: { color: "#6f8db5", line: { color: "#fff", width: 1.5 } }, hovertemplate: "%{x} preguntas: %{y} issues<extra></extra>" }, totalesEncima(nx, ny, ny.map(v => v || ""))],
+        LAY({ showlegend: false, bargap: 0, margin: { l: 54, r: 14, t: 24, b: 40 }, xaxis: { title: "preguntas del issue", gridcolor: "rgba(0,0,0,0)", linecolor: "#c2c2c2", dtick: 1 }, yaxis: { title: "issues", gridcolor: GRID, rangemode: "tozero", dtick: Math.max(1, Math.ceil(Math.max(...ny) / 5)) } }), CFG);
+    }
+    histo("g-histPlazo", I.map(i => (enMaq ? i.minAgente : i.plazoMin) / 60), enMaq ? "horas de máquina del issue" : "plazo del issue (horas)", enMaq ? (v => fmin(v * 60)) : (v => F.n(v, 1) + " h"));
+
+    // ================= 3 · TAMAÑO =================
+    const It = I.filter(i => i.lineas != null);
+    const ids3 = ["g-lineas", "g-tallas", "g-reparto", "d-pairplot"];
+    if (!It.length) {
+      document.getElementById("k-tamano").innerHTML = document.getElementById("k-eficiencia").innerHTML = "";
+      ids3.forEach(id => vacio(id, "Sin datos de tamaño: la fábrica todavía no guarda las líneas cambiadas de cada issue."));
+      document.getElementById("g-eficiencia").innerHTML = "";
+      document.getElementById("t-ineficientes").innerHTML = `<div class="vacio">Sin datos de tamaño: no se puede saber qué issues se salen de lo normal.</div>`;
+    } else {
+      const lin = is => S.sum(is.map(i => i.lineas)), tests = is => S.sum(is.map(i => i.lineas - i.lineasCodigo));
+      document.getElementById("k-tamano").innerHTML = [
+        kpi(`Líneas cambiadas ${porG}`, kn(mediaPer(It, i => i.cerrado, lin), 0)),
+        kpi("Tamaño medio de un issue", F.n(lin(It) / It.length) + " líneas"),
+        kpi("Parte que son tests", F.pct(tests(It) / lin(It))),
+      ].join("");
+      // Las gráficas de tamaño son las mismas que las de dinero: «líneas» en vez de «$» y «tipo de cambio» en vez de «modelo».
+      // Colores de git (añadidas verde, modificadas ámbar, eliminadas rojo), apagados para no confundirlos con mejor / peor
+      const PARTES = [["añadidas", "anadidas", "#7fb38a"], ["modificadas", "modificadas", "#e3b766"], ["eliminadas", "eliminadas", "#c9746d"]];
+      const lineasDe = (i, k, donde = ["codigo", "tests"]) => S.sum(donde.map(d => i.tam[d][k]));
+      const fmtL = v => F.n(v, 0);
+      // Líneas por periodo: total del periodo o tamaño medio de un issue cerrado en el periodo
+      const porIssueL = vista.pestLineas === "issue", desgL = document.getElementById("desgLineas").checked, sufL = porIssueL ? " por issue" : "";
+      const serieL = f => agrupar(It, g, i => i.cerrado, is => S.sum(is.map(f)) / (porIssueL ? is.length : 1));
+      const totL = serieL(i => i.lineas);
+      const trazasL = desgL
+        ? PARTES.map(([n, k, c]) => { const a = serieL(i => lineasDe(i, k)); return barras(a.x, a.y, c, n, `${n}<br>%{x|${fmtX[g]}}: %{y:.0f} líneas${sufL}<extra></extra>`); })
+        : [barras(totL.x, totL.y, escala(totL.y), "líneas", `%{x|${fmtX[g]}}: %{y:.0f} líneas${sufL}<extra></extra>`)];
+      trazasL.push(totalesEncima(totL.x, totL.y, totL.y.map(fmtL)));
+      document.getElementById("t-lineas").textContent = (porIssueL ? "Tamaño medio de un issue por periodo" : "Líneas cambiadas por periodo") + (desgL ? " y tipo de cambio" : "");
+      document.getElementById("p-lineas").textContent = porIssueL
+        ? `Las líneas que cambió de media un issue cerrado en el periodo${desgL ? ", partidas en añadidas, modificadas y eliminadas" : ""}. Si las líneas totales suben pero esto no, es que se hacen más issues, no que sean más grandes.`
+        : desgL ? "Cada color es un tipo de cambio: si casi todo son líneas añadidas, el producto crece; si hay muchas modificadas o eliminadas, se está rehaciendo lo que ya había." : "Cuántas líneas del producto (código y tests) se cambian en cada periodo.";
+      Plotly.react("g-lineas", trazasL, LAY({ barmode: "stack", showlegend: desgL, margin: { l: 54, r: 14, t: 24, b: 66, autoexpand: false }, legend: { ...LEYENDA_ABAJO, traceorder: "normal" }, xaxis, yaxis: { title: porIssueL ? "líneas por issue" : "líneas", gridcolor: GRID, rangemode: "tozero" } }), CFG);
+
+      // Histograma del tamaño: los mismos grupos que las tallas, pero en el eje X el rango de líneas de cada uno
+      const cuenta = Object.fromEntries(T.TALLAS.map(t => [t.n, It.filter(i => i.talla === t.n).length]));
+      const maxT = Math.max(...Object.values(cuenta));
+      const rangoT = T.TALLAS.map((t, k) => k === 0 ? `< ${F.n(t.hasta)}` : t.hasta === Infinity ? `≥ ${F.n(T.TALLAS[k - 1].hasta)}` : `${F.n(T.TALLAS[k - 1].hasta)} – ${F.n(t.hasta - 1)}`);
+      Plotly.react("g-tallas", [{ type: "bar", x: rangoT, y: T.TALLAS.map(t => cuenta[t.n]), marker: { color: "#6f8db5", line: { color: "#fff", width: 1.5 } },
+        hovertemplate: "%{x} líneas: %{y} issues<extra></extra>" }, totalesEncima(rangoT, T.TALLAS.map(t => cuenta[t.n]), T.TALLAS.map(t => cuenta[t.n]))],
+        LAY({ showlegend: false, bargap: 0, margin: { l: 54, r: 14, t: 24, b: 40 }, xaxis: { title: "líneas cambiadas del issue", gridcolor: "rgba(0,0,0,0)", linecolor: "#c2c2c2", tickangle: 0 }, yaxis: { title: "issues", gridcolor: GRID, rangemode: "tozero", dtick: Math.max(1, Math.ceil(maxT / 5)) } }), CFG);
+
+      // Reparto entre código y tests: como el reparto por fase de dinero (total o medio por issue), desglosado por tipo de cambio
+      const porIssueR = vista.pestReparto === "issue", desgR = document.getElementById("desgReparto").checked, divR = porIssueR ? It.length : 1, sufR = porIssueR ? " por issue" : "";
+      const DONDE = [["código", "codigo"], ["tests", "tests"]], dx = DONDE.map(([n]) => n);
+      const rep = Object.fromEntries(DONDE.map(([n, d]) => [n, S.sum(It.flatMap(i => PARTES.map(([, k]) => lineasDe(i, k, [d])))) / divR]));
+      const maxR = Math.max(...Object.values(rep));
+      document.getElementById("t-reparto").textContent = (porIssueR ? "Tamaño medio de un issue: código y tests" : "Reparto entre código y tests") + (desgR ? " por tipo de cambio" : "");
+      document.getElementById("p-reparto").textContent = (porIssueR ? "Las líneas de código y de tests que cambia de media un issue. " : "¿Cuánto del trabajo es producto y cuánto son tests? ") + (desgR
+        ? "Un test que se modifica mucho puede ser frágil; uno que solo se añade, que el producto crece con sus pruebas." : "");
+      const pctR = n => F.pct(rep[n] / S.sum(Object.values(rep)));
+      Plotly.react("g-reparto", [
+        ...(desgR ? PARTES.map(([n, k, c]) => barras(dx, DONDE.map(([, d]) => S.sum(It.map(i => lineasDe(i, k, [d]))) / divR), c, n, `${n} en %{x}: %{y:.0f} líneas${sufR}<extra></extra>`))
+                  : [barras(dx, dx.map(n => rep[n]), dx.map(n => mezcla("#d3dceb", "#34557f", rep[n] / maxR)), "líneas", `%{x}: %{y:.0f} líneas${sufR}<extra></extra>`)]),
+        totalesEncima(dx, dx.map(n => rep[n]), dx.map(n => `${fmtL(rep[n])} (${pctR(n)})`))],
+        LAY({ barmode: "stack", showlegend: desgR, margin: { l: 54, r: 14, t: 34, b: 76, autoexpand: false }, legend: { ...LEYENDA_ABAJO, traceorder: "normal" }, xaxis: { gridcolor: "rgba(0,0,0,0)", linecolor: "#c2c2c2" }, yaxis: { title: porIssueR ? "líneas por issue" : "líneas", gridcolor: GRID, rangemode: "tozero" } }), CFG);
+
+      // ================= 4 · EFICIENCIA =================
+      const c100 = is => 100 * sumC(is) / lin(is), h100 = is => 100 * horas(is.flatMap(i => i.sesiones)) / lin(is);
+      document.getElementById("k-eficiencia").innerHTML = [
+        kpi("Coste por cada 100 líneas", F.usd(c100(It))),
+        kpi("Máquina por cada 100 líneas", fmin(60 * h100(It))),
+        kpi("Plazo por cada 100 líneas", F.n(100 * S.sum(It.map(i => i.plazoMin / 60)) / lin(It), 1) + " h"),
+      ].join("");
+      // Todas las métricas del radar contra todas: r de Pearson de cada pareja (solo con los issues que tienen las dos).
+      // Las parejas con |r| > UMBRAL_R tienen su gráfica de dispersión, de la más fuerte a la más débil.
+      const UMBRAL_R = 0.3, MIN_N = 5;
+      const nomM = m => m.n.replace(/<br>/g, " ");
+      const Ms = RADAR.map(m => ({ ...m, vals: It.map(i => { const v = m.f(i); return nulo(v) ? null : v; }) }))
+        .filter(m => m.vals.filter(v => v != null).length >= MIN_N && new Set(m.vals.filter(v => v != null)).size > 1);
+      const parejas = [];
+      for (let a = 0; a < Ms.length; a++) for (let b = a + 1; b < Ms.length; b++) {
+        const k = It.map((_, j) => j).filter(j => Ms[a].vals[j] != null && Ms[b].vals[j] != null);
+        if (k.length < MIN_N) continue;
+        const xs = k.map(j => Ms[a].vals[j]), ys = k.map(j => Ms[b].vals[j]);
+        if (new Set(xs).size < 2 || new Set(ys).size < 2) continue;
+        parejas.push({ a, b, r: S.pearson(xs, ys), n: k.length });
+      }
+      const rDe = new Map(parejas.map(p => [`${p.a},${p.b}`, p]));
+      const fuertes = parejas.filter(p => Math.abs(p.r) > UMBRAL_R).sort((p, q) => Math.abs(q.r) - Math.abs(p.r));
+      const fr = r => (r < 0 ? "−" : "") + F.n(Math.abs(r), 2);
+      document.getElementById("k-eficiencia").innerHTML += kpi("Parejas con correlación > 30 %", `${fuertes.length} de ${parejas.length}`);
+
+      // Pairplot: celdas a mano (dominio de cada eje) para poder pintar la r encima de la diagonal y el nombre en ella
+      {
+        const n = Ms.length, gap = 0.006, celda = 1 / n;
+        const dom = k => [k * celda + gap, (k + 1) * celda - gap];
+        const domY = k => [1 - (k + 1) * celda + gap, 1 - k * celda - gap];
+        const lay = LAY({ showlegend: false, margin: { l: 10, r: 10, t: 10, b: 10 }, dragmode: false, hovermode: "closest" });
+        delete lay.xaxis; delete lay.yaxis;
+        const ann = [], shapes = [];
+        Ms.forEach((m, k) => {
+          // el título del eje solo sirve para el hover: invisible (el nombre ya está en la diagonal)
+          const ax = { domain: dom(k), title: { text: nomM(m), font: { size: 1, color: "rgba(0,0,0,0)" } }, showticklabels: false, ticks: "", gridcolor: "rgba(0,0,0,0)", zeroline: false, linecolor: GRID, mirror: true, showline: true };
+          lay[`xaxis${k ? k + 1 : ""}`] = { ...ax };
+          lay[`yaxis${k ? k + 1 : ""}`] = { ...ax, domain: domY(k), rangemode: "normal" };
+          // Nombre de la métrica en la diagonal
+          ann.push({ xref: "paper", yref: "paper", x: (k + 0.5) * celda, y: 1 - (k + 0.5) * celda, text: `<b>${m.n}</b>`, xanchor: "center", yanchor: "middle", showarrow: false, font: { size: 10, color: "#45556C" } });
+          shapes.push({ type: "rect", xref: "paper", yref: "paper", x0: dom(k)[0], x1: dom(k)[1], y0: domY(k)[0], y1: domY(k)[1], fillcolor: "#f4f6f9", line: { width: 0 }, layer: "below" });
+        });
+        // Encima de la diagonal: la r de la pareja; azul si es positiva, rojo si es negativa, más intenso cuanto más fuerte
+        for (const p of parejas) {
+          const fuerte = Math.abs(p.r) > UMBRAL_R, alfa = Math.min(1, Math.abs(p.r)) * 0.85;
+          const col = p.r >= 0 ? `rgba(52,85,127,${alfa})` : `rgba(192,57,43,${alfa})`;
+          // fila a (métrica a en Y), columna b (métrica b en X): por encima de la diagonal
+          shapes.push({ type: "rect", xref: "paper", yref: "paper", x0: dom(p.b)[0], x1: dom(p.b)[1], y0: domY(p.a)[0], y1: domY(p.a)[1],
+            fillcolor: col, line: fuerte ? { color: "#191919", width: 2 } : { width: 0 }, layer: "below" });
+          ann.push({ xref: "paper", yref: "paper", x: (p.b + 0.5) * celda, y: 1 - (p.a + 0.5) * celda, text: fuerte ? `<b>${fr(p.r)}</b>` : fr(p.r), xanchor: "center", yanchor: "middle", showarrow: false,
+            font: { size: fuerte ? 13 : 11, color: alfa > 0.45 ? "#fff" : "#333" },
+            hovertext: `${nomM(Ms[p.a])} y ${nomM(Ms[p.b])}<br>r = ${fr(p.r)} con ${p.n} issues`, captureevents: true });
+        }
+        lay.annotations = ann; lay.shapes = shapes;
+        Plotly.react("d-pairplot", [{
+          type: "splom", showupperhalf: false, diagonal: { visible: false },
+          dimensions: Ms.map(m => ({ label: nomM(m), values: m.vals.map(v => v == null ? NaN : v) })),
+          text: It.map(i => `#${i.issue} ${i.titulo}`), hovertemplate: "%{text}<br>%{xaxis.title.text}: %{x:,.3~g}<br>%{yaxis.title.text}: %{y:,.3~g}<extra></extra>",
+          marker: { size: 4, color: AZUL, opacity: 0.55, line: { color: "#fff", width: 0.5 } } }], lay, { ...CFG, scrollZoom: false });
+      }
+
+      // Una gráfica de dispersión por cada pareja con |r| > UMBRAL_R, con la recta de lo típico.
+      // Issues ineficientes: los que quedan por encima de la recta (residuo de más de 2 desviaciones típicas, hacia lo grande o lo peor): issue -> motivos.
+      // Por debajo de la recta es salir mejor de lo normal: no se marca.
+      const anomalos = new Map();
+      function dispersion(id, is, mx, my, r) {
+        const q = is.filter(i => !nulo(mx.f(i)) && !nulo(my.f(i)));
+        const xs = q.map(mx.f), ys = q.map(my.f), lr = S.linreg(xs, ys), ext = [Math.min(...xs), Math.max(...xs)];
+        const pred = xs.map(v => lr.a + lr.b * v), res = ys.map((v, k) => v - pred[k]), sdr = S.sd(res);
+        // Los issues ineficientes (por encima de la recta) en rojo
+        const fuera = res.map(v => sdr > 0 && v / sdr >= 2), ROJO = "#d0312d";
+        if (sdr > 0) q.forEach((i, k) => { const z = res[k] / sdr; if (z < 2) return;
+          if (!anomalos.has(i)) anomalos.set(i, []);
+          anomalos.get(i).push({ z, txt: `${nomM(my)} demasiado alto para su ${nomM(mx).toLowerCase()}: ${my.v(ys[k])} con ${mx.v(xs[k])}; lo normal sería ${my.v(pred[k])}` }); });
+        Plotly.react(id, [
+          { type: "scatter", mode: "markers", x: xs, y: ys, marker: { size: 8, color: fuera.map(f => f ? ROJO : AZUL), opacity: fuera.map(f => f ? 1 : 0.75), line: { color: "#fff", width: 1 } },
+            text: q.map(i => `#${i.issue} ${i.titulo} (${i.talla})`), customdata: q.map((_, k) => [mx.v(xs[k]), my.v(ys[k])]),
+            hovertemplate: `%{text}<br>${nomM(mx)}: %{customdata[0]}<br>${nomM(my)}: %{customdata[1]}<extra></extra>` },
+          { mode: "lines", x: ext, y: ext.map(v => lr.a + lr.b * v), line: { color: "#191919", width: 2, dash: "dash" }, hoverinfo: "skip" }],
+          LAY({ showlegend: false, margin: { l: 54, r: 14, t: 10, b: 40 },
+            annotations: [{ xref: "paper", yref: "paper", x: 0.02, y: 0.98, xanchor: "left", yanchor: "top", text: `r = ${fr(r)} · R² = ${F.n(100 * lr.r2, 0)} %`, showarrow: false,
+              font: { size: 12, color: "#333" }, bgcolor: "rgba(255,255,255,.85)", bordercolor: "#c2c2c2", borderwidth: 1, borderpad: 4 }],
+            xaxis: { title: nomM(mx), gridcolor: GRID, zeroline: false },
+            yaxis: { title: nomM(my), gridcolor: GRID, rangemode: "normal", zeroline: ys.some(v => v < 0), zerolinecolor: "#999" } }), CFG);
+      }
+      const cont = document.getElementById("g-eficiencia");
+      cont.innerHTML = fuertes.length
+        ? fuertes.map((p, k) => `<div class="card w4"><h3>${nomM(Ms[p.a])} ↔ ${nomM(Ms[p.b])}</h3><p>${p.r > 0 ? "Suben juntas" : "Cuando una sube, la otra baja"}: correlación del ${F.n(100 * Math.abs(p.r), 0)} % con ${p.n} issues.</p><div id="d-par-${k}" class="plot"></div></div>`).join("")
+        : `<div class="card w12 vacio">Ninguna pareja de métricas tiene una correlación de más del 30 % en el periodo.</div>`;
+      fuertes.forEach((p, k) => dispersion(`d-par-${k}`, It, Ms[p.a], Ms[p.b], p.r));
+      // Tabla de los issues ineficientes: primero los que más se salen; cada uno con todos sus motivos
+      const filas = [...anomalos].map(([i, ms]) => ({ i, ms: ms.sort((a, b) => b.z - a.z) })).sort((a, b) => b.ms[0].z - a.ms[0].z);
+      document.getElementById("t-ineficientes").innerHTML = filas.length
+        ? `<table><thead><tr><th>Issue</th><th>Título</th><th>Talla</th><th>Motivo</th></tr></thead><tbody>${filas.map(({ i, ms }) =>
+            `<tr><td class="num">#${i.issue}</td><td>${esc(i.titulo)}</td><td>${i.talla ?? "—"}</td><td><ul>${ms.map(m => `<li>${esc(m.txt)}</li>`).join("")}</ul></td></tr>`).join("")}</tbody></table>`
+        : `<div class="vacio">Ningún issue sale peor de lo normal en el periodo.</div>`;
+      filasConRadar("t-ineficientes", filas, It);
+    }
+
+    // ================= ISSUES A REVISAR (riesgo) =================
+    riesgoI = I; pintarRiesgo();
+
+    // ================= 5 · CALIDAD =================
+    pintarProducto(I, g, xaxis);
+    pintarCalidad(I, g, xaxis);
+  }
+
+  const AZUL_PIZARRA = "#587599";
+  const dlg = document.getElementById("dlgRadar");
+  function abrirRadar(issue, motivos, todos) {
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const ejes = RADAR.map(m => {
+      const x = m.f(issue); if (nulo(x)) return null;
+      const vs = todos.map(m.f).filter(v => !nulo(v));
+      const pct = 100 * (vs.filter(v => v < x).length + 0.5 * vs.filter(v => v === x).length) / vs.length;
+      return { n: m.n, pct, txt: `${m.n.replace("<br>", " ")}: ${m.v(x)}<br>por encima del ${F.n(pct, 0)} % de los issues` };
+    }).filter(Boolean);
+    document.getElementById("dlgRadarTitulo").textContent = `#${issue.issue} ${issue.titulo}`;
+    document.getElementById("dlgRadarSub").textContent = `Talla ${issue.talla ?? "—"} · comparado con ${todos.length} issues del periodo`;
+    document.getElementById("dlgRadarMotivos").innerHTML = motivos?.length
+      ? `<h4>Por qué está en la lista</h4><ul>${motivos.map(m => `<li>${esc(m.txt)}</li>`).join("")}</ul>` : "";
+    if (!dlg.open) dlg.showModal();
+    const th = [...ejes.map(e => e.n), ejes[0].n]; // se repite el primero para cerrar el polígono
+    Plotly.react("g-radar", [
+      { type: "scatterpolar", r: th.map(() => 50), theta: th, mode: "lines", line: { color: "#8a94a3", width: 1.5, dash: "dash" }, hoverinfo: "skip", name: "issue típico" },
+      { type: "scatterpolar", r: [...ejes.map(e => e.pct), ejes[0].pct], theta: th, mode: "lines+markers", fill: "toself", fillcolor: "rgba(88,117,153,.22)",
+        line: { color: AZUL_PIZARRA, width: 2 }, marker: { size: 6, color: AZUL_PIZARRA }, text: [...ejes.map(e => e.txt), ejes[0].txt], hovertemplate: "%{text}<extra></extra>", name: `#${issue.issue}` }],
+      LAY({ showlegend: false, margin: { l: 80, r: 80, t: 48, b: 48 },
+        polar: { bgcolor: "#fff",
+          radialaxis: { range: [0, 100], tickvals: [25, 50, 75, 100], ticksuffix: " %", angle: 90, tickangle: 90, tickfont: { size: 10, color: "#8a94a3" }, gridcolor: GRID, linecolor: GRID },
+          angularaxis: { direction: "clockwise", rotation: 90, tickfont: { size: 11, color: "#45556C" }, gridcolor: GRID, linecolor: "#c2c2c2" } } }), CFG);
+  }
+  document.getElementById("dlgRadarCerrar").onclick = () => dlg.close();
+  dlg.onclick = e => { if (e.target === dlg) dlg.close(); }; // pinchar fuera del panel lo cierra
+
+  // Indicadores de calidad. Cada issue se valora por cuánto cambia cada indicador respecto al commit anterior (calCambio,
+  // positivo o negativo); en un periodo, la media de esos cambios por issue. menos: true si bajar es mejorar.
+  // La tasa de defectos no es del producto: es el % de issues fix del periodo (absoluto).
+  const IND = [
+    { k: "cobertura", n: "Cobertura de código", u: "cambio medio por issue de la cobertura de líneas", d: 2, suf: " puntos", menos: false },
+    { k: "complejidad", n: "Complejidad ciclomática", u: "cambio medio por issue de la complejidad ciclomática media por función", d: 3, suf: "", menos: true },
+    { k: "crap", n: "CRAP", u: "cambio medio por issue del % de funciones con CRAP > 30", d: 2, suf: " puntos", menos: true },
+    { k: "tamFuncion", n: "Tamaño de función", u: "cambio medio por issue de las líneas medias por función", d: 2, suf: " líneas", menos: true },
+    { k: "tamFichero", n: "Tamaño de fichero", u: "cambio medio por issue de las líneas medias por fichero", d: 1, suf: " líneas", menos: true },
+    { k: "defectos", n: "Tasa de defectos", u: "% de issues que son un fix", d: 0, suf: " %", menos: true, absoluto: true },
+    { k: "duplicacion", n: "Duplicación de código", u: "cambio medio por issue del % de líneas duplicadas", d: 2, suf: " puntos", menos: true },
+  ];
+  const pctFix = is => { const q = is.filter(i => i.tipo); return q.length ? 100 * q.filter(i => i.tipo === "fix").length / q.length : null; };
+  const conSigno = (v, d, suf = "") => { if (nulo(v)) return "—"; const r = +Math.abs(v).toFixed(d); return (r === 0 ? "" : v > 0 ? "+" : "−") + F.n(r, d) + suf; };
+  const fmtInd = (ind, v) => ind.absoluto ? kn(v, ind.d, ind.suf) : conSigno(v, ind.d, ind.suf);
+  // Verde si el cambio mejora el producto, rojo si lo empeora, gris si no cambia (los habituales en gráficas de subidas y bajadas)
+  const MEJORA = "#59a14f", EMPEORA = "#d73027"; // verde hoja y rojo cereza de Tableau
+  const colorCambio = (ind, v) => nulo(v) || v === 0 || ind.absoluto ? (ind.absoluto ? AZUL : "#c2c2c2") : (v < 0) === ind.menos ? MEJORA : EMPEORA;
+  // Media por issue del cambio (los issues sin cambio conocido no cuentan)
+  const mediaCambio = (is, f) => { const v = is.map(f).filter(x => !nulo(x)); return v.length ? S.sum(v) / v.length : null; };
+
+  // Tramos de cada histograma de calidad: etiquetas del eje x y cómo se juntan los tramos del dato
+  // (los tres últimos de la complejidad, 11–15, 16–20 y > 20, en «> 10»: no caben en una tarjeta pequeña y > 10 ya es demasiado)
+  const etiqTam = T => T.map((t, k) => k ? `${F.n(T[k - 1] + 1, 0)}–${F.n(t, 0)}` : `≤ ${t}`).concat([`> ${F.n(T.at(-1), 0)}`]);
+  const TRAMOS = {
+    cobertura: { h: "histCobertura", x: [...Array(10)].map((_, k) => `${10 * k}–${10 * k + 10}`), t: "cobertura (%)", u: "ficheros", que: "la cobertura de cada fichero" },
+    complejidad: { h: "histComplejidad", x: [...Array(10)].map((_, k) => String(k + 1)).concat(["> 10"]), t: "complejidad ciclomática", u: "funciones", que: "la complejidad de cada función",
+      juntar: h => h.slice(0, 10).concat([S.sum(h.slice(10))]) },
+    crap: { h: "histCrap", x: ["≤ 5", "5–10", "10–20", "20–30", "30–50", "50–100", "> 100"], t: "CRAP", u: "funciones", que: "el CRAP de cada función" },
+    tamFuncion: { h: "histTamFuncion", x: etiqTam([5, 10, 20, 30, 50, 100]), t: "líneas", u: "funciones", que: "el tamaño de cada función" },
+    tamFichero: { h: "histTamFichero", x: etiqTam([50, 100, 200, 300, 500, 1000]), t: "líneas", u: "ficheros", que: "el tamaño de cada fichero" },
+  };
+  const HIST = {
+    cobertura: "ficheros según su cobertura de líneas",
+    complejidad: "funciones según su complejidad ciclomática",
+    crap: "funciones según su CRAP",
+    tamFuncion: "funciones según sus líneas",
+    tamFichero: "ficheros según sus líneas",
+  };
+
+  // ---------- Métricas del Sw del proyecto: valores absolutos (la foto del producto, cal) ----------
+  const INDP = [
+    { k: "cobertura", n: "Cobertura de código", u: "cobertura de líneas del producto", d: 1, suf: " %", menos: false },
+    { k: "complejidad", n: "Complejidad ciclomática", u: "complejidad ciclomática media por función", d: 2, suf: "", menos: true },
+    { k: "crap", n: "CRAP", u: "% de funciones con CRAP > 30", d: 2, suf: " %", menos: true },
+    { k: "tamFuncion", n: "Tamaño de función", u: "líneas medias por función", d: 1, suf: " líneas", menos: true },
+    { k: "tamFichero", n: "Tamaño de fichero", u: "líneas medias por fichero", d: 0, suf: " líneas", menos: true },
+    { k: "duplicacion", n: "Duplicación de código", u: "% de líneas duplicadas", d: 2, suf: " %", menos: true },
+  ];
+  // La foto al final de un grupo de issues (el último que la tiene) y la de antes del primero
+  const fotoFin = is => { for (let k = is.length - 1; k >= 0; k--) if (is[k].cal) return is[k].cal; return null; };
+  const fotoAntes = is => is.length ? (is[0].cal && is[0].calCambio ? T.restar(is[0].cal, is[0].calCambio) : is[0].calAntes) : null;
+  function pintarProducto(I, g, xaxis) {
+    const cont = document.getElementById("g-producto"), K = document.getElementById("k-producto");
+    const fin = fotoFin(I), antes = fotoAntes(I);
+    if (!fin) { K.innerHTML = ""; cont.innerHTML = `<div class="card w12 vacio">Sin datos de calidad: la fábrica todavía no pasa las herramientas de calidad al cerrar cada issue.</div>`; return; }
+    // Cada indicador con su valor al final del periodo y cuánto ha cambiado en todo el periodo
+    K.innerHTML = INDP.map(ind => { const v = fin[ind.k], dv = antes && !nulo(antes[ind.k]) && !nulo(v) ? v - antes[ind.k] : null;
+      return `<div class="kpi"><div class="l">${ind.n}</div><div class="v">${kn(v, ind.d, ind.suf)}</div>` +
+        (dv == null ? "" : `<div class="d" style="color:${colorCambio(ind, +dv.toFixed(ind.d + 1))}">${conSigno(dv, ind.d, ind.suf === " %" ? " puntos" : ind.suf)} en el periodo</div>`) + `</div>`; }).join("");
+    cont.innerHTML = INDP.map(ind => { const cab = `<h3>${ind.n}</h3><p>${ind.u[0].toUpperCase() + ind.u.slice(1)}</p>`;
+      return HIST[ind.k]
+        ? `<div class="card w12">${cab}<div class="par"><div><h4>Valor al final de cada periodo</h4><div id="pq-${ind.k}" class="plot bajo"></div></div>
+             <div><h4>${HIST[ind.k][0].toUpperCase() + HIST[ind.k].slice(1)}: al empezar y al acabar</h4><div id="ph-${ind.k}" class="plot bajo"></div></div></div></div>`
+        : `<div class="card w6">${cab}<div id="pq-${ind.k}" class="plot bajo"></div></div>`; }).join("") +
+      `<div class="card w6"><h3>Tamaño del producto</h3><p>Líneas del producto al final de cada periodo: código, tests, Markdown y XML, HTML, JSON, YAML…</p><div id="pq-loc" class="plot bajo"></div></div>`;
+    const Iq = I.filter(i => i.cal);
+    for (const ind of INDP) {
+      const a = agrupar(Iq, g, i => i.cerrado, is => fotoFin(is)[ind.k]);
+      Plotly.react("pq-" + ind.k, [{ type: "scatter", mode: "lines+markers", x: a.x, y: a.y, line: { color: AZUL, width: 2 }, marker: { size: 5 },
+          customdata: a.y.map(v => kn(v, ind.d, ind.suf)), hovertemplate: `%{x|${fmtX[g]}}: %{customdata}<extra></extra>` }],
+        LAY({ showlegend: false, margin: { l: 50, r: 14, t: 8, b: 30 }, xaxis: { ...xaxis, nticks: 4, tickangle: 0 },
+          yaxis: { gridcolor: GRID, rangemode: "normal", exponentformat: "none" } }), CFG);
+      const tr = TRAMOS[ind.k]; if (!tr) continue;
+      const hFin = fin[tr.h], hAntes = antes?.[tr.h], id = "ph-" + ind.k;
+      if (!Array.isArray(hFin)) { vacio(id, `Sin datos: la línea de cierre no trae ${tr.que}.`); continue; }
+      const j = tr.juntar || (h => h);
+      Plotly.react(id, [
+        ...(Array.isArray(hAntes) ? [{ type: "bar", x: tr.x, y: j(hAntes), name: "al empezar el periodo", marker: { color: "#c9ced6" }, hovertemplate: `al empezar, ${tr.t} %{x}: %{y:,.0f} ${tr.u}<extra></extra>` }] : []),
+        { type: "bar", x: tr.x, y: j(hFin), name: "al acabar el periodo", marker: { color: AZUL }, hovertemplate: `al acabar, ${tr.t} %{x}: %{y:,.0f} ${tr.u}<extra></extra>` }],
+        LAY({ barmode: "group", bargap: .15, margin: { l: 54, r: 14, t: 8, b: 60, autoexpand: false }, legend: { orientation: "h", yref: "container", y: 0, yanchor: "bottom", x: 0.5, xanchor: "center" },
+          xaxis: { title: tr.t, type: "category", tickangle: 0 }, yaxis: { title: tr.u, gridcolor: GRID, exponentformat: "none" } }), CFG);
+    }
+    const lc = agrupar(Iq, g, i => i.cerrado, is => { const f = fotoFin(is); return ["loc", "locTests", "locMd", "locOtros"].map(k => f[k]); });
+    Plotly.react("pq-loc", [["código", AZUL, 0], ["tests", NARANJA, 1], ["Markdown", VERDE, 2], ["XML, HTML, JSON, YAML…", AMARILLO, 3]].filter(([, , k]) => lc.y.some(v => v[k] != null))
+      .map(([n, c, k]) => ({ type: "scatter", mode: "lines+markers", x: lc.x, y: lc.y.map(v => v[k]), name: n, line: { color: c, width: 2 }, marker: { size: 5 }, hovertemplate: `${n}: %{y:,.0f} líneas<extra></extra>` })),
+      LAY({ margin: { l: 54, r: 14, t: 10, b: 60, autoexpand: false }, legend: { orientation: "h", yref: "container", y: 0, yanchor: "bottom", x: 0.5, xanchor: "center" }, xaxis, yaxis: { title: "líneas", gridcolor: GRID, exponentformat: "none" } }), CFG);
+  }
+
+  // Histograma de los cambios de un indicador: cuántos issues lo cambiaron en cada tramo (−0,02, 0, +0,01...);
+  // en verde los tramos que mejoran el producto, en rojo los que lo empeoran y en gris el del 0
+  function pintarHistCalidad(Ic) {
+    for (const ind of IND.filter(x => !x.absoluto)) {
+      const vals = Ic.map(i => i.calCambio[ind.k]).filter(v => !nulo(v)), id = "h-" + ind.k;
+      if (vals.length < 2) { vacio(id, "No hay bastantes issues con este dato en el periodo."); continue; }
+      histo(id, vals, ind.u.replace("medio por issue ", ""), v => conSigno(v, ind.d + 1, ind.suf),
+        { centro0: true, color: c => colorCambio(ind, Math.abs(c) < 1e-12 ? 0 : c) });
+    }
+  }
+
+  function pintarCalidad(I, g, xaxis) {
+    const cont = document.getElementById("g-calidad"), Ic = I.filter(i => i.calCambio);
+    if (!I.some(i => i.cal)) { document.getElementById("k-calidad").innerHTML = ""; cont.innerHTML = `<div class="card w12 vacio">Sin datos de calidad: la fábrica todavía no pasa las herramientas de calidad al cerrar cada issue.</div>`; return; }
+    if (!Ic.length) { document.getElementById("k-calidad").innerHTML = ""; cont.innerHTML = `<div class="card w12 vacio">Sin cambios de calidad en el periodo: ningún issue tiene la calidad del commit anterior para compararla.</div>`; return; }
+    // Cada indicador con el cambio medio por issue en el periodo; la tasa de defectos, la de todo el periodo
+    document.getElementById("k-calidad").innerHTML = IND.map(ind =>
+      kpi(ind.n, fmtInd(ind, ind.absoluto ? pctFix(I) : mediaCambio(Ic, i => i.calCambio[ind.k])))).join("");
+
+    // Cada indicador del producto va en un panel a todo el ancho, con su evolución y el histograma de los cambios de los issues uno al lado del otro;
+    // al final, en una fila de dos, la tasa de defectos (no es del producto: no tiene histograma) y el tamaño
+    cont.innerHTML = [...IND.filter(x => !x.absoluto), ...IND.filter(x => x.absoluto)].map(ind => { const cab = `<h3>${ind.n}</h3><p>${ind.u[0].toUpperCase() + ind.u.slice(1)}</p>`;
+      return !ind.absoluto
+        ? `<div class="card w12">${cab}<div class="par"><div><h4>Cambio medio por issue en cada periodo</h4><div id="q-${ind.k}" class="plot bajo"></div></div>
+             <div><h4>Issues según cuánto lo cambian</h4><div id="h-${ind.k}" class="plot bajo"></div></div></div></div>`
+        : `<div class="card w6">${cab}<div id="q-${ind.k}" class="plot bajo"></div></div>`; }).join("") +
+      `<div class="card w6"><h3>Tamaño del producto</h3><p>Líneas que añade (+) o quita (−) de media cada issue: código, tests, Markdown y XML, HTML, JSON, YAML…</p><div id="q-loc" class="plot bajo"></div></div>`;
+    for (const ind of IND) {
+      const a = agrupar(ind.absoluto ? I : Ic, g, i => i.cerrado, is => ind.absoluto ? pctFix(is) : mediaCambio(is, i => i.calCambio[ind.k]));
+      Plotly.react("q-" + ind.k, [
+        { type: "bar", x: a.x, y: a.y, marker: { color: a.y.map(v => colorCambio(ind, v)) }, customdata: a.y.map(v => fmtInd(ind, v)),
+          hovertemplate: `%{x|${fmtX[g]}}: %{customdata}${ind.absoluto ? "" : " por issue"}<extra></extra>` }],
+        LAY({ showlegend: false, margin: { l: 50, r: 14, t: 8, b: 30 }, xaxis: { ...xaxis, nticks: 4, tickangle: 0 },
+          yaxis: { gridcolor: GRID, rangemode: ind.absoluto ? "tozero" : "normal", zeroline: !ind.absoluto, zerolinecolor: "#888", exponentformat: "none" } }), CFG);
+    }
+    pintarHistCalidad(Ic);
+    const lc = agrupar(Ic, g, i => i.cerrado, is => ["loc", "locTests", "locMd", "locOtros"].map(k => mediaCambio(is, i => i.calCambio[k])));
+    Plotly.react("q-loc", [["código", AZUL, 0], ["tests", NARANJA, 1], ["Markdown", VERDE, 2], ["XML, HTML, JSON, YAML…", AMARILLO, 3]].filter(([, , k]) => lc.y.some(v => v[k] != null)).map(([n, c, k]) => ({ type: "bar", x: lc.x, y: lc.y.map(v => v[k]), name: n, marker: { color: c }, hovertemplate: `${n}: %{y:+.1f} líneas por issue<extra></extra>` })),
+      LAY({ barmode: "group", margin: { l: 54, r: 14, t: 10, b: 60, autoexpand: false }, legend: { orientation: "h", yref: "container", y: 0, yanchor: "bottom", x: 0.5, xanchor: "center" }, xaxis, yaxis: { title: "líneas por issue", gridcolor: GRID, rangemode: "normal", zeroline: true, zerolinecolor: "#888" } }), CFG);
+  }
+
+  ["periodo", "grano", "desgPorModelo", "desgFases", "desgLineas", "desgReparto", "desgTiempo", "desgFasesT"].forEach(id => document.getElementById(id).onchange = () => { pintar(); document.querySelectorAll("section:not([hidden]) .js-plotly-plot").forEach(el => Plotly.Plots.resize(el)); });
+  document.querySelectorAll(".pestanas").forEach(grupo => grupo.querySelectorAll("button").forEach(b => b.onclick = () => {
+    vista[grupo.id] = b.dataset.v;
+    grupo.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", x === b));
+    pintar();
+  }));
+  document.querySelectorAll(".pestanas").forEach(grupo => grupo.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === vista[grupo.id])));
+  pintar();
+
+  // Menú lateral: cada opción es una página (#dinero, #velocidad...); solo se ve su sección
+  const enlaces = [...document.querySelectorAll("#menu a")], secciones = [...document.querySelectorAll("section")];
+  function ir() {
+    const id = (location.hash || "#eficiencia").slice(1), sec = secciones.find(x => x.id === id) || secciones[0];
+    secciones.forEach(x => x.hidden = x !== sec);
+    enlaces.forEach(a => a.classList.toggle("activo", a.getAttribute("href") === "#" + sec.id));
+    document.title = sec.querySelector("h2").textContent.replace(/^\d+ · /, "").split(":")[0] + " · Panel de la fábrica";
+    scrollTo(0, 0);
+    sec.querySelectorAll(".js-plotly-plot").forEach(el => Plotly.Plots.resize(el)); // se pintaron ocultas: ajustar al ancho
+  }
+  if (irActual) removeEventListener("hashchange", irActual);
+  irActual = ir;
+  addEventListener("hashchange", ir); ir();
+}
+
+// Al abrir: los datos inventados de datos-5.js (o los reales de GitHub con ?datos=reales)
+window.TL.cargar5().then(iniciar).catch(console.error);
+
+// Menú: «Seleccionar fichero JSON» abajo del todo. Lee el JSON de metricas/ y vuelve a pintar el panel con él.
+(function () {
+  const input = document.getElementById("ficheroJson");
+  document.getElementById("elegirJson").onclick = () => input.click();
+  input.onchange = async () => {
+    const f = input.files[0]; if (!f) return;
+    try {
+      const datos = desdeJsonTelemetria(JSON.parse(await f.text()));
+      await iniciar(datos);
+      document.getElementById("nombreJson").textContent = f.name;
+    } catch (e) {
+      console.error(e); alert(`No se ha podido cargar ${f.name}: ${e.message}`);
+    } finally { input.value = ""; }
+  };
+})();
+
+// Menú flotante (menos de 900 px): se abre con el botón de la cabecera y se cierra al elegir una opción o al pulsar fuera
+(function () {
+  const boton = document.getElementById("abrirMenu");
+  const abrir = (si) => { document.body.classList.toggle("menu-abierto", si); boton.setAttribute("aria-expanded", si); };
+  boton.onclick = () => abrir(!document.body.classList.contains("menu-abierto"));
+  document.getElementById("velo").onclick = () => abrir(false);
+  document.querySelectorAll("#menu a").forEach(a => a.addEventListener("click", () => abrir(false)));
+  addEventListener("keydown", e => { if (e.key === "Escape") abrir(false); });
+})();
+</script>
+</body>
+</html>

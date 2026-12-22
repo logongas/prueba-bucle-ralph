@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo 2 · Cuaderno estadístico de la fábrica</title>
+<script src="datos.js"></script>
+<style>
+  :root { --ink:#1d1d1f; --ink2:#5f6368; --paper:#fffdf8; --rule:#e8e2d4; --acc:#257de0; }
+  body { margin:0; background:#efeadf; color:var(--ink); font: 16px/1.6 Charter, "Iowan Old Style", Georgia, serif; }
+  article { max-width: 1060px; margin: 24px auto; background:var(--paper); padding: 40px 56px 60px; box-shadow: 0 1px 3px #0001, 0 10px 30px #0000000d; }
+  h1 { font-size: 34px; margin: 0 0 4px; letter-spacing: -.01em; }
+  .sub { color:var(--ink2); font-style: italic; margin-bottom: 18px; }
+  .aviso { font: 12px system-ui; background:#fff4d6; border:1px solid #f2d27a; color:#6b4e00; padding:4px 10px; border-radius:6px; display:inline-block; }
+  .aviso a { color: inherit; }
+  h2 { font-size: 22px; margin: 42px 0 6px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
+  h2 .n { color: var(--acc); font-family: ui-monospace, monospace; font-size: 16px; margin-right: 8px; }
+  p { margin: 8px 0; }
+  .math { font-family: "Latin Modern Math", "STIX Two Math", Cambria Math, serif; background:#f6f2e8; padding:1px 6px; border-radius:4px; white-space: nowrap; }
+  .eq { font-family: "Latin Modern Math", "STIX Two Math", Cambria Math, serif; text-align:center; font-size: 19px; margin: 14px 0; }
+  figure { margin: 16px 0; font-family: system-ui, sans-serif; }
+  figcaption { font: 13px/1.4 system-ui; color: var(--ink2); margin-top: 4px; }
+  figcaption b { color: var(--ink); }
+  table.desc { border-collapse: collapse; width: 100%; font: 13px system-ui; font-variant-numeric: tabular-nums; }
+  table.desc th, table.desc td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--rule); }
+  table.desc th:first-child, table.desc td:first-child { text-align: left; }
+  table.desc thead th { border-bottom: 2px solid var(--ink); font-weight: 600; }
+  .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .ctl { font: 13px system-ui; color: var(--ink2); }
+  .ctl select { font: inherit; }
+  .nota { font: 13px system-ui; color: var(--ink2); border-left: 3px solid var(--rule); padding-left: 10px; }
+  svg { overflow: visible; }
+</style>
+</head>
+<body>
+<article>
+  <h1>Cuaderno estadístico de la fábrica</h1>
+  <div class="sub">Lo que dice la telemetría de los issues cerrados, contado como un análisis de datos.</div>
+  <span class="aviso" id="aviso"></span>
+
+  <h2><span class="n">§1</span>Estadística descriptiva</h2>
+  <p>La unidad de análisis es el <b>issue cerrado</b>. Para cada variable: tamaño, momentos, cuantiles y el coeficiente de variación <span class="math">CV = s / x̄</span>.</p>
+  <table class="desc" id="desc"></table>
+  <p class="nota" id="nota-desc"></p>
+
+  <h2><span class="n">§2</span>Distribuciones</h2>
+  <p>Histogramas con la regla de Freedman–Diaconis, <span class="math">h = 2·IQR·n<sup>−1/3</sup></span>. La línea es la media y la discontinua la mediana: cuando se separan, la cola derecha manda.</p>
+  <div class="tres" id="hists"></div>
+
+  <h2><span class="n">§3</span>¿El coste es lognormal?</h2>
+  <p>Si <span class="math">log(coste) ~ N(μ, σ²)</span>, el gráfico cuantil–cuantil frente a la normal es una recta. A la derecha, la función de distribución empírica <span class="math">F̂ₙ(x) = #{xᵢ ≤ x} / n</span> frente a la lognormal ajustada.</p>
+  <div class="fila"><figure id="qq"></figure><figure id="ecdf"></figure></div>
+
+  <h2><span class="n">§4</span>Series temporales</h2>
+  <p class="ctl">Variable <select id="var-serie"></select> · Ventana <select id="ventana"><option>semana</option><option>mes</option></select></p>
+  <figure id="serie"></figure>
+  <p>Coste acumulado y cambios de régimen: cada franja de color es el modelo que más gasta en las sesiones de fase en ese periodo.</p>
+  <figure id="acum"></figure>
+
+  <h2><span class="n">§5</span>Correlaciones</h2>
+  <p>Coeficiente de Pearson <span class="math">r</span> (triángulo inferior) y de Spearman <span class="math">ρ</span> (superior, sobre rangos: robusto a la cola lognormal).</p>
+  <div class="fila"><figure id="corr"></figure><figure id="reg"></figure></div>
+
+  <h2><span class="n">§6</span>Vueltas: un proceso de Poisson</h2>
+  <p>Las vueltas extra de un issue (las que pasan de las cinco mínimas: cuatro fases y el cierre) parecen eventos raros e independientes. Comparamos su frecuencia con una <span class="math">Poisson(λ̂ = x̄)</span>.</p>
+  <figure id="poisson"></figure>
+
+  <h2><span class="n">§7</span>Proyección PCA de los issues</h2>
+  <p>Cada issue es un vector <span class="math">x ∈ ℝ⁶</span> (coste, minutos de agente, vueltas, turnos, tokens de salida, fallos), estandarizado. Las dos primeras componentes principales resumen la «forma» de los issues; el color es la fecha de cierre.</p>
+  <div class="fila"><figure id="pca"></figure><figure id="cargas"></figure></div>
+
+  <h2><span class="n">§8</span>Por sesión: la caché y el tiempo de API</h2>
+  <p>Proporción de tokens servidos desde caché y fracción del tiempo que se pasa esperando a la API, por tipo de sesión.</p>
+  <div class="fila"><figure id="cache"></figure><figure id="api"></figure></div>
+</article>
+
+<script type="module">
+import * as Plot from "https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6/+esm";
+const T = window.TL, S = T.st, F = T.fmt;
+const D = T.preparar(await T.cargar());
+document.getElementById("aviso").innerHTML = D.origen === "inventados"
+  ? `⚠ Datos INVENTADOS (${D.issues.length} issues, ${D.sesiones.length} sesiones). <a href="?datos=reales">Probar con los reales de GitHub</a>`
+  : `Datos reales: ${D.origen} · <a href="?">ver inventados</a>`;
+const I = [...D.issues].sort((a, b) => a.cerrado - b.cerrado);
+const put = (id, el, cap) => { const f = document.getElementById(id); f.replaceChildren(el); if (cap) { const c = document.createElement("figcaption"); c.innerHTML = cap; f.append(c); } };
+const base = { style: { fontFamily: "system-ui", fontSize: "11px", background: "transparent" }, marginLeft: 48 };
+const VARS = [
+  ["coste", "Coste ($)", F.usd], ["minAgente", "Minutos de agente", (x) => F.n(x, 1)], ["vueltas", "Vueltas", (x) => F.n(x, 2)],
+  ["turnos", "Turnos", (x) => F.n(x, 0)], ["salida", "Tokens de salida", (x) => F.n(x, 0)], ["leadH", "Plazo total (h)", (x) => F.n(x, 2)],
+];
+
+// §1 ------------------------------------------------------------
+{
+  const H = ["Variable", "n", "x̄", "s", "CV", "mín", "Q₁", "Mediana", "Q₃", "máx", "Asimetría", "Curtosis exc."];
+  const rows = VARS.map(([k, nom, f]) => { const v = I.map((i) => i[k]); return [nom, v.length, f(S.mean(v)), f(S.sd(v)), F.n(S.sd(v) / S.mean(v), 2), f(Math.min(...v)), f(S.quantile(v, .25)), f(S.median(v)), f(S.quantile(v, .75)), f(Math.max(...v)), F.n(S.skew(v), 2), F.n(S.kurt(v), 2)]; });
+  document.getElementById("desc").innerHTML = `<thead><tr>${H.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  const c = I.map((i) => i.coste), ci = S.bootstrapCI(c), cim = S.bootstrapCI(c, S.median);
+  document.getElementById("nota-desc").innerHTML = `Intervalos de confianza al 95 % por bootstrap (B = 2000): media del coste <b>[${F.usd(ci[0])}, ${F.usd(ci[1])}]</b>, mediana <b>[${F.usd(cim[0])}, ${F.usd(cim[1])}]</b>. Media geométrica: ${F.usd(S.geomean(c))}.`;
+}
+
+// §2 ------------------------------------------------------------
+{
+  const cont = document.getElementById("hists");
+  VARS.forEach(([k, nom], j) => {
+    const v = I.map((i) => i[k]), col = T.PALETA[j];
+    const fig = document.createElement("figure");
+    fig.append(Plot.plot({ ...base, width: 300, height: 180, marginLeft: 34, x: { label: nom }, y: { label: "issues", grid: true },
+      marks: [Plot.rectY(I, Plot.binX({ y: "count" }, { x: k, thresholds: S.fdBins(v), fill: col, fillOpacity: .75, inset: 1, tip: true })),
+        Plot.ruleX([S.mean(v)], { stroke: "#1d1d1f", strokeWidth: 2 }), Plot.ruleX([S.median(v)], { stroke: "#1d1d1f", strokeDasharray: "4,3" }), Plot.ruleY([0])] }));
+    cont.append(fig);
+  });
+}
+
+// §3 ------------------------------------------------------------
+{
+  const lc = S.sorted(I.map((i) => Math.log(i.coste))), n = lc.length, mu = S.mean(lc), sg = S.sd(lc);
+  const qq = lc.map((y, k) => ({ teorico: S.qnorm((k + 0.5) / n), muestra: y, issue: I.find((i) => Math.log(i.coste) === y) }));
+  const r = S.linreg(qq.map((d) => d.teorico), qq.map((d) => d.muestra));
+  put("qq", Plot.plot({ ...base, width: 470, height: 340, grid: true, x: { label: "cuantil teórico N(0,1)" }, y: { label: "log(coste)" },
+    marks: [Plot.line([[-2.6, mu - 2.6 * sg], [2.6, mu + 2.6 * sg]], { stroke: "#ec4647", strokeWidth: 1.5, strokeDasharray: "5,3" }),
+      Plot.dot(qq, { x: "teorico", y: "muestra", fill: "#257de0", r: 3.5, stroke: "white", tip: true, title: (d) => `#${d.issue.issue} ${d.issue.titulo}\n${F.usd(d.issue.coste)}` })] }),
+    `<b>QQ-plot.</b> μ̂ = ${F.n(mu, 3)}, σ̂ = ${F.n(sg, 3)}; correlación del QQ-plot r = ${F.n(r.r, 4)} (cerca de 1 ⇒ lognormal plausible).`);
+  const e = S.ecdf(I.map((i) => i.coste)), xs = S.linspace(Math.min(...e.x) * .8, Math.max(...e.x), 200);
+  const Phi = (z) => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3))); // aproximación de la normal acumulada
+  let dmax = 0; e.x.forEach((x, k) => { dmax = Math.max(dmax, Math.abs(e.y[k] - Phi((Math.log(x) - mu) / sg))); });
+  put("ecdf", Plot.plot({ ...base, width: 470, height: 340, grid: true, x: { label: "coste por issue ($)", type: "log" }, y: { label: "F(x)", domain: [0, 1] },
+    marks: [Plot.line(xs.map((x) => [x, Phi((Math.log(x) - mu) / sg)]), { stroke: "#f47230", strokeWidth: 2 }),
+      Plot.line(e.x.map((x, k) => [x, e.y[k]]), { curve: "step-after", stroke: "#257de0", strokeWidth: 2 }),
+      Plot.text([[e.x[Math.floor(n * .3)], .9]], { text: () => `Kolmogórov–Smirnov: D = ${F.n(dmax, 3)}`, fontSize: 12, textAnchor: "start" })] }),
+    `<b>ECDF</b> (azul) frente a la CDF lognormal ajustada (naranja). D = sup |F̂ₙ − F|; valor crítico aprox. al 5 %: ${F.n(1.36 / Math.sqrt(n), 3)}.`);
+}
+
+// §4 ------------------------------------------------------------
+{
+  const sel = document.getElementById("var-serie");
+  sel.innerHTML = VARS.map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
+  const pinta = () => {
+    const k = sel.value, nom = VARS.find((v) => v[0] === k)[1], g = document.getElementById("ventana").value;
+    const key = (d) => (g === "mes" ? new Date(d.getFullYear(), d.getMonth(), 1) : T.semana(d));
+    const grupos = new Map(); for (const i of I) { const kk = +key(i.t); if (!grupos.has(kk)) grupos.set(kk, []); grupos.get(kk).push(i[k]); }
+    const ag = [...grupos].map(([t, v]) => { const m = S.mean(v), se = v.length > 1 ? S.sd(v) / Math.sqrt(v.length) : 0; return { t: new Date(t), m, lo: m - 1.96 * se, hi: m + 1.96 * se, n: v.length, med: S.median(v) }; }).sort((a, b) => a.t - b.t);
+    const r = S.linreg(I.map((i) => i.cerrado / 864e5), I.map((i) => i[k]));
+    put("serie", Plot.plot({ ...base, width: 950, height: 320, grid: true, x: { label: null }, y: { label: nom, zero: true },
+      marks: [Plot.dot(I, { x: "t", y: k, r: 2.5, fill: "#9c9c9c", fillOpacity: .5 }),
+        Plot.ruleX(ag, { x: "t", y1: "lo", y2: "hi", stroke: "#257de0", strokeWidth: 2 }),
+        Plot.line(ag, { x: "t", y: "m", stroke: "#257de0", strokeWidth: 2, marker: "circle-stroke", tip: true, title: (d) => `${d.t.toLocaleDateString("es-ES")}\nmedia ${F.n(d.m, 2)} (n = ${d.n})\nIC95 [${F.n(d.lo, 2)}, ${F.n(d.hi, 2)}]` }),
+        Plot.line(ag, { x: "t", y: "med", stroke: "#f47230", strokeWidth: 1.5, strokeDasharray: "4,3" }),
+        Plot.linearRegressionY(I, { x: "t", y: k, stroke: "#ec4647", strokeOpacity: .8 })] }),
+      `<b>Media por ${g}</b> (azul, con IC95 = x̄ ± 1,96·s/√n), <b>mediana</b> (naranja discontinua), issues sueltos (gris) y <b>tendencia lineal</b> con banda de confianza (rojo): pendiente ${F.n(r.b * 30, 3)} por mes, R² = ${F.n(r.r2, 3)}.`);
+  };
+  sel.onchange = pinta; document.getElementById("ventana").onchange = pinta; pinta();
+
+  let acc = 0; const ac = D.sesiones.slice().sort((a, b) => a.inicio_ms - b.inicio_ms).map((s) => ({ t: s.t, v: (acc += s.coste) }));
+  const meses = new Map(); for (const s of D.sesiones.filter((s) => s.tipo === "fase")) { const k = +T.semana(s.t); if (!meses.has(k)) meses.set(k, {}); meses.get(k)[s.modelo] = (meses.get(k)[s.modelo] || 0) + s.coste; }
+  const franjas = [...meses].map(([k, o]) => ({ x1: new Date(k), x2: new Date(k + 7 * 864e5), modelo: Object.entries(o).sort((a, b) => b[1] - a[1])[0][0] }));
+  const mods = T.MODELOS.filter((m) => franjas.some((f) => f.modelo === m));
+  put("acum", Plot.plot({ ...base, width: 950, height: 260, grid: true, y: { label: "coste acumulado ($)" },
+    color: { domain: mods, range: mods.map((m) => T.colorModelo[m]), legend: true },
+    marks: [Plot.rectY(franjas, { x1: "x1", x2: "x2", y: acc, fill: "modelo", fillOpacity: .14 }), Plot.line(ac, { x: "t", y: "v", stroke: "#1d1d1f", strokeWidth: 2 })] }),
+    `La pendiente de la curva es el gasto por día; un cambio de pendiente al cambiar de modelo es un <b>cambio de régimen</b>.`);
+}
+
+// §5 ------------------------------------------------------------
+{
+  const ks = ["coste", "minAgente", "vueltas", "turnos", "salida", "leadH", "fallos", "n"], nom = { coste: "coste", minAgente: "min agente", vueltas: "vueltas", turnos: "turnos", salida: "salida", leadH: "plazo", fallos: "fallos", n: "sesiones" };
+  const rank = (a) => { const o = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]), r = Array(a.length); o.forEach(([, i], k) => (r[i] = k)); return r; };
+  const cells = [];
+  for (let a = 0; a < ks.length; a++) for (let b = 0; b < ks.length; b++) {
+    const x = I.map((i) => i[ks[a]]), y = I.map((i) => i[ks[b]]);
+    const v = a === b ? 1 : a > b ? S.pearson(x, y) : S.pearson(rank(x), rank(y));
+    cells.push({ a: nom[ks[a]], b: nom[ks[b]], v: isNaN(v) ? 0 : v });
+  }
+  put("corr", Plot.plot({ ...base, width: 470, height: 420, marginLeft: 70, marginBottom: 60, x: { domain: ks.map((k) => nom[k]), label: null, tickRotate: -35 }, y: { domain: ks.map((k) => nom[k]), label: null },
+    color: { type: "diverging", scheme: "RdBu", domain: [-1, 1], legend: true, label: "r / ρ" },
+    marks: [Plot.cell(cells, { x: "b", y: "a", fill: "v", inset: 1, tip: true }), Plot.text(cells, { x: "b", y: "a", text: (d) => d.v.toFixed(2), fill: (d) => (Math.abs(d.v) > .6 ? "white" : "#1d1d1f"), fontSize: 10 })] }),
+    `<b>Pearson abajo, Spearman arriba.</b> Escala divergente: azul positivo, rojo negativo, gris ≈ 0.`);
+  const r = S.linreg(I.map((i) => i.minAgente), I.map((i) => i.coste));
+  put("reg", Plot.plot({ ...base, width: 470, height: 420, grid: true, x: { label: "minutos de agente" }, y: { label: "coste ($)" },
+    marks: [Plot.linearRegressionY(I, { x: "minAgente", y: "coste", stroke: "#ec4647", ci: .95 }),
+      Plot.dot(I, { x: "minAgente", y: "coste", r: (d) => 2 + d.vueltas / 2, fill: "#257de0", fillOpacity: .6, stroke: "white", tip: true, title: (d) => `#${d.issue} ${d.titulo}\n${F.min(d.minAgente)} · ${F.usd(d.coste)} · ${d.vueltas} vueltas` })] }),
+    `<b>Regresión</b> coste = ${F.n(r.a, 2)} + ${F.n(r.b, 3)}·min (R² = ${F.n(r.r2, 3)}). El tamaño del punto son las vueltas. Coste marginal de un minuto de agente ≈ ${F.usd(r.b)}.`);
+}
+
+// §6 ------------------------------------------------------------
+{
+  const extra = I.map((i) => Math.max(0, i.vueltas - 5)), lam = S.mean(extra), n = extra.length, kmax = Math.max(...extra);
+  const fact = (k) => (k <= 1 ? 1 : k * fact(k - 1));
+  const d = [...Array(kmax + 1).keys()].map((k) => ({ k, obs: extra.filter((e) => e === k).length, esp: n * Math.exp(-lam) * lam ** k / fact(k) }));
+  const chi = S.sum(d.filter((x) => x.esp > 0).map((x) => (x.obs - x.esp) ** 2 / x.esp));
+  put("poisson", Plot.plot({ ...base, width: 950, height: 280, grid: true, x: { label: "vueltas extra" }, y: { label: "issues" },
+    marks: [Plot.barY(d, { x: "k", y: "obs", fill: "#84b9f3", inset: 2, tip: true }), Plot.line(d, { x: "k", y: "esp", stroke: "#f47230", strokeWidth: 2, marker: "circle" }), Plot.ruleY([0])] }),
+    `<b>Observado</b> (barras) frente a <b>Poisson(λ̂ = ${F.n(lam, 2)})</b> (línea). χ² = ${F.n(chi, 2)} con ${d.length - 2} g.l.; varianza/media = ${F.n(S.variance(extra) / lam, 2)} (≈ 1 si es Poisson; > 1 indica sobredispersión: mejor una binomial negativa).`);
+}
+
+// §7 ------------------------------------------------------------
+{
+  const ks = ["coste", "minAgente", "vueltas", "turnos", "salida", "fallos"];
+  const p = S.pca2(I.map((i) => ks.map((k) => (k === "fallos" ? i[k] : Math.log1p(i[k])))));
+  const pts = I.map((i, k) => ({ ...i, pc1: p.scores[k][0], pc2: p.scores[k][1] }));
+  put("pca", Plot.plot({ ...base, width: 470, height: 380, grid: true, x: { label: `PC1 (${F.pct(p.explained[0])} de la varianza)` }, y: { label: `PC2 (${F.pct(p.explained[1])})` },
+    color: { type: "linear", scheme: "Blues", legend: true, label: "fecha de cierre", tickFormat: (d) => new Date(d).toLocaleDateString("es-ES", { month: "short" }) },
+    marks: [Plot.dot(pts, { x: "pc1", y: "pc2", fill: (d) => d.cerrado, stroke: "#1d1d1f", strokeWidth: .5, r: 5, tip: true, title: (d) => `#${d.issue} ${d.titulo}\n${F.usd(d.coste)} · ${d.vueltas} vueltas` }),
+      Plot.text(pts.filter((d) => Math.abs(d.pc1) > 3 || Math.abs(d.pc2) > 2.2), { x: "pc1", y: "pc2", text: (d) => "#" + d.issue, dx: 8, textAnchor: "start" })] }),
+    `<b>Biplot sin flechas.</b> Variables en log(1 + x) y estandarizadas. Los issues raros quedan lejos del origen y llevan su número.`);
+  const cargas = ks.flatMap((k, j) => [{ v: k, pc: "PC1", c: p.comps[0][j] }, { v: k, pc: "PC2", c: p.comps[1][j] }]);
+  put("cargas", Plot.plot({ ...base, width: 470, height: 380, marginLeft: 80, x: { label: "carga", domain: [-1, 1], grid: true }, y: { label: null }, fy: { label: null },
+    marks: [Plot.barX(cargas, { x: "c", y: "v", fy: "pc", fill: (d) => (d.c >= 0 ? "#257de0" : "#ec4647"), inset: 2 }), Plot.ruleX([0])] }),
+    `<b>Cargas</b> de cada variable en las dos componentes.`);
+}
+
+// §8 ------------------------------------------------------------
+{
+  const ss = D.sesiones.filter((s) => s.hitRatio != null && s.apiRatio != null);
+  const tipos = ["router", "fase", "respuestas"];
+  const col = { router: "#257de0", fase: "#f47230", respuestas: "#00b894" };
+  const p = (id, k, lab) => put(id, Plot.plot({ ...base, width: 470, height: 260, marginLeft: 80, x: { label: lab, domain: [k === "hitRatio" ? 0.6 : 0, 1], grid: true, tickFormat: "%" }, y: { label: null, domain: tipos },
+    marks: [Plot.boxX(ss, { x: k, y: "tipo", fill: (d) => col[d.tipo], fillOpacity: .3, stroke: (d) => col[d.tipo] })] }),
+    `<b>Caja y bigotes</b> (Tukey, 1,5·IQR). «router» es siguiente-fase en el host; «fase», los skills de fase en el sandbox.`);
+  p("cache", "hitRatio", "fracción de tokens leídos de caché");
+  p("api", "apiRatio", "tiempo de API / tiempo total");
+}
+</script>
+</body>
+</html>
