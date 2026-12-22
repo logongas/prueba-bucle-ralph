@@ -1,4 +1,4 @@
-Lee `agents.config.js`: dice cómo es este proyecto (repositorio, wiki, planes).
+Lee `agents.config.json`: dice cómo es este proyecto (repositorio, wiki, planes, rama principal de desarrollo).
 
 ## Documentación del proyecto
 Al empezar cualquier tarea, lee el `index.md` y el `wiki-read.md` de la wiki.
