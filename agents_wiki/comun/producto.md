@@ -6,7 +6,7 @@ tags: []
 
 # Producto
 
-Una lista de tareas personal, pequeña a propósito: su razón de ser es servir de banco de pruebas a la fábrica de software del repositorio (`factory/`), no la aplicación en sí.
+Una lista de tareas personal. Es una aplicación de prueba, pequeña a propósito.
 
 - **Para quién.** Una sola persona, sin usuarios ni inicio de sesión.
 - **Qué se puede hacer.** Añadir una tarea, ver la lista de tareas, completar una tarea, borrar una tarea y ver cuántas tareas lleva completadas («Llevas N completadas» debajo de la lista, con el recuento que da el servidor). Cada capacidad se construye en su propio issue.

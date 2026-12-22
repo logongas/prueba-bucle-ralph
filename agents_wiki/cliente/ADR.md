@@ -17,7 +17,6 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 **Alternativas descartadas:**
 
 - Angular 20: cumple, pero su soporte LTS ya ha acabado.
-- Angular 22: pide Node ≥22.22.3, y el sandbox de la fábrica tiene Node 22.22.1.
 - Quedarse en Angular 19 con Material 19 y adaptar las plantillas (`mat-icon-button`, `mat-flat-button`): obliga a cambiar el código que se copia de las páginas de clase.
 - Las migraciones opcionales de `ng update` (zoneless, el builder `@angular/build`, Vitest en vez de Karma): no hacen falta para los diálogos y cambian cómo se compila y se prueba.
 
