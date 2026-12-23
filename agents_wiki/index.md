@@ -20,7 +20,7 @@ La wiki responde qué hace el proyecto y con qué conceptos del dominio, cómo e
 - [Decisiones comunes](comun/ADR.md) — Decisiones que afectan a todo el proyecto, empezando por cómo se usa OKF en la wiki
 - [Glosario](comun/glosario.md) — Las palabras del dominio de la lista de tareas y qué significan
 - [Desarrollo](comun/desarrollo.md) — Cómo se compila, se prueba y se arranca el proyecto con las recetas de just
-- [Claude en GitHub Actions](comun/claude-en-github.md) — Cómo se lanza Claude Code desde GitHub Actions sobre una rama: el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios y las reglas de seguridad
+- [Claude en GitHub Actions](comun/claude-en-github.md) — Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios y las reglas de seguridad
 
 ## Cliente
 - [Arquitectura del cliente](cliente/arquitectura.md) — Cómo está hecho el cliente Angular: Angular 21 con Material 21, la estructura de carpetas (features/, shared/, api/), los nombres, los selectores y las rutas, el marco de los diálogos (mlt-dialogo) y cómo se crea y se abre un diálogo (DialogoConfirmar), los servicios de api/ que hacen las peticiones al servidor, los estilos globales (tema precompilado de Material y styles.scss con el SASS de src/styles/) y la fuente de los iconos

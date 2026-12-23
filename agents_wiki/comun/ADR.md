@@ -64,3 +64,14 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 - `claude-code-action`: comprueba el permiso de quien lanza, pero no el del autor de un issue cuyo texto sea el prompt, y está pensada para crear sus propias ramas y comentarios.
 
 **Consecuencias:** la comprobación de permisos y la subida de los cambios son código propio, en `.github/`, y hay que mantenerlos.
+
+## ADR-06 · Un issue solo lanza a Claude si su autor y quien pone la etiqueta tienen escritura
+
+**Contexto:** el repositorio es público y cualquiera puede crear un issue, cuyo texto es el prompt.
+
+**Decisión:** la señal es la etiqueta `claude`, y el workflow consulta a GitHub el permiso de las dos personas antes de arrancar Claude. La regla se aplica en [claude-en-github.md](claude-en-github.md).
+
+**Alternativas descartadas:**
+- Fiarse solo de la etiqueta: un desconocido podría esconder instrucciones en el texto, por ejemplo en un comentario HTML, y que alguien la pusiera sin verlas.
+
+**Consecuencias:** para atender el issue de un desconocido, alguien con escritura crea otro con sus palabras.
