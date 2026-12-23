@@ -1,12 +1,12 @@
 ---
 type: tecnico
-description: "Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios, qué se comprueba después, qué significa una ejecución en rojo, dónde están los logs y las reglas de seguridad"
+description: "Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios, qué se comprueba después, el comentario del gasto y qué significa su dinero, qué significa una ejecución en rojo, dónde están los logs y las reglas de seguridad"
 tags: []
 ---
 
 # Claude en GitHub Actions
 
-El workflow `Claude` pide desde GitHub un cambio en una rama: Claude Code lo programa en una máquina de GitHub y los commits se suben directamente a esa rama, sin pull request. Después, en otra máquina, se comprueba que lo que ha quedado en la rama compila, pasa los tests y arranca. Se usa `claude -p`, no la action oficial (ADR-05 de [ADR.md](ADR.md)).
+El workflow `Claude` pide desde GitHub un cambio en una rama: Claude Code lo programa en una máquina de GitHub y los commits se suben directamente a esa rama, sin pull request. Después, en otra máquina, se comprueba que lo que ha quedado en la rama compila, pasa los tests y arranca, y al final se dice [lo que ha costado](#el-gasto). Se usa `claude -p`, no la action oficial (ADR-05 de [ADR.md](ADR.md)).
 
 ## Cómo se lanza
 
@@ -33,7 +33,7 @@ gh run watch
 - Claude recibe solo el campo `Prompt`: ni el título ni los comentarios. Vale el texto que tenía el issue al ponerle la etiqueta; lo que se edite después no cuenta, tampoco en un re-run.
 - La etiqueta se queda puesta y el issue no se cierra. Para relanzarlo, se quita la etiqueta y se vuelve a poner.
 - El workflow lee el texto del issue, no el formulario: un issue escrito sin él vale si tiene una línea `### Rama`, su valor, una línea `### Prompt` y su valor (`.github/claude/leer-peticion.sh`).
-- El resultado se ve en la pestaña Actions y en la rama. En el issue solo se comenta cuando se rechaza.
+- El resultado se ve en la pestaña Actions y en la rama. El issue recibe un comentario con [el gasto y el resultado](#el-gasto) o, si la petición se rechaza, con el motivo.
 
 ### Rechazos
 
@@ -74,9 +74,34 @@ El job `comprobar` de `claude-ejecutar.yml` corre después de `subir`, en una m�
 
 Al final se ejecuta siempre `just stop`. Los tests e2e (`just test-online-slow`) no se pasan en la Action.
 
-El resultado de cada paso (`bien`, `mal` o `no ejecutado`) queda en una tabla en el resumen de la ejecución y en las salidas del job (`.github/claude/resumen-comprobacion.sh`). No se comenta en el issue.
+El resultado de cada paso (`bien`, `mal` o `no ejecutado`) queda en una tabla en el resumen de la ejecución y en las salidas del job (`.github/claude/resumen-comprobacion.sh`), de donde lo coge el [comentario del gasto](#el-gasto).
 
 `comprobar` se ejecuta siempre que `subir` acabe bien, también si Claude ha fallado. Si `subir` falla o no llega a ejecutarse, no hay comprobación.
+
+## El gasto
+
+El job `gasto`, el último de `claude-ejecutar.yml`, escribe un texto en el resumen de la ejecución y, si venía de un issue, lo publica además como comentario, uno nuevo por cada ejecución (`.github/claude/comentario-gasto.sh`). Se ejecuta aunque fallen los demás jobs, pero no si la ejecución se cancela ni si la petición se rechaza.
+
+Lleva:
+
+- Un aviso si Claude ha terminado con error.
+- Una tabla con una fila por modelo, de más a menos caro, y otra de total: dinero en dólares (4 decimales) y tokens de entrada, de salida, de caché leída y de caché escrita. Claude Code puede usar por dentro otros modelos además de Sonnet, y salen también.
+- Los turnos y la duración de Claude.
+- Cómo han acabado `subir` y `comprobar`, y cada paso de `comprobar` (`bien`, `mal` o `no ejecutado`).
+- Enlaces al commit que ha quedado en la rama (aunque Claude no haya dejado ninguno nuevo) y a la ejecución.
+
+### Qué significa el dinero
+
+- **Es el precio de lista de la API, no lo que se paga**: Claude va con la suscripción del dueño. Sirve de referencia para comparar ejecuciones.
+- El total es la suma de las filas ya redondeadas, para que cuadre a la vista. Puede diferir del `total_cost_usd` que da Claude, que solo se enseña cuando no hay desglose por modelo.
+- Un dato que falta sale como `—` y no cuenta en el total.
+
+### De dónde sale y cuándo no se conoce
+
+`trabajar` saca del JSON de Claude solo los números, si ha terminado con error y los nombres de los modelos (`.github/claude/extraer-gasto.sh`), y los guarda 30 días en el artefacto `gasto` (fichero `gasto.json`), también si Claude ha fallado. El texto que escribe Claude no se guarda.
+
+- Si Claude no deja un resultado, no hay artefacto y el gasto no se conoce, aunque haya gastado.
+- Si GitHub corta el job a las 6 horas, se pierden los cambios y el dato del gasto.
 
 ## Qué significa el rojo
 
@@ -88,6 +113,7 @@ La ejecución sale en rojo si falla cualquier job, así que el rojo por sí solo
 | `trabajar` | Ha fallado la preparación de la máquina, Claude o el guardado de sus commits | Solo si `subir` está en verde |
 | `subir` | Conflicto en el rebase o el push no ha funcionado | No. Si Claude ha dejado commits, están en el artefacto `claude-bundle` |
 | `comprobar` | Lo que hay en la rama no compila, no pasa los tests o no arranca, o ha fallado la preparación de la máquina | Sí |
+| `gasto` | No se ha podido escribir el gasto en el resumen o en el issue | Solo si `subir` está en verde |
 
 La Action no corrige lo que falle en `comprobar`: se vuelve a lanzar con otro prompt.
 
@@ -120,10 +146,13 @@ El token no se pega nunca en un chat, un issue ni un fichero.
 | Job | Qué hace | Permisos del `GITHUB_TOKEN` | Token de Claude |
 |-----|----------|-----------------------------|-----------------|
 | `permiso` | Comprueba el permiso, lee la rama y el prompt, mira que la rama exista, deja el prompt como artefacto y, si algo falla, lo explica en el issue | `contents: read`, `issues: write` (para ese comentario) | No |
-| `ejecutar` | Llama a `claude-ejecutar.yml`, con los tres jobs siguientes | `contents: write` | Lo recibe y lo pasa |
-| `trabajar` | Prepara Ubuntu, lanza Claude y guarda sus commits como artefacto | `contents: read` | Sí, solo en el paso que lanza a Claude |
+| `ejecutar` | Llama a `claude-ejecutar.yml`, con los cuatro jobs siguientes | `contents: write`, `issues: write` | Lo recibe y lo pasa |
+| `trabajar` | Prepara Ubuntu, lanza Claude y guarda como artefactos sus commits y el gasto | `contents: read` | Sí, solo en el paso que lanza a Claude |
 | `subir` | Sube los commits a la rama | `contents: write` | No |
 | `comprobar` | Compila, prueba y arranca lo que ha quedado en la rama, y deja el resumen y los logs | `contents: read` | No |
+| `gasto` | Escribe el gasto y el resultado en el resumen y, si hay issue, lo comenta | `issues: write` | No |
+
+`gasto` baja los scripts sin `contents: read` porque el repositorio es público; si dejara de serlo, lo necesitaría.
 
 ## Reglas de seguridad
 
