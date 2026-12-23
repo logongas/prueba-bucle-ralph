@@ -1,12 +1,12 @@
 ---
 type: tecnico
-description: "Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios y las reglas de seguridad"
+description: "Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios, qué se comprueba después, qué significa una ejecución en rojo, dónde están los logs y las reglas de seguridad"
 tags: []
 ---
 
 # Claude en GitHub Actions
 
-El workflow `Claude` pide desde GitHub un cambio en una rama: Claude Code lo programa en una máquina de GitHub y los commits se suben directamente a esa rama, sin pull request. Se usa `claude -p`, no la action oficial (ADR-05 de [ADR.md](ADR.md)).
+El workflow `Claude` pide desde GitHub un cambio en una rama: Claude Code lo programa en una máquina de GitHub y los commits se suben directamente a esa rama, sin pull request. Después, en otra máquina, se comprueba que lo que ha quedado en la rama compila, pasa los tests y arranca. Se usa `claude -p`, no la action oficial (ADR-05 de [ADR.md](ADR.md)).
 
 ## Cómo se lanza
 
@@ -61,6 +61,43 @@ Claude usa siempre el modelo Sonnet y no pide permiso para nada (`--dangerously-
 - Si la rama ha avanzado mientras Claude trabajaba, se hace un rebase. Si hay conflicto no se fuerza nada: la ejecución falla y los commits quedan en el artefacto. Tampoco se sube si Claude deja commits distintos en la rama de trabajo y fuera de ella.
 - GitHub rechaza que se suban con el `GITHUB_TOKEN` cambios en `.github/workflows/`: esos no se pueden pedir a Claude por aquí.
 
+## Qué se comprueba
+
+El job `comprobar` de `claude-ejecutar.yml` corre después de `subir`, en una máquina limpia, sobre el commit que ha quedado en la rama (si Claude no ha dejado commits, el último de la rama). Los cambios ya están subidos: la comprobación no los deshace, solo decide el color de la ejecución. Como ejecuta código de la rama de trabajo, no recibe secretos y su `GITHUB_TOKEN` solo puede leer.
+
+| Paso | Qué hace | Cuándo se ejecuta |
+|------|----------|-------------------|
+| Compilar | `just build` | Si la máquina se ha preparado bien |
+| Tests | `just test-offline-fast` | Si compila |
+| Arrancar | `just start` | Si compila, aunque fallen los tests |
+| Responde | `just info` da `running: true` en `back` y `front`, y `http://localhost:8080/health` y `http://localhost:4200` responden 200 (`.github/claude/comprobar-arranque.sh`) | Si arranca |
+
+Al final se ejecuta siempre `just stop`. Los tests e2e (`just test-online-slow`) no se pasan en la Action.
+
+El resultado de cada paso (`bien`, `mal` o `no ejecutado`) queda en una tabla en el resumen de la ejecución y en las salidas del job (`.github/claude/resumen-comprobacion.sh`). No se comenta en el issue.
+
+`comprobar` se ejecuta siempre que `subir` acabe bien, también si Claude ha fallado. Si `subir` falla o no llega a ejecutarse, no hay comprobación.
+
+## Qué significa el rojo
+
+La ejecución sale en rojo si falla cualquier job, así que el rojo por sí solo no dice si los cambios están en la rama. Lo dice el job que ha fallado:
+
+| Job en rojo | Qué ha pasado | ¿Están los cambios en la rama? |
+|-------------|---------------|--------------------------------|
+| `permiso` | La petición se ha rechazado (ver [Rechazos](#rechazos)) | No: Claude no ha arrancado |
+| `trabajar` | Ha fallado la preparación de la máquina, Claude o el guardado de sus commits | Solo si `subir` está en verde |
+| `subir` | Conflicto en el rebase o el push no ha funcionado | No. Si Claude ha dejado commits, están en el artefacto `claude-bundle` |
+| `comprobar` | Lo que hay en la rama no compila, no pasa los tests o no arranca, o ha fallado la preparación de la máquina | Sí |
+
+La Action no corrige lo que falle en `comprobar`: se vuelve a lanzar con otro prompt.
+
+## Dónde están los logs
+
+- El log de cada job, en la pestaña Actions o con `gh run view <id> --log-failed`. La salida de los tests sale también ahí.
+- El artefacto `claude-logs` (30 días) tiene los `.run/*.log` de `comprobar`: `test-servidor.log`, `test-cliente.log`, `back.log` y `front.log` (ver [Desarrollo](desarrollo.md#logs)). Se baja con `gh run download <id> -n claude-logs`.
+- **Si falla la compilación no hay artefacto `claude-logs`**: `just build` no escribe en `.run/`, y el error está en el log del job `comprobar`.
+- La conversación de Claude no queda en ningún log ni artefacto. Si Claude falla, el log de `trabajar` dice solo el motivo.
+
 ## El secreto
 
 Claude se autentica con el token de la suscripción del dueño, guardado en el secreto del repositorio `CLAUDE_CODE_OAUTH_TOKEN`. Caduca al año. Para crearlo o renovarlo, el dueño, en su ordenador:
@@ -76,16 +113,17 @@ El token no se pega nunca en un chat, un issue ni un fichero.
 |---------|--------|
 | `.github/workflows/claude.yml` | La entrada, a mano (`workflow_dispatch`) o desde un issue (`issues`, al etiquetar): comprueba quién lo pide y llama al siguiente, con una cola por rama |
 | `.github/workflows/claude-ejecutar.yml` | El trabajo (`workflow_call`). Está aparte para que la cola lo cubra entero |
-| `.github/actions/preparar-ubuntu/action.yml` | Instala en el runner lo que necesita el proyecto (ver [Desarrollo](desarrollo.md)) |
+| `.github/actions/preparar-ubuntu/action.yml` | Instala en el runner lo que necesita el proyecto (ver [Desarrollo](desarrollo.md)). Lo usan `trabajar` y `comprobar` |
 | `.github/claude/*.sh` | Los pasos con lógica, que así se pueden probar en local |
 | `.github/ISSUE_TEMPLATE/claude.yml` | El formulario del issue. Sus etiquetas `Rama` y `Prompt` y su orden no se cambian, porque el workflow busca esos títulos. No lleva `labels:`, porque GitHub pondría la etiqueta también al issue de un desconocido |
 
 | Job | Qué hace | Permisos del `GITHUB_TOKEN` | Token de Claude |
 |-----|----------|-----------------------------|-----------------|
 | `permiso` | Comprueba el permiso, lee la rama y el prompt, mira que la rama exista, deja el prompt como artefacto y, si algo falla, lo explica en el issue | `contents: read`, `issues: write` (para ese comentario) | No |
-| `ejecutar` | Llama a `claude-ejecutar.yml`, con los dos jobs siguientes | `contents: write` | Lo recibe y lo pasa |
+| `ejecutar` | Llama a `claude-ejecutar.yml`, con los tres jobs siguientes | `contents: write` | Lo recibe y lo pasa |
 | `trabajar` | Prepara Ubuntu, lanza Claude y guarda sus commits como artefacto | `contents: read` | Sí, solo en el paso que lanza a Claude |
 | `subir` | Sube los commits a la rama | `contents: write` | No |
+| `comprobar` | Compila, prueba y arranca lo que ha quedado en la rama, y deja el resumen y los logs | `contents: read` | No |
 
 ## Reglas de seguridad
 
