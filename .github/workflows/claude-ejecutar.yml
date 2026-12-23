@@ -1,5 +1,5 @@
 # El trabajo de Claude sobre una rama. Lo llama claude.yml, que antes comprueba quién lo pide
-# y pone la cola por rama. Quien lo llama tiene que conceder "contents: write".
+# y pone la cola por rama. Quien lo llama tiene que conceder "contents: write" e "issues: write".
 name: Claude (ejecutar)
 
 on:
@@ -102,6 +102,25 @@ jobs:
         with:
           name: claude-bundle
           path: ${{ runner.temp }}/claude.bundle
+          retention-days: 30
+          if-no-files-found: error
+          overwrite: true
+
+      # Antes de comprobar el resultado: también se apunta si Claude ha fallado.
+      - name: Sacar el gasto
+        id: gasto
+        if: ${{ !cancelled() && steps.claude.outcome != 'skipped' }}
+        env:
+          FICHERO_RESULTADO: ${{ runner.temp }}/claude-resultado.json
+          FICHERO_GASTO: ${{ runner.temp }}/gasto.json
+        run: bash "$GITHUB_WORKSPACE/ci/.github/claude/extraer-gasto.sh"
+
+      - name: Subir el gasto como artefacto
+        if: ${{ !cancelled() && steps.gasto.outputs.hay-gasto == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gasto
+          path: ${{ runner.temp }}/gasto.json
           retention-days: 30
           if-no-files-found: error
           overwrite: true
@@ -243,3 +262,49 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
           overwrite: true
+
+  # El último: dice lo que ha costado y cómo ha acabado, aunque fallen los demás. Un comentario nuevo
+  # por ejecución. No tiene "contents": para el checkout basta, porque el repositorio es público; si
+  # dejara de serlo, necesitaría "contents: read".
+  gasto:
+    name: gasto
+    needs: [trabajar, subir, comprobar]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Bajar los scripts del workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: ci
+          persist-credentials: false
+
+      # No existe si Claude no ha llegado a dejar un resultado: el comentario dice que no se conoce.
+      - name: Bajar el gasto
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gasto
+          path: ${{ runner.temp }}/gasto
+
+      - name: Escribir el gasto en el resumen y en el issue
+        shell: bash
+        env:
+          FICHERO_GASTO: ${{ runner.temp }}/gasto/gasto.json
+          RESULTADO_SUBIR: ${{ needs.subir.result }}
+          SHA: ${{ needs.subir.outputs.sha }}
+          RESULTADO_COMPROBAR: ${{ needs.comprobar.result }}
+          COMPILAR: ${{ needs.comprobar.outputs.compilar }}
+          TESTS: ${{ needs.comprobar.outputs.tests }}
+          ARRANCAR: ${{ needs.comprobar.outputs.arrancar }}
+          RESPONDE: ${{ needs.comprobar.outputs.responde }}
+          NUMERO_ISSUE: ${{ inputs.numero-issue }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash "$GITHUB_WORKSPACE/ci/.github/claude/comentario-gasto.sh" > "$RUNNER_TEMP/comentario.md"
+          cat "$RUNNER_TEMP/comentario.md" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n $NUMERO_ISSUE ]]; then
+            gh issue comment "$NUMERO_ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comentario.md"
+          fi

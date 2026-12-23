@@ -106,8 +106,10 @@ jobs:
     concurrency:
       group: claude-${{ needs.permiso.outputs.rama }}
       queue: max
+    # La suma de lo que piden los jobs de claude-ejecutar.yml.
     permissions:
       contents: write
+      issues: write # Para el comentario del gasto.
     uses: ./.github/workflows/claude-ejecutar.yml
     with:
       rama: ${{ needs.permiso.outputs.rama }}
