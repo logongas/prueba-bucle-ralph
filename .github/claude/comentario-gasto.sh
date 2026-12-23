@@ -12,8 +12,10 @@
 #   RESULTADO_SUBIR     needs.subir.result
 #   SHA                 needs.subir.outputs.sha, el commit que ha quedado en la rama.
 #   RESULTADO_COMPROBAR needs.comprobar.result
-#   COMPILAR, TESTS, ARRANCAR, RESPONDE
+#   COMPILAR, TESTS, ARRANCAR, RESPONDE, E2E
 #                       Salidas de comprobar (bien, mal o no ejecutado). Vacías: no ejecutado.
+#   URL_E2E             needs.comprobar.outputs.url-artefacto-e2e. Solo se enlaza si es un artefacto
+#                       de esta ejecución.
 #   GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID  Las pone GitHub. Obligatorias.
 
 set -euo pipefail
@@ -108,6 +110,7 @@ resultados() {
   fila_resultado "Tests" "${TESTS:-}"
   fila_resultado "Arrancar" "${ARRANCAR:-}"
   fila_resultado "Responde" "${RESPONDE:-}"
+  fila_resultado "Tests e2e" "${E2E:-}"
 }
 
 enlaces() {
@@ -116,7 +119,14 @@ enlaces() {
   else
     echo "- Commit que ha quedado en la rama: no se conoce"
   fi
-  echo "- [Ejecución]($repositorio/actions/runs/$GITHUB_RUN_ID)"
+  local ejecucion="$repositorio/actions/runs/$GITHUB_RUN_ID"
+  echo "- [Ejecución]($ejecucion)"
+  # El prefijo va entre comillas: se compara letra a letra, no como patrón.
+  if [[ ${URL_E2E:-} == "$ejecucion/artifacts/"* && ${URL_E2E#"$ejecucion/artifacts/"} =~ ^[0-9]+$ ]]; then
+    echo "- [Vídeos e informe de los tests e2e]($URL_E2E) (para descargarlo hay que haber entrado en GitHub)"
+  else
+    echo "- Vídeos e informe de los tests e2e: no hay"
+  fi
 }
 
 echo "## Gasto de Claude"

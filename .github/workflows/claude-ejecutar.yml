@@ -193,6 +193,10 @@ jobs:
       tests: ${{ steps.resumen.outputs.tests }}
       arrancar: ${{ steps.resumen.outputs.arrancar }}
       responde: ${{ steps.resumen.outputs.responde }}
+      e2e: ${{ steps.resumen.outputs.e2e }}
+      # "true" si el artefacto e2e se ha subido con el informe de Playwright; si no, "false".
+      hay-informe: ${{ steps.artefacto-e2e.outcome == 'success' && steps.preparar-e2e.outputs.hay-informe || 'false' }}
+      url-artefacto-e2e: ${{ steps.artefacto-e2e.outputs.artifact-url }}
     steps:
       - name: Bajar los scripts del workflow
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -236,6 +240,16 @@ jobs:
         working-directory: proyecto
         run: bash "$GITHUB_WORKSPACE/ci/.github/claude/comprobar-arranque.sh"
 
+      # También si han fallado pasos anteriores, mientras "just start" haya acabado bien: ya ha visto
+      # responder a back y front. No se exige el paso "responde", para que un fallo suyo no deje sin e2e.
+      - name: Pasar los tests e2e
+        id: e2e
+        if: ${{ !cancelled() && steps.arrancar.outcome == 'success' }}
+        working-directory: proyecto
+        run: |
+          bash "$GITHUB_WORKSPACE/ci/.github/claude/artefacto-e2e.sh" limpiar
+          just test-online-slow
+
       - name: Parar
         if: ${{ always() }}
         working-directory: proyecto
@@ -249,6 +263,7 @@ jobs:
           TESTS: ${{ steps.tests.outcome }}
           ARRANCAR: ${{ steps.arrancar.outcome }}
           RESPONDE: ${{ steps.responde.outcome }}
+          E2E: ${{ steps.e2e.outcome }}
         run: bash "$GITHUB_WORKSPACE/ci/.github/claude/resumen-comprobacion.sh"
 
       # Después de parar, para que estén completos. No hay ninguno si no se llega a los tests.
@@ -258,6 +273,29 @@ jobs:
         with:
           name: claude-logs
           path: proyecto/.run/*.log
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: warn
+          overwrite: true
+
+      # También si los e2e han fallado. Si no se han ejecutado, no se sube nada.
+      - name: Preparar el artefacto de los e2e
+        id: preparar-e2e
+        if: ${{ !cancelled() && (steps.e2e.outcome == 'success' || steps.e2e.outcome == 'failure') }}
+        working-directory: proyecto
+        run: bash "$GITHUB_WORKSPACE/ci/.github/claude/artefacto-e2e.sh" preparar
+
+      # Con dos rutas, la raíz del artefacto es su antecesor común, proyecto/: dentro quedan
+      # .run/videos/ y cliente/playwright-report/.
+      - name: Subir los vídeos y el informe como artefacto
+        id: artefacto-e2e
+        if: ${{ !cancelled() && steps.preparar-e2e.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e
+          path: |
+            proyecto/.run/videos/
+            proyecto/cliente/playwright-report/
           include-hidden-files: true
           retention-days: 30
           if-no-files-found: warn
@@ -300,6 +338,8 @@ jobs:
           TESTS: ${{ needs.comprobar.outputs.tests }}
           ARRANCAR: ${{ needs.comprobar.outputs.arrancar }}
           RESPONDE: ${{ needs.comprobar.outputs.responde }}
+          E2E: ${{ needs.comprobar.outputs.e2e }}
+          URL_E2E: ${{ needs.comprobar.outputs.url-artefacto-e2e }}
           NUMERO_ISSUE: ${{ inputs.numero-issue }}
           GH_TOKEN: ${{ github.token }}
         run: |
