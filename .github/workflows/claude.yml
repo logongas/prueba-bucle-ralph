@@ -109,7 +109,7 @@ jobs:
     # La suma de lo que piden los jobs de claude-ejecutar.yml.
     permissions:
       contents: write
-      issues: write # Para el comentario del gasto.
+      issues: write # Para los comentarios del progreso de un plan y del gasto.
       pages: write # Para publicar en GitHub Pages.
       id-token: write # Lo exige la publicación en Pages.
     uses: ./.github/workflows/claude-ejecutar.yml

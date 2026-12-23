@@ -24,10 +24,16 @@ unset ANTHROPIC_API_KEY
 instrucciones='Antes de empezar, lee el fichero AGENTS.md de la raíz del proyecto y haz lo que dice.
 Trabajas en una máquina de GitHub Actions, sin nadie a quien preguntar: si algo no está claro, decide tú.
 Comprueba tu trabajo con las recetas de just (just build, just test-offline-fast...).
-No hagas git push ni cambies de rama: de subir los commits se ocupa el workflow.'
+No hagas git push ni cambies de rama: de subir los commits se ocupa el workflow.
+Si aplicas un plan con /do-plan-aplicar:
+- No abras agent-progress ni preguntes si hay que abrirlo.
+- Si el plan ya está aplicado (tiene su .aplicado.json definitivo, el que no empieza por punto), para sin hacer nada y dilo.
+- Marca cada tarea en el fichero del plan en cuanto la termines, antes de empezar la siguiente: el progreso del issue se saca de ahí.'
 
+# Sin tareas en segundo plano: con «claude -p» y subagentes en segundo plano, el principal
+# espera de más con sleep o acaba dejando a los subagentes a medias.
 codigo=0
-claude -p --model sonnet --dangerously-skip-permissions --output-format json \
+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 claude -p --model sonnet --dangerously-skip-permissions --output-format json \
   --append-system-prompt "$instrucciones" \
   <"$FICHERO_PROMPT" >"$FICHERO_RESULTADO" 2>"$FICHERO_ERRORES" || codigo=$?
 

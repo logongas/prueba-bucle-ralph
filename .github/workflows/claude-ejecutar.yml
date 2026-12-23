@@ -31,8 +31,11 @@ jobs:
   trabajar:
     name: trabajar
     runs-on: ubuntu-24.04
+    # "issues: write" es para el comentario del progreso de un plan. El GITHUB_TOKEN solo va en el
+    # "env:" de los dos pasos del progreso: a Claude no se le da.
     permissions:
       contents: read
+      issues: write
     outputs:
       sha-base: ${{ steps.base.outputs.sha }}
       hay-bundle: ${{ steps.guardar.outputs.hay-bundle }}
@@ -69,12 +72,33 @@ jobs:
           curl -fsSL https://claude.ai/install.sh | bash
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      - name: Instalar los skills de agent-kit
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/ci/.github/claude/instalar-skills.sh"
+
       - name: Apuntar el punto de partida
         id: base
         working-directory: proyecto
         run: |
           git for-each-ref --format='%(objectname)' refs/remotes refs/tags > "$RUNNER_TEMP/refs-de-partida"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # Si el prompt de un issue aplica un plan, comenta en el issue sus tareas. El vigilante queda en
+      # segundo plano hasta "Acabar el progreso"; su salida va a un fichero para que este paso no
+      # se quede esperándolo.
+      - name: Empezar el progreso
+        if: ${{ inputs.numero-issue != '' }}
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMERO_ISSUE: ${{ inputs.numero-issue }}
+          FICHERO_PROMPT: ${{ runner.temp }}/peticion/prompt.txt
+          CARPETA_PROYECTO: ${{ github.workspace }}/proyecto
+        run: |
+          python3 "$GITHUB_WORKSPACE/ci/.github/claude/progreso.py" empezar
+          python3 "$GITHUB_WORKSPACE/ci/.github/claude/progreso.py" vigilar \
+            </dev/null >"$RUNNER_TEMP/progreso-vigilante.log" 2>&1 &
 
       - name: Lanzar Claude
         id: claude
@@ -85,6 +109,19 @@ jobs:
           FICHERO_RESULTADO: ${{ runner.temp }}/claude-resultado.json
           FICHERO_ERRORES: ${{ runner.temp }}/claude-errores.log
         run: bash "$GITHUB_WORKSPACE/ci/.github/claude/ejecutar-claude.sh"
+
+      # También si Claude falla o se cancela la ejecución.
+      - name: Acabar el progreso
+        if: ${{ always() && inputs.numero-issue != '' }}
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 "$GITHUB_WORKSPACE/ci/.github/claude/progreso.py" acabar
+          if [[ -f $RUNNER_TEMP/progreso-vigilante.log ]]; then
+            cat "$RUNNER_TEMP/progreso-vigilante.log"
+          fi
 
       - name: Guardar los cambios
         id: guardar
