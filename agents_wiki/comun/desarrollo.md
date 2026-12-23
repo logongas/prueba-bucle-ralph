@@ -37,6 +37,8 @@ La primera vez hay que instalar el navegador, desde `cliente/`, con `npx playwri
 
 El vídeo se graba siempre, con el cursor, el nombre de cada acción y 0,8 s por acción, para poder seguirlo al verlo. Quedan en `.run/videos/`, un `.webm` por test, solo los de la última ejecución.
 
+El workflow de [Claude en GitHub Actions](claude-en-github.md#tests-e2e) también los pasa, y deja sus vídeos y el informe de Playwright como artefacto de la ejecución.
+
 ## Puertos
 
 El servidor escucha en `http://localhost:8080` y el cliente en `http://localhost:4200`. Son fijos (ADR-04 de [ADR.md](ADR.md)): no se cambian con `BACK_PORT` ni `FRONT_PORT` en un `.env`. Si alguno está ocupado, `just start` falla con un aviso.

@@ -1,12 +1,12 @@
 ---
 type: tecnico
-description: "Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios, qué se comprueba después, el comentario del gasto y qué significa su dinero, qué significa una ejecución en rojo, dónde están los logs y las reglas de seguridad"
+description: "Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios, qué se comprueba después, los tests e2e y el artefacto con sus vídeos, el comentario del gasto y qué significa su dinero, qué significa una ejecución en rojo, dónde están los logs y las reglas de seguridad"
 tags: []
 ---
 
 # Claude en GitHub Actions
 
-El workflow `Claude` pide desde GitHub un cambio en una rama: Claude Code lo programa en una máquina de GitHub y los commits se suben directamente a esa rama, sin pull request. Después, en otra máquina, se comprueba que lo que ha quedado en la rama compila, pasa los tests y arranca, y al final se dice [lo que ha costado](#el-gasto). Se usa `claude -p`, no la action oficial (ADR-05 de [ADR.md](ADR.md)).
+El workflow `Claude` pide desde GitHub un cambio en una rama: Claude Code lo programa en una máquina de GitHub y los commits se suben directamente a esa rama, sin pull request. Después, en otra máquina, se comprueba que lo que ha quedado en la rama compila, pasa los tests, arranca y supera los [tests e2e](#tests-e2e), y al final se dice [lo que ha costado](#el-gasto). Se usa `claude -p`, no la action oficial (ADR-05 de [ADR.md](ADR.md)).
 
 ## Cómo se lanza
 
@@ -71,12 +71,30 @@ El job `comprobar` de `claude-ejecutar.yml` corre después de `subir`, en una m�
 | Tests | `just test-offline-fast` | Si compila |
 | Arrancar | `just start` | Si compila, aunque fallen los tests |
 | Responde | `just info` da `running: true` en `back` y `front`, y `http://localhost:8080/health` y `http://localhost:4200` responden 200 (`.github/claude/comprobar-arranque.sh`) | Si arranca |
+| Tests e2e | `just test-online-slow` | Si arranca, aunque hayan fallado los tests o el paso `Responde` |
 
-Al final se ejecuta siempre `just stop`. Los tests e2e (`just test-online-slow`) no se pasan en la Action.
+Al final se ejecuta siempre `just stop`.
 
 El resultado de cada paso (`bien`, `mal` o `no ejecutado`) queda en una tabla en el resumen de la ejecución y en las salidas del job (`.github/claude/resumen-comprobacion.sh`), de donde lo coge el [comentario del gasto](#el-gasto).
 
 `comprobar` se ejecuta siempre que `subir` acabe bien, también si Claude ha fallado. Si `subir` falla o no llega a ejecutarse, no hay comprobación.
+
+### Tests e2e
+
+Son los de [Desarrollo](desarrollo.md#tests-e2e), contra la app que se acaba de arrancar. Si alguno falla, `comprobar` sale en rojo.
+
+Si se han ejecutado, hayan pasado o no, la ejecución guarda 30 días el artefacto `e2e`, con:
+
+- `.run/videos/`: un `.webm` por test. Es una carpeta oculta: al descomprimir puede no verse.
+- `cliente/playwright-report/`: el informe de Playwright, que se abre por su `index.html`.
+
+Para descargarlo desde el navegador hay que haber entrado en GitHub. Está en la página de la ejecución y lo enlaza el [comentario del gasto](#el-gasto). También se baja con:
+
+```bash
+gh run download <id> -n e2e
+```
+
+Antes de los e2e se borran los vídeos y el informe que hubiera en la rama, y antes de subirlos se quitan los enlaces simbólicos (`.github/claude/artefacto-e2e.sh`). Como el repositorio es público, lo que se ve en los vídeos y en el informe no es secreto.
 
 ## El gasto
 
@@ -88,7 +106,7 @@ Lleva:
 - Una tabla con una fila por modelo, de más a menos caro, y otra de total: dinero en dólares (4 decimales) y tokens de entrada, de salida, de caché leída y de caché escrita. Claude Code puede usar por dentro otros modelos además de Sonnet, y salen también.
 - Los turnos y la duración de Claude.
 - Cómo han acabado `subir` y `comprobar`, y cada paso de `comprobar` (`bien`, `mal` o `no ejecutado`).
-- Enlaces al commit que ha quedado en la rama (aunque Claude no haya dejado ninguno nuevo) y a la ejecución.
+- Enlaces al commit que ha quedado en la rama (aunque Claude no haya dejado ninguno nuevo), a la ejecución y al artefacto `e2e` (ver [Tests e2e](#tests-e2e)). Si no hay artefacto, lo dice.
 
 ### Qué significa el dinero
 
@@ -112,14 +130,14 @@ La ejecución sale en rojo si falla cualquier job, así que el rojo por sí solo
 | `permiso` | La petición se ha rechazado (ver [Rechazos](#rechazos)) | No: Claude no ha arrancado |
 | `trabajar` | Ha fallado la preparación de la máquina, Claude o el guardado de sus commits | Solo si `subir` está en verde |
 | `subir` | Conflicto en el rebase o el push no ha funcionado | No. Si Claude ha dejado commits, están en el artefacto `claude-bundle` |
-| `comprobar` | Lo que hay en la rama no compila, no pasa los tests o no arranca, o ha fallado la preparación de la máquina | Sí |
+| `comprobar` | Lo que hay en la rama no compila, no pasa los tests o los e2e o no arranca, o ha fallado la preparación de la máquina | Sí |
 | `gasto` | No se ha podido escribir el gasto en el resumen o en el issue | Solo si `subir` está en verde |
 
 La Action no corrige lo que falle en `comprobar`: se vuelve a lanzar con otro prompt.
 
 ## Dónde están los logs
 
-- El log de cada job, en la pestaña Actions o con `gh run view <id> --log-failed`. La salida de los tests sale también ahí.
+- El log de cada job, en la pestaña Actions o con `gh run view <id> --log-failed`. La salida de los tests, también la de los e2e, sale ahí.
 - El artefacto `claude-logs` (30 días) tiene los `.run/*.log` de `comprobar`: `test-servidor.log`, `test-cliente.log`, `back.log` y `front.log` (ver [Desarrollo](desarrollo.md#logs)). Se baja con `gh run download <id> -n claude-logs`.
 - **Si falla la compilación no hay artefacto `claude-logs`**: `just build` no escribe en `.run/`, y el error está en el log del job `comprobar`.
 - La conversación de Claude no queda en ningún log ni artefacto. Si Claude falla, el log de `trabajar` dice solo el motivo.
@@ -149,7 +167,7 @@ El token no se pega nunca en un chat, un issue ni un fichero.
 | `ejecutar` | Llama a `claude-ejecutar.yml`, con los cuatro jobs siguientes | `contents: write`, `issues: write` | Lo recibe y lo pasa |
 | `trabajar` | Prepara Ubuntu, lanza Claude y guarda como artefactos sus commits y el gasto | `contents: read` | Sí, solo en el paso que lanza a Claude |
 | `subir` | Sube los commits a la rama | `contents: write` | No |
-| `comprobar` | Compila, prueba y arranca lo que ha quedado en la rama, y deja el resumen y los logs | `contents: read` | No |
+| `comprobar` | Compila, prueba, arranca y pasa los e2e a lo que ha quedado en la rama, y deja el resumen, los logs y el artefacto `e2e` | `contents: read` | No |
 | `gasto` | Escribe el gasto y el resultado en el resumen y, si hay issue, lo comenta | `issues: write` | No |
 
 `gasto` baja los scripts sin `contents: read` porque el repositorio es público; si dejara de serlo, lo necesitaría.
