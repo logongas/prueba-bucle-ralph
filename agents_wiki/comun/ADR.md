@@ -54,35 +54,13 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 
 **Consecuencias:** para arrancar la app hay que liberar antes esos puertos. Cambiarlos en el `.env` deja al cliente sin servidor.
 
-## ADR-05 · Claude se lanza en GitHub Actions con `claude -p`, no con la action oficial
+## ADR-05 · Los agentes en GitHub Actions se lanzan con agent-cloud, del kit, sin workflows propios
 
-**Contexto:** `anthropics/claude-code-action` ya sabe lanzar Claude Code en un workflow.
+**Contexto:** se quiere pedir desde GitHub un cambio en una rama a Claude u OpenCode.
 
-**Decisión:** el workflow instala Claude Code y ejecuta `claude -p`, y el push lo hace otro job. La regla se aplica en [claude-en-github.md](claude-en-github.md).
-
-**Alternativas descartadas:**
-- `claude-code-action`: comprueba el permiso de quien lanza, pero no el del autor de un issue cuyo texto sea el prompt, y está pensada para crear sus propias ramas y comentarios.
-
-**Consecuencias:** la comprobación de permisos y la subida de los cambios son código propio, en `.github/`, y hay que mantenerlos.
-
-## ADR-06 · Un issue solo lanza a Claude si su autor y quien pone la etiqueta tienen escritura
-
-**Contexto:** el repositorio es público y cualquiera puede crear un issue, cuyo texto es el prompt.
-
-**Decisión:** la señal es la etiqueta `claude`, y el workflow consulta a GitHub el permiso de las dos personas antes de arrancar Claude. La regla se aplica en [claude-en-github.md](claude-en-github.md).
+**Decisión:** el proyecto usa `agent-cloud`, de [agent-kit](https://github.com/logongas/agent-kit): solo tiene el workflow que llama al compartido, el formulario del issue y la preparación de la máquina. El permiso, la subida de los cambios, el progreso y el gasto son del kit, y sus decisiones están en el [ADR de agent-cloud](https://github.com/logongas/agent-kit/blob/master/agents_wiki/agent-cloud/ADR.md). La regla se aplica en [claude-en-github.md](claude-en-github.md).
 
 **Alternativas descartadas:**
-- Fiarse solo de la etiqueta: un desconocido podría esconder instrucciones en el texto, por ejemplo en un comentario HTML, y que alguien la pusiera sin verlas.
+- Workflows y scripts propios en `.github/`: hay que mantenerlos aquí, y un arreglo no llega a los demás proyectos.
 
-**Consecuencias:** para atender el issue de un desconocido, alguien con escritura crea otro con sus palabras.
-
-## ADR-07 · El progreso de un plan lo copia al issue un script, no Claude
-
-**Contexto:** al aplicar un plan desde un issue se quiere ver en él qué tareas van hechas. Claude no recibe el `GITHUB_TOKEN`, y `/do-plan-aplicar` ya marca cada tarea en el fichero del plan.
-
-**Decisión:** `.github/claude/progreso.py` corre a la vez que Claude, lee los checks de los ficheros y los copia a un comentario del issue. El token lo reciben solo los pasos que lo lanzan. La regla se aplica en [claude-en-github.md](claude-en-github.md).
-
-**Alternativas descartadas:**
-- Pedir a Claude en el prompt que cree y edite el comentario: hay que darle el token, gasta de la suscripción y puede olvidarse de marcar una tarea.
-
-**Consecuencias:** el progreso depende del formato de los checks de `/do-plan-aplicar`: si cambia, hay que cambiar el script. El script y Claude comparten máquina y usuario, así que el token no está aislado de él; por eso solo puede leer el repositorio y escribir en issues.
+**Consecuencias:** se usa lo último del `master` de agent-kit, así que un arreglo llega sin tocar este repositorio, y un fallo también.
