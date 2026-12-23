@@ -2,5 +2,5 @@
   "repositorio": "github",
   "wiki": "agents_wiki",
   "planes": "agents_plans",
-  "ramaPrincipalDesarrollo": "developer"
+  "ramaPrincipalDesarrollo": "master"
 }
