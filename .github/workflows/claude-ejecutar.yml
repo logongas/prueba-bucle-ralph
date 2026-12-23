@@ -13,6 +13,11 @@ on:
         description: Artefacto de esta ejecución que contiene el prompt en el fichero prompt.txt.
         type: string
         default: claude-prompt
+      numero-issue:
+        description: Número del issue que lo ha pedido. Vacío si se ha lanzado a mano.
+        type: string
+        required: false
+        default: ''
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true

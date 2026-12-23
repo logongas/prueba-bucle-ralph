@@ -1,0 +1,28 @@
+# Formulario para pedirle un cambio a Claude desde un issue.
+# Las etiquetas "Rama" y "Prompt" y su orden no se cambian: el workflow busca "### Rama" y
+# "### Prompt" en el texto del issue.
+# No lleva "labels:" a propósito: GitHub pondría la etiqueta también al issue de un desconocido.
+name: Claude
+description: Pedirle a Claude un cambio en una rama (solo para quien tiene permiso de escritura).
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Claude hace lo que pidas en la rama que indiques y sube los cambios a ella.
+
+        - **Solo funciona para quien tiene permiso de escritura** en el repositorio: lo necesitan el autor del issue y quien le pone la etiqueta.
+        - Crear el issue no lanza nada: **después de crearlo hay que ponerle la etiqueta `claude`**.
+  - type: input
+    id: rama
+    attributes:
+      label: Rama
+      description: Rama sobre la que trabaja Claude. Tiene que existir.
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Prompt
+      description: Qué tiene que hacer Claude.
+    validations:
+      required: true

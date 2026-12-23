@@ -1,5 +1,5 @@
-# La entrada a Claude en GitHub Actions: comprueba quién lo pide y, si tiene escritura, llama a
-# claude-ejecutar.yml, con una cola por rama.
+# La entrada a Claude en GitHub Actions: a mano o al poner la etiqueta "claude" a un issue.
+# Comprueba quién lo pide y, si tiene escritura, llama a claude-ejecutar.yml, con una cola por rama.
 name: Claude
 
 on:
@@ -13,38 +13,23 @@ on:
         description: Qué tiene que hacer Claude.
         type: string
         required: true
+  issues:
+    types: [labeled]
 
 permissions: {}
 
 jobs:
   permiso:
     name: permiso
+    # Con cualquier otra etiqueta no se ejecuta, y entonces tampoco "ejecutar".
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'claude' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      issues: write # Solo para comentar el motivo de un rechazo.
     outputs:
       rama: ${{ steps.peticion.outputs.rama }}
     steps:
-      # En un re-run, actor sigue siendo quien lanzó la primera vez y triggering_actor es quien
-      # la relanza: los dos tienen que tener escritura.
-      - name: Comprobar el permiso de quien lo pide
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.actor }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-        run: |
-          for usuario in "$ACTOR" "$TRIGGERING_ACTOR"; do
-            if ! permiso=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$usuario/permission" --jq '.permission'); then
-              echo "::error::No se ha podido consultar el permiso de '$usuario': no se ejecuta."
-              exit 1
-            fi
-            if [[ $permiso != write && $permiso != admin ]]; then
-              echo "::error::'$usuario' no tiene permiso de escritura: no se ejecuta."
-              exit 1
-            fi
-          done
-
       # De la rama por defecto, que es la que se puede dar por buena.
       - name: Bajar los scripts del workflow
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,12 +38,33 @@ jobs:
           path: ci
           persist-credentials: false
 
+      # Antes de leer nada de la petición. Desde un issue tienen que tener escritura quien pone la
+      # etiqueta y el autor del issue; a mano, quien lo lanza. En un re-run, sender y actor siguen
+      # siendo los de la primera vez y triggering_actor es quien relanza: también tiene que tenerla.
+      - name: Comprobar el permiso de quien lo pide
+        id: permiso
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          SENDER: ${{ github.event.sender.login }}
+          AUTOR: ${{ github.event.issue.user.login }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME == issues ]]; then
+            usuarios=("$SENDER" "$AUTOR" "$TRIGGERING_ACTOR")
+          else
+            usuarios=("$ACTOR" "$TRIGGERING_ACTOR")
+          fi
+          bash "$GITHUB_WORKSPACE/ci/.github/claude/comprobar-permiso.sh" "${usuarios[@]}"
+
       - name: Leer la petición
         id: peticion
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           FICHERO_PROMPT: ${{ runner.temp }}/prompt.txt
+          FICHERO_MOTIVO: ${{ runner.temp }}/motivo.txt
         run: bash "$GITHUB_WORKSPACE/ci/.github/claude/leer-peticion.sh"
 
       - name: Dejar el prompt como artefacto
@@ -70,6 +76,29 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+      # No usa los scripts de ci/, porque también tiene que comentar si falla el checkout.
+      # El comentario no repite nada del issue: el motivo es fijo o el que deja leer-peticion.sh.
+      - name: Explicar el rechazo en el issue
+        if: ${{ failure() && github.event_name == 'issues' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMERO_ISSUE: ${{ github.event.issue.number }}
+          RESULTADO_PERMISO: ${{ steps.permiso.outcome }}
+          FICHERO_MOTIVO: ${{ runner.temp }}/motivo.txt
+        run: |
+          if [[ $RESULTADO_PERMISO == failure ]]; then
+            motivo="no se ha podido confirmar que el autor del issue, quien ha puesto la etiqueta y, en un re-run, quien relanza tengan permiso de escritura en el repositorio."
+          elif [[ -s $FICHERO_MOTIVO ]]; then
+            motivo=$(<"$FICHERO_MOTIVO")
+          else
+            motivo="ha fallado la preparación de la petición."
+          fi
+          printf 'Claude no se ha ejecutado: %s\n\n[Ver la ejecución](%s/%s/actions/runs/%s)\n' \
+            "$motivo" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" |
+            gh issue comment "$NUMERO_ISSUE" --repo "$GITHUB_REPOSITORY" --body-file -
+
+  # Sin "if:" propio: solo corre si "permiso" ha acabado bien.
   ejecutar:
     name: ejecutar
     needs: permiso
@@ -82,5 +111,7 @@ jobs:
     uses: ./.github/workflows/claude-ejecutar.yml
     with:
       rama: ${{ needs.permiso.outputs.rama }}
+      # Vacío al lanzar a mano. format() lo pasa como texto.
+      numero-issue: ${{ format('{0}', github.event.issue.number) }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
