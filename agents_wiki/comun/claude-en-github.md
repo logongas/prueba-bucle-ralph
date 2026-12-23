@@ -1,12 +1,12 @@
 ---
 type: tecnico
-description: "Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios, qué se comprueba después, los tests e2e y el artefacto con sus vídeos, el comentario del gasto y qué significa su dinero, qué significa una ejecución en rojo, dónde están los logs y las reglas de seguridad"
+description: "Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios, qué se comprueba después, los tests e2e y el artefacto con sus vídeos, la web pública en GitHub Pages, el comentario del gasto y qué significa su dinero, qué significa una ejecución en rojo, dónde están los logs y las reglas de seguridad"
 tags: []
 ---
 
 # Claude en GitHub Actions
 
-El workflow `Claude` pide desde GitHub un cambio en una rama: Claude Code lo programa en una máquina de GitHub y los commits se suben directamente a esa rama, sin pull request. Después, en otra máquina, se comprueba que lo que ha quedado en la rama compila, pasa los tests, arranca y supera los [tests e2e](#tests-e2e), y al final se dice [lo que ha costado](#el-gasto). Se usa `claude -p`, no la action oficial (ADR-05 de [ADR.md](ADR.md)).
+El workflow `Claude` pide desde GitHub un cambio en una rama: Claude Code lo programa en una máquina de GitHub y los commits se suben directamente a esa rama, sin pull request. Después, en otra máquina, se comprueba que lo que ha quedado en la rama compila, pasa los tests, arranca y supera los [tests e2e](#tests-e2e), cuyos vídeos e informe se publican en [una web pública](#la-web-en-github-pages), y al final se dice [lo que ha costado](#el-gasto). Se usa `claude -p`, no la action oficial (ADR-05 de [ADR.md](ADR.md)).
 
 ## Cómo se lanza
 
@@ -55,9 +55,9 @@ Claude usa siempre el modelo Sonnet y no pide permiso para nada (`--dangerously-
 
 ## Qué pasa con los cambios
 
-- Lo que Claude deja sin commitear se commitea como `chore: Cambios de Claude que quedaban sin commitear`.
-- Los commits nuevos se guardan 30 días en el artefacto `claude-bundle` (un `git bundle` con la referencia `refs/claude/resultado`), y desde él se suben a la rama. Si Claude no deja ninguno, no es un error.
-- Si Claude falla, la ejecución sale en rojo, pero lo que haya dejado se sube igual.
+- Lo que Claude deja sin commitear se commitea (`.github/claude/guardar-cambios.sh`) como `chore: Cambios de Claude que quedaban sin commitear`.
+- Los commits nuevos se guardan 30 días en el artefacto `claude-bundle` (un `git bundle` con la referencia `refs/claude/resultado`), y desde él se suben a la rama (`.github/claude/subir-cambios.sh`). Si Claude no deja ninguno, no es un error.
+- Si Claude falla (`.github/claude/resultado-claude.sh`), la ejecución sale en rojo, pero lo que haya dejado se sube igual.
 - Si la rama ha avanzado mientras Claude trabajaba, se hace un rebase. Si hay conflicto no se fuerza nada: la ejecución falla y los commits quedan en el artefacto. Tampoco se sube si Claude deja commits distintos en la rama de trabajo y fuera de ella.
 - GitHub rechaza que se suban con el `GITHUB_TOKEN` cambios en `.github/workflows/`: esos no se pueden pedir a Claude por aquí.
 
@@ -96,6 +96,24 @@ gh run download <id> -n e2e
 
 Antes de los e2e se borran los vídeos y el informe que hubiera en la rama, y antes de subirlos se quitan los enlaces simbólicos (`.github/claude/artefacto-e2e.sh`). Como el repositorio es público, lo que se ve en los vídeos y en el informe no es secreto.
 
+## La web en GitHub Pages
+
+La dirección es <https://logongas.github.io/prueba-bucle-ralph/>. **Es pública**: se abre sin cuenta de GitHub. **Solo tiene la última ejecución publicada**: cada publicación sustituye entera a la anterior. Las anteriores se ven en el artefacto `e2e` de su ejecución, mientras dure.
+
+El job `pages` de `claude-ejecutar.yml`, entre `comprobar` y `gasto`, crea el sitio a partir del artefacto `e2e` (`.github/claude/portada.sh`) y lo publica. El sitio tiene:
+
+- Una portada con la rama, el commit, la fecha, si los e2e han pasado, un enlace a la ejecución, otro al informe y cada vídeo, para verlo en la propia página. No carga nada de fuera.
+- `informe/`: el informe de Playwright tal cual.
+- `videos/`: los `.webm`.
+
+Cuándo se publica:
+
+- Si el artefacto `e2e` se ha subido con el informe, aunque los e2e hayan fallado. Si no, `pages` no se ejecuta y **queda publicado lo anterior**, así que la web puede ser de otra ejecución y de otra rama. La portada dice de cuál.
+- Las publicaciones de todas las ramas van en una sola cola (grupo de `concurrency` `pages`) y queda la última en llegar, que no es necesariamente la última que se lanzó. Un re-run que llegue a `pages` vuelve a publicar la suya.
+- Un navegador puede enseñar durante unos minutos la versión anterior, por la caché: se recarga la página.
+
+En el repositorio, GitHub Pages tiene como origen GitHub Actions, y el environment `github-pages`, que usa el job, solo admite ejecuciones desde `master`. Es configuración de GitHub, no está en el código. Una ejecución lanzada a mano con otra `--ref` no puede publicar y `pages` sale en rojo.
+
 ## El gasto
 
 El job `gasto`, el último de `claude-ejecutar.yml`, escribe un texto en el resumen de la ejecución y, si venía de un issue, lo publica además como comentario, uno nuevo por cada ejecución (`.github/claude/comentario-gasto.sh`). Se ejecuta aunque fallen los demás jobs, pero no si la ejecución se cancela ni si la petición se rechaza.
@@ -107,6 +125,7 @@ Lleva:
 - Los turnos y la duración de Claude.
 - Cómo han acabado `subir` y `comprobar`, y cada paso de `comprobar` (`bien`, `mal` o `no ejecutado`).
 - Enlaces al commit que ha quedado en la rama (aunque Claude no haya dejado ninguno nuevo), a la ejecución y al artefacto `e2e` (ver [Tests e2e](#tests-e2e)). Si no hay artefacto, lo dice.
+- Si `pages` ha publicado, el enlace a [la web](#la-web-en-github-pages), avisando de que es pública y enseña siempre la última ejecución publicada. Si no ha publicado, no dice nada de ella.
 
 ### Qué significa el dinero
 
@@ -131,6 +150,7 @@ La ejecución sale en rojo si falla cualquier job, así que el rojo por sí solo
 | `trabajar` | Ha fallado la preparación de la máquina, Claude o el guardado de sus commits | Solo si `subir` está en verde |
 | `subir` | Conflicto en el rebase o el push no ha funcionado | No. Si Claude ha dejado commits, están en el artefacto `claude-bundle` |
 | `comprobar` | Lo que hay en la rama no compila, no pasa los tests o los e2e o no arranca, o ha fallado la preparación de la máquina | Sí |
+| `pages` | No se ha podido crear o publicar la [web](#la-web-en-github-pages) | Sí |
 | `gasto` | No se ha podido escribir el gasto en el resumen o en el issue | Solo si `subir` está en verde |
 
 La Action no corrige lo que falle en `comprobar`: se vuelve a lanzar con otro prompt.
@@ -164,13 +184,14 @@ El token no se pega nunca en un chat, un issue ni un fichero.
 | Job | Qué hace | Permisos del `GITHUB_TOKEN` | Token de Claude |
 |-----|----------|-----------------------------|-----------------|
 | `permiso` | Comprueba el permiso, lee la rama y el prompt, mira que la rama exista, deja el prompt como artefacto y, si algo falla, lo explica en el issue | `contents: read`, `issues: write` (para ese comentario) | No |
-| `ejecutar` | Llama a `claude-ejecutar.yml`, con los cuatro jobs siguientes | `contents: write`, `issues: write` | Lo recibe y lo pasa |
+| `ejecutar` | Llama a `claude-ejecutar.yml`, con los cinco jobs siguientes | `contents: write`, `issues: write`, `pages: write`, `id-token: write` | Lo recibe y lo pasa |
 | `trabajar` | Prepara Ubuntu, lanza Claude y guarda como artefactos sus commits y el gasto | `contents: read` | Sí, solo en el paso que lanza a Claude |
 | `subir` | Sube los commits a la rama | `contents: write` | No |
 | `comprobar` | Compila, prueba, arranca y pasa los e2e a lo que ha quedado en la rama, y deja el resumen, los logs y el artefacto `e2e` | `contents: read` | No |
+| `pages` | Publica en GitHub Pages la portada, el informe y los vídeos (environment `github-pages`) | `pages: write`, `id-token: write` | No |
 | `gasto` | Escribe el gasto y el resultado en el resumen y, si hay issue, lo comenta | `issues: write` | No |
 
-`gasto` baja los scripts sin `contents: read` porque el repositorio es público; si dejara de serlo, lo necesitaría.
+`pages` y `gasto` bajan los scripts sin `contents: read` porque el repositorio es público; si dejara de serlo, lo necesitarían.
 
 ## Reglas de seguridad
 
@@ -180,8 +201,8 @@ El repositorio es público. Se impide que alguien sin escritura ponga a Claude a
 2. El prompt, la rama y cualquier texto que venga de fuera **nunca** van en un `${{ }}` dentro de un `run:`. Se leen con `jq` de `$GITHUB_EVENT_PATH` o se pasan por `env:`, y siempre entre comillas.
 3. A Claude no se le da el `GITHUB_TOKEN`: el checkout de la rama de trabajo en `trabajar` lleva `persist-credentials: false`.
 4. El token de Claude solo está en el `env:` del paso que lo lanza.
-5. El log y los artefactos de un repositorio público son públicos: no se vuelca en ellos la conversación de Claude y no se usa `--verbose`.
+5. El log y los artefactos de un repositorio público son públicos, y la web de Pages también: no se vuelca en ellos la conversación de Claude y no se usa `--verbose`.
 6. `permissions: {}` en cada workflow, y en cada job solo lo que necesita. El job que llama a otro workflow concede la suma de lo que piden los de dentro.
 7. Las actions, de GitHub o de terceros, se fijan por el SHA completo de su commit, con la versión en un comentario.
-8. Los `.sh` y las actions del proyecto se cogen de la rama por defecto, no de la de trabajo, que puede no tenerlos o haberlos cambiado. Por eso hay dos checkouts: `ci/` (rama por defecto) y `proyecto/` (rama de trabajo).
+8. Los `.sh` y las actions del proyecto se cogen de la rama por defecto, no de la de trabajo, que puede no tenerlos o haberlos cambiado. Por eso los checkouts van a carpetas distintas: `ci/` (rama por defecto) y, en los jobs que tocan la rama de trabajo, `proyecto/`.
 9. Desde un issue, el prompt es el texto que trae el evento de la etiqueta, no el actual, y a Claude no se le pasan los comentarios. El comentario de un rechazo no repite nada del issue.
