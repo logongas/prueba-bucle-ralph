@@ -1,5 +1,6 @@
 # El trabajo de Claude sobre una rama. Lo llama claude.yml, que antes comprueba quién lo pide
-# y pone la cola por rama. Quien lo llama tiene que conceder "contents: write" e "issues: write".
+# y pone la cola por rama. Quien lo llama tiene que conceder "contents: write", "issues: write",
+# "pages: write" e "id-token: write".
 name: Claude (ejecutar)
 
 on:
@@ -301,12 +302,74 @@ jobs:
           if-no-files-found: warn
           overwrite: true
 
+  # Publica en GitHub Pages la portada, el informe y los vídeos, también si los e2e han fallado. Sin
+  # informe no se ejecuta, y queda publicado lo anterior. El environment github-pages solo admite
+  # ejecuciones lanzadas desde la rama por defecto.
+  pages:
+    name: pages
+    needs: [subir, comprobar]
+    if: ${{ !cancelled() && needs.comprobar.outputs.hay-informe == 'true' }}
+    runs-on: ubuntu-24.04
+    # Para todo el repositorio, no por rama: se publica de una en una y queda la última en llegar.
+    # Con "queue: max" no se cancela ninguna que esté esperando, que dejaría su ejecución a medias.
+    concurrency:
+      group: pages
+      queue: max
+    # "pages: write" crea el despliegue e "id-token: write" da el token OIDC con el que Pages verifica
+    # de qué ejecución viene. Nada más: el artefacto es de esta misma ejecución y, como en gasto, el
+    # checkout no necesita "contents" porque el repositorio es público.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.desplegar.outputs.page_url }}
+    outputs:
+      url: ${{ steps.desplegar.outputs.page_url }}
+    steps:
+      - name: Bajar los scripts del workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: ci
+          persist-credentials: false
+
+      # Trae también la carpeta oculta .run/.
+      - name: Bajar los vídeos y el informe
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e
+          path: ${{ runner.temp }}/e2e
+
+      - name: Crear el sitio
+        shell: bash
+        env:
+          RAMA: ${{ inputs.rama }}
+          COMMIT: ${{ needs.subir.outputs.sha }}
+          E2E: ${{ needs.comprobar.outputs.e2e }}
+          URL_EJECUCION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash "$GITHUB_WORKSPACE/ci/.github/claude/portada.sh" "$RUNNER_TEMP/e2e" "$RUNNER_TEMP/sitio"
+
+      # El nombre lleva el intento: en un re-run sigue el artefacto del anterior y esta action no
+      # permite sobrescribirlo.
+      - name: Subir el sitio como artefacto de Pages
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sitio
+
+      - name: Publicar en GitHub Pages
+        id: desplegar
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
   # El último: dice lo que ha costado y cómo ha acabado, aunque fallen los demás. Un comentario nuevo
   # por ejecución. No tiene "contents": para el checkout basta, porque el repositorio es público; si
   # dejara de serlo, necesitaría "contents: read".
   gasto:
     name: gasto
-    needs: [trabajar, subir, comprobar]
+    needs: [trabajar, subir, comprobar, pages]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
@@ -340,6 +403,7 @@ jobs:
           RESPONDE: ${{ needs.comprobar.outputs.responde }}
           E2E: ${{ needs.comprobar.outputs.e2e }}
           URL_E2E: ${{ needs.comprobar.outputs.url-artefacto-e2e }}
+          URL_PAGES: ${{ needs.pages.result == 'success' && needs.pages.outputs.url || '' }}
           NUMERO_ISSUE: ${{ inputs.numero-issue }}
           GH_TOKEN: ${{ github.token }}
         run: |

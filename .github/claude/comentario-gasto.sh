@@ -16,6 +16,7 @@
 #                       Salidas de comprobar (bien, mal o no ejecutado). Vacías: no ejecutado.
 #   URL_E2E             needs.comprobar.outputs.url-artefacto-e2e. Solo se enlaza si es un artefacto
 #                       de esta ejecución.
+#   URL_PAGES           needs.pages.outputs.url, solo si pages ha publicado. Vacía: no se dice nada.
 #   GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID  Las pone GitHub. Obligatorias.
 
 set -euo pipefail
@@ -126,6 +127,9 @@ enlaces() {
     echo "- [Vídeos e informe de los tests e2e]($URL_E2E) (para descargarlo hay que haber entrado en GitHub)"
   else
     echo "- Vídeos e informe de los tests e2e: no hay"
+  fi
+  if [[ ${URL_PAGES:-} =~ ^https://[A-Za-z0-9._/-]+$ ]]; then
+    echo "- [Informe y vídeos en la web]($URL_PAGES): la página es pública y enseña siempre la última ejecución publicada, no necesariamente esta"
   fi
 }
 
