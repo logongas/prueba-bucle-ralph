@@ -53,3 +53,14 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 - Que el cliente y el CORS respeten `BACK_PORT` y `FRONT_PORT`: obliga a cambiar código de la app solo para que conviva con otros proyectos en el mismo equipo.
 
 **Consecuencias:** para arrancar la app hay que liberar antes esos puertos. Cambiarlos en el `.env` deja al cliente sin servidor.
+
+## ADR-05 · Claude se lanza en GitHub Actions con `claude -p`, no con la action oficial
+
+**Contexto:** `anthropics/claude-code-action` ya sabe lanzar Claude Code en un workflow.
+
+**Decisión:** el workflow instala Claude Code y ejecuta `claude -p`, y el push lo hace otro job. La regla se aplica en [claude-en-github.md](claude-en-github.md).
+
+**Alternativas descartadas:**
+- `claude-code-action`: comprueba el permiso de quien lanza, pero no el del autor de un issue cuyo texto sea el prompt, y está pensada para crear sus propias ramas y comentarios.
+
+**Consecuencias:** la comprobación de permisos y la subida de los cambios son código propio, en `.github/`, y hay que mantenerlos.
