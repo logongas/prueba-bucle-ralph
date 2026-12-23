@@ -1,6 +1,6 @@
 ---
 type: tecnico
-description: "Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios, qué se comprueba después, los tests e2e y el artefacto con sus vídeos, la web pública en GitHub Pages, el comentario del gasto y qué significa su dinero, qué significa una ejecución en rojo, dónde están los logs y las reglas de seguridad"
+description: "Cómo se lanza Claude Code desde GitHub Actions sobre una rama, a mano o desde un issue, y cuándo se rechaza; cómo se aplica un plan desde un issue y el comentario con su progreso; los skills de agent-kit; el secreto y cómo se renueva, los jobs y sus permisos, dónde quedan los cambios, qué se comprueba después, los tests e2e y el artefacto con sus vídeos, la web pública en GitHub Pages, el comentario del gasto y qué significa su dinero, qué significa una ejecución en rojo, dónde están los logs y las reglas de seguridad"
 tags: []
 ---
 
@@ -33,7 +33,23 @@ gh run watch
 - Claude recibe solo el campo `Prompt`: ni el título ni los comentarios. Vale el texto que tenía el issue al ponerle la etiqueta; lo que se edite después no cuenta, tampoco en un re-run.
 - La etiqueta se queda puesta y el issue no se cierra. Para relanzarlo, se quita la etiqueta y se vuelve a poner.
 - El workflow lee el texto del issue, no el formulario: un issue escrito sin él vale si tiene una línea `### Rama`, su valor, una línea `### Prompt` y su valor (`.github/claude/leer-peticion.sh`).
-- El resultado se ve en la pestaña Actions y en la rama. El issue recibe un comentario con [el gasto y el resultado](#el-gasto) o, si la petición se rechaza, con el motivo.
+- El resultado se ve en la pestaña Actions y en la rama. El issue recibe un comentario con [el gasto y el resultado](#el-gasto) o, si la petición se rechaza, con el motivo. Si el prompt aplica un plan, recibe además otro con [su progreso](#aplicar-un-plan-desde-un-issue).
+
+### Aplicar un plan desde un issue
+
+El plan tiene que estar subido a la rama. En el `Prompt` se pone `/do-plan-aplicar` y, después, la ruta de su `.md` desde la raíz del repositorio. Mientras Claude trabaja, un comentario del issue enseña por dónde va:
+
+- Una barra general de 20 cuadros, con las tareas hechas, el total y el porcentaje: 🟩 si está todo hecho, 🟥 si hay alguna tarea fallida y 🟨 en los demás casos.
+- Una línea de estado: `Ahora:` (la primera tarea pendiente), `Parado en:` (la tarea en ❌), `Todo terminado` o `Claude ha terminado con tareas pendientes`.
+- Las tareas con su check (`[ ]`, `[✅]` o `[❌]`). Si el plan está repartido en fases (`X-001.md`, `X-002.md`...), cada una con su título y su barra.
+- El enlace a la ejecución.
+
+Es un comentario por ejecución: se crea antes de que Claude empiece, se edita cuando cambian los checks (se miran cada 10 segundos) y se deja en su estado final, también si Claude falla o se cancela la ejecución. Al relanzar el issue se crea otro.
+
+**No hay comentario de progreso**, y Claude se ejecuta igual, si la ejecución se lanza a mano, si detrás de `/do-plan-aplicar` no hay la ruta de un `.md` (vale la primera), si ese fichero no existe en la rama o queda fuera del repositorio, o si ni el plan ni sus fases tienen checks. Si GitHub no deja crear o editar el comentario, se avisa en el log y el trabajo sigue: el progreso nunca hace fallar la ejecución.
+
+- **Una tarea que falla (❌) no pone la ejecución en rojo** (ver [Qué significa el rojo](#qué-significa-el-rojo)). El fallo se ve en el comentario y en los checks del plan en la rama.
+- **Un plan ya aplicado no se vuelve a aplicar**: si tiene su `.aplicado.json` definitivo (el que no empieza por punto), Claude para sin hacer nada. Para repetirlo hay que borrar antes ese fichero en la rama.
 
 ### Rechazos
 
@@ -51,7 +67,14 @@ El rechazo a alguien sin escritura se puede ver creando un issue desde una cuent
 - **El prompt es público**: el repositorio lo es, GitHub imprime las entradas de un lanzamiento a mano en el log de los jobs y el prompt queda además en el artefacto `claude-prompt`. No se pone en él nada secreto.
 - GitHub solo ofrece el botón de lanzar a mano, y solo atiende las etiquetas de los issues, si el workflow está en la rama por defecto, `master`.
 
-Claude usa siempre el modelo Sonnet y no pide permiso para nada (`--dangerously-skip-permissions`). Se le indica que lea `AGENTS.md`, que no tiene a quién preguntar, que compruebe su trabajo con las recetas de `just` y que no haga push (`.github/claude/ejecutar-claude.sh`). No hay tope propio de tiempo ni de gasto. El gasto va contra la suscripción del dueño.
+Claude usa siempre el modelo Sonnet y no pide permiso para nada (`--dangerously-skip-permissions`). Se le indica que lea `AGENTS.md`, que no tiene a quién preguntar, que compruebe su trabajo con las recetas de `just` y que no haga push ni cambie de rama; y, si aplica un plan, que no abra `agent-progress`, que pare si el plan ya está aplicado y que marque cada tarea en cuanto la termine (`.github/claude/ejecutar-claude.sh`). Se lanza sin tareas en segundo plano (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`), porque con `claude -p` y subagentes en segundo plano el principal espera de más o los deja a medias; a cambio, una orden no puede durar más que el tiempo máximo de la herramienta de bash (10 minutos). No hay tope propio de tiempo ni de gasto. El gasto va contra la suscripción del dueño.
+
+## Skills
+
+Claude tiene los skills globales de [agent-kit](https://github.com/logongas/agent-kit), entre ellos `do-plan-aplicar`. Antes de lanzarlo, `.github/claude/instalar-skills.sh` clona ese repositorio, enlaza en `$HOME/.claude/skills/` cada carpeta de `skills/global/` que tenga `SKILL.md` e instala el comando `playwright-cli`, que usan las tareas de tests e2e. Se hace en todas las ejecuciones, sea cual sea el prompt.
+
+- Se usa lo que haya subido en la rama `master` de `agent-kit` en ese momento: un cambio en un skill no llega a la Action hasta que se sube. El log del paso dice qué commit se ha usado.
+- Si no se pueden instalar, la ejecución falla antes de lanzar Claude, sin gastar.
 
 ## Qué pasa con los cambios
 
@@ -142,12 +165,12 @@ Lleva:
 
 ## Qué significa el rojo
 
-La ejecución sale en rojo si falla cualquier job, así que el rojo por sí solo no dice si los cambios están en la rama. Lo dice el job que ha fallado:
+La ejecución sale en rojo si falla cualquier job. Una tarea de un plan que acaba en ❌ no hace fallar ninguno si Claude termina bien y el código pasa las comprobaciones: la ejecución sale en verde, y el fallo solo se ve en el [comentario de progreso](#aplicar-un-plan-desde-un-issue) y en los checks de la rama. Además, el rojo por sí solo no dice si los cambios están en la rama. Lo dice el job que ha fallado:
 
 | Job en rojo | Qué ha pasado | ¿Están los cambios en la rama? |
 |-------------|---------------|--------------------------------|
 | `permiso` | La petición se ha rechazado (ver [Rechazos](#rechazos)) | No: Claude no ha arrancado |
-| `trabajar` | Ha fallado la preparación de la máquina, Claude o el guardado de sus commits | Solo si `subir` está en verde |
+| `trabajar` | Ha fallado la preparación de la máquina (incluida la instalación de los [skills](#skills)), Claude o el guardado de sus commits | Solo si `subir` está en verde |
 | `subir` | Conflicto en el rebase o el push no ha funcionado | No. Si Claude ha dejado commits, están en el artefacto `claude-bundle` |
 | `comprobar` | Lo que hay en la rama no compila, no pasa los tests o los e2e o no arranca, o ha fallado la preparación de la máquina | Sí |
 | `pages` | No se ha podido crear o publicar la [web](#la-web-en-github-pages) | Sí |
@@ -160,6 +183,7 @@ La Action no corrige lo que falle en `comprobar`: se vuelve a lanzar con otro pr
 - El log de cada job, en la pestaña Actions o con `gh run view <id> --log-failed`. La salida de los tests, también la de los e2e, sale ahí.
 - El artefacto `claude-logs` (30 días) tiene los `.run/*.log` de `comprobar`: `test-servidor.log`, `test-cliente.log`, `back.log` y `front.log` (ver [Desarrollo](desarrollo.md#logs)). Se baja con `gh run download <id> -n claude-logs`.
 - **Si falla la compilación no hay artefacto `claude-logs`**: `just build` no escribe en `.run/`, y el error está en el log del job `comprobar`.
+- Los avisos del comentario de progreso salen en el log de `trabajar`, en los pasos `Empezar el progreso` y `Acabar el progreso`.
 - La conversación de Claude no queda en ningún log ni artefacto. Si Claude falla, el log de `trabajar` dice solo el motivo.
 
 ## El secreto
@@ -179,13 +203,15 @@ El token no se pega nunca en un chat, un issue ni un fichero.
 | `.github/workflows/claude-ejecutar.yml` | El trabajo (`workflow_call`). Está aparte para que la cola lo cubra entero |
 | `.github/actions/preparar-ubuntu/action.yml` | Instala en el runner lo que necesita el proyecto (ver [Desarrollo](desarrollo.md)). Lo usan `trabajar` y `comprobar` |
 | `.github/claude/*.sh` | Los pasos con lógica, que así se pueden probar en local |
+| `.github/claude/instalar-skills.sh` | Instala los [skills](#skills) |
+| `.github/claude/progreso.py` | El [comentario de progreso](#aplicar-un-plan-desde-un-issue): lee los checks de los ficheros del plan y los copia al issue (ADR-07 de [ADR.md](ADR.md)). Sus órdenes son `empezar`, que crea el comentario; `vigilar`, que queda en segundo plano mientras Claude trabaja; y `acabar`. Sus tests, en `.github/claude/test_progreso.py` (`python3 -m unittest discover -s .github/claude`) |
 | `.github/ISSUE_TEMPLATE/claude.yml` | El formulario del issue. Sus etiquetas `Rama` y `Prompt` y su orden no se cambian, porque el workflow busca esos títulos. No lleva `labels:`, porque GitHub pondría la etiqueta también al issue de un desconocido |
 
 | Job | Qué hace | Permisos del `GITHUB_TOKEN` | Token de Claude |
 |-----|----------|-----------------------------|-----------------|
 | `permiso` | Comprueba el permiso, lee la rama y el prompt, mira que la rama exista, deja el prompt como artefacto y, si algo falla, lo explica en el issue | `contents: read`, `issues: write` (para ese comentario) | No |
 | `ejecutar` | Llama a `claude-ejecutar.yml`, con los cinco jobs siguientes | `contents: write`, `issues: write`, `pages: write`, `id-token: write` | Lo recibe y lo pasa |
-| `trabajar` | Prepara Ubuntu, lanza Claude y guarda como artefactos sus commits y el gasto | `contents: read` | Sí, solo en el paso que lanza a Claude |
+| `trabajar` | Prepara Ubuntu, instala los skills, lanza Claude, lleva el comentario de progreso y guarda como artefactos sus commits y el gasto | `contents: read`, `issues: write` (para el progreso) | Sí, solo en el paso que lanza a Claude |
 | `subir` | Sube los commits a la rama | `contents: write` | No |
 | `comprobar` | Compila, prueba, arranca y pasa los e2e a lo que ha quedado en la rama, y deja el resumen, los logs y el artefacto `e2e` | `contents: read` | No |
 | `pages` | Publica en GitHub Pages la portada, el informe y los vídeos (environment `github-pages`) | `pages: write`, `id-token: write` | No |
@@ -199,10 +225,10 @@ El repositorio es público. Se impide que alguien sin escritura ponga a Claude a
 
 1. Solo se ejecuta si el permiso es `write` o `admin`: el de quien lanza a mano o, desde un issue, el de quien pone la etiqueta y el del autor; y además el de quien relanza. Se comprueba antes de leer la petición (`.github/claude/comprobar-permiso.sh`). Cualquier otro valor, o un error al consultarlo, es un no. El job que lanza a Claude solo corre si `permiso` acaba bien.
 2. El prompt, la rama y cualquier texto que venga de fuera **nunca** van en un `${{ }}` dentro de un `run:`. Se leen con `jq` de `$GITHUB_EVENT_PATH` o se pasan por `env:`, y siempre entre comillas.
-3. A Claude no se le da el `GITHUB_TOKEN`: el checkout de la rama de trabajo en `trabajar` lleva `persist-credentials: false`.
+3. A Claude no se le da el `GITHUB_TOKEN`: el checkout de la rama de trabajo en `trabajar` lleva `persist-credentials: false`, y en ese job el token solo está en el `env:` de los dos pasos del progreso, nunca en el del paso de Claude ni en `$GITHUB_ENV`. No está aislado de él, porque comparten máquina y usuario; se acepta porque ese token solo puede leer el repositorio y escribir en issues, y el prompt es siempre de alguien con escritura.
 4. El token de Claude solo está en el `env:` del paso que lo lanza.
-5. El log y los artefactos de un repositorio público son públicos, y la web de Pages también: no se vuelca en ellos la conversación de Claude y no se usa `--verbose`.
+5. El log, los artefactos y los comentarios de los issues de un repositorio público son públicos, y la web de Pages también: no se vuelca en ellos la conversación de Claude y no se usa `--verbose`. `progreso.py` no escribe el prompt en el log, solo lee ficheros que, resueltos los enlaces simbólicos, están dentro de la rama de trabajo, y evita que una `@` de una tarea avise a alguien.
 6. `permissions: {}` en cada workflow, y en cada job solo lo que necesita. El job que llama a otro workflow concede la suma de lo que piden los de dentro.
-7. Las actions, de GitHub o de terceros, se fijan por el SHA completo de su commit, con la versión en un comentario.
-8. Los `.sh` y las actions del proyecto se cogen de la rama por defecto, no de la de trabajo, que puede no tenerlos o haberlos cambiado. Por eso los checkouts van a carpetas distintas: `ci/` (rama por defecto) y, en los jobs que tocan la rama de trabajo, `proyecto/`.
+7. Las actions, de GitHub o de terceros, se fijan por el SHA completo de su commit, con la versión en un comentario. La excepción son `agent-kit`, que es del dueño y del que se quiere siempre lo último, y el paquete `playwright-cli` que instala.
+8. Los `.sh`, `progreso.py` y las actions del proyecto se cogen de la rama por defecto, no de la de trabajo, que puede no tenerlos o haberlos cambiado. Por eso los checkouts van a carpetas distintas: `ci/` (rama por defecto) y, en los jobs que tocan la rama de trabajo, `proyecto/`.
 9. Desde un issue, el prompt es el texto que trae el evento de la etiqueta, no el actual, y a Claude no se le pasan los comentarios. El comentario de un rechazo no repite nada del issue.

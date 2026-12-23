@@ -120,22 +120,22 @@ Siguen valiendo las reglas de [tareas.md](tareas.md), con los cambios de «Discr
 
 ## Tareas
 
-- [ ] Crear el script que instala los skills de agent-kit
+- [✅] Crear el script que instala los skills de agent-kit
   `.github/claude/instalar-skills.sh`: clona `https://github.com/logongas/agent-kit.git` (rama `master`, `--depth 1`) en una carpeta de `$RUNNER_TEMP`, enlaza en `$HOME/.claude/skills/` cada carpeta de `skills/global/` que tenga `SKILL.md` y ejecuta `skills/global/playwright-cli.instalar.py`. Muestra el commit de agent-kit que se ha usado. Si algo falla, acaba con error y un mensaje claro. Sigue el estilo de los demás `.sh` de la carpeta (cabecera con el uso y las variables, `set -euo pipefail`).
   Está hecho cuando, ejecutado en local con `HOME` y `RUNNER_TEMP` apuntando a carpetas temporales, quedan enlazados `do-plan` y `do-plan-aplicar` y funciona `planes.py carpetas` desde ese `HOME`; y cuando con una URL que no existe acaba con error. No tocar el `~/.claude` real ni instalar nada global en el ordenador del dueño: para probarlo, dar a npm un prefijo temporal (`NPM_CONFIG_PREFIX`) y quitar del `PATH` el `playwright-cli` que ya haya.
-- [ ] Lanzar Claude sin segundo plano y con las instrucciones de los planes
+- [✅] Lanzar Claude sin segundo plano y con las instrucciones de los planes
   En `.github/claude/ejecutar-claude.sh`, lanzar `claude` con `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, con un comentario que diga por qué. Añadir a sus instrucciones que, si aplica un plan con `/do-plan-aplicar`: no abra `agent-progress` ni lo pregunte; si el plan ya está aplicado (tiene su `.aplicado.json` definitivo), pare sin hacer nada y lo diga; y marque cada tarea en el fichero del plan en cuanto la termine, antes de empezar la siguiente, porque el progreso del issue se saca de ahí.
   Está hecho cuando `bash -n` no da errores y, con un `claude` falso en el `PATH` que guarde sus argumentos y su entorno, se ve que recibe la variable y las instrucciones.
-- [ ] Generar el texto del progreso a partir de los ficheros del plan
+- [✅] Generar el texto del progreso a partir de los ficheros del plan
   En `.github/claude/progreso.py` (Python 3, sin dependencias), la parte que no habla con GitHub: sacar del prompt la ruta del plan según «Cuándo hay progreso», leer los checks del plan y de sus fases en orden, y generar el texto de «El comentario». No cuentan los checks que estén dentro de un bloque de código. Con sus tests en `.github/claude/test_progreso.py` (`unittest`).
   Está hecho cuando pasan los tests, que cubren: plan con fases y sin ellas; las cuatro líneas de estado; los tres colores de la barra; `[x]` antiguo; checks en un bloque de código; enlaces y `@` en una tarea; y, sin progreso, un prompt sin `/do-plan-aplicar`, sin `.md`, con un fichero que no existe, con una ruta que sale de la carpeta (con `../`, absoluta y por enlace simbólico) y con un plan sin checks.
-- [ ] Crear y actualizar el comentario del issue en paralelo
+- [✅] Crear y actualizar el comentario del issue en paralelo
   En `progreso.py`, las órdenes `empezar`, `vigilar` y `acabar` de «Cómo se actualiza». Hablan con GitHub con `gh api`, pasando el texto por la entrada estándar. `empezar` crea el comentario y guarda su id en un fichero de `$RUNNER_TEMP`; si no hay progreso que enseñar, no lo crea, y entonces `vigilar` y `acabar` no hacen nada. `acabar` espera a que el vigilante haya parado antes de su última edición, para que una edición atrasada no la pise. Un error de GitHub, o un fichero del plan que en ese momento no se puede leer, se avisa en el log y se reintenta en la vuelta siguiente; el script acaba bien.
   Está hecho cuando los tests, con un `gh` falso en el `PATH`, comprueban: que se crea un solo comentario; que solo se edita si hay cambios; que `acabar` deja el estado final y no queda ningún proceso vivo; y que si `gh` falla siempre, las tres órdenes acaban bien.
-- [ ] Añadir los skills y el progreso al workflow
+- [✅] Añadir los skills y el progreso al workflow
   En el job `trabajar` de `claude-ejecutar.yml`: un paso que ejecuta `instalar-skills.sh`, después de preparar Ubuntu y antes de lanzar Claude; «Empezar el progreso», justo antes de «Lanzar Claude», que ejecuta `empezar` y deja `vigilar` en segundo plano con su salida en un fichero de `$RUNNER_TEMP`; y «Acabar el progreso», justo después, con `if: ${{ always() }}`, que ejecuta `acabar` y muestra esa salida. Los dos pasos del progreso solo corren si hay `numero-issue`, llevan `continue-on-error: true` y son los únicos del job con `GH_TOKEN`. Añadir `issues: write` a `trabajar` y, si no lo tiene ya, al job `ejecutar` de `claude.yml`. Corregir los comentarios de los dos ficheros que hablen de los permisos.
   Está hecho cuando `actionlint` no da errores nuevos y se ha comprobado leyendo el YAML que el paso «Lanzar Claude» no recibe ningún token de GitHub.
-- [ ] Comprobar que todo funciona en GitHub
+- [✅] Comprobar que todo funciona en GitHub
   Subir los ficheros y crear la rama `prueba-claude` como dice «Cómo se prueba». En esa rama, poner un plan de prueba con dos fases de dos tareas muy pequeñas cada una (por ejemplo, crear un fichero de texto con una línea). Comprobar, con issues del dueño y la etiqueta `claude`:
   (1) con `/do-plan-aplicar <ruta del plan>`: el comentario aparece antes de que Claude empiece, se ve al menos un estado intermedio (consultarlo con `gh api` durante la ejecución), acaba en «Todo terminado» y los checks de la rama coinciden con los del comentario;
   (2) con un plan que tiene una tarea imposible: acaba en «Parado en», con su ❌ y la barra en rojo;
@@ -143,7 +143,7 @@ Siguen valiendo las reglas de [tareas.md](tareas.md), con los cambios de «Discr
   (4) relanzar el primero sin tocar la rama: Claude para sin hacer nada, porque el plan ya está aplicado, y el comentario es nuevo;
   (5) a mano, con un prompt normal: funciona y no comenta nada.
   Si en (1) Claude no reconoce `/do-plan-aplicar` al llegarle por la entrada estándar, corregirlo en `ejecutar-claude.sh`. Al acabar, borrar la rama y cerrar los issues de prueba.
-- [ ] Actualizar la wiki
+- [✅] Actualizar la wiki
   Lo que dice «Documentación», leyendo antes `agents_wiki/wiki-update.md`.
 
 ### Cómo se prueba

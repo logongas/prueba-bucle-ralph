@@ -75,3 +75,14 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 - Fiarse solo de la etiqueta: un desconocido podría esconder instrucciones en el texto, por ejemplo en un comentario HTML, y que alguien la pusiera sin verlas.
 
 **Consecuencias:** para atender el issue de un desconocido, alguien con escritura crea otro con sus palabras.
+
+## ADR-07 · El progreso de un plan lo copia al issue un script, no Claude
+
+**Contexto:** al aplicar un plan desde un issue se quiere ver en él qué tareas van hechas. Claude no recibe el `GITHUB_TOKEN`, y `/do-plan-aplicar` ya marca cada tarea en el fichero del plan.
+
+**Decisión:** `.github/claude/progreso.py` corre a la vez que Claude, lee los checks de los ficheros y los copia a un comentario del issue. El token lo reciben solo los pasos que lo lanzan. La regla se aplica en [claude-en-github.md](claude-en-github.md).
+
+**Alternativas descartadas:**
+- Pedir a Claude en el prompt que cree y edite el comentario: hay que darle el token, gasta de la suscripción y puede olvidarse de marcar una tarea.
+
+**Consecuencias:** el progreso depende del formato de los checks de `/do-plan-aplicar`: si cambia, hay que cambiar el script. El script y Claude comparten máquina y usuario, así que el token no está aislado de él; por eso solo puede leer el repositorio y escribir en issues.
