@@ -17,8 +17,8 @@ Plan pequeño para probar agent-cloud. Se borra después.
 
 ## Tareas
 
-- [ ] Añadir el campo `aplicacion` a la respuesta de /health
+- [✅] Añadir el campo `aplicacion` a la respuesta de /health
   En `servidor/src/main/java/com/example/servidor/HealthController.java`, con el valor `lista-de-tareas`. En
   `HealthApiTest`, comprobar también ese campo. Hecho cuando `HealthApiTest` pasa.
-- [ ] Actualizar la wiki
+- [✅] Actualizar la wiki
   Una frase donde `agents_wiki/servidor/` hable del endpoint de vida.

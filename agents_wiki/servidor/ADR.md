@@ -12,7 +12,7 @@ Cada decisión se explica con su **Contexto**, **Decisión**, **Alternativas des
 
 **Contexto:** el servidor necesita un endpoint `GET /health` que confirme que está vivo. Spring Boot Actuator lo proporciona sin código extra, pero añade una dependencia y una capa de configuración (habilitación, seguridad, formatos de respuesta) que no hace falta en este esqueleto.
 
-**Decisión:** usar un `@RestController` propio (`HealthController`) que atiende `GET /health` y devuelve HTTP 200 y `{"status":"ok"}`. Sin Actuator.
+**Decisión:** usar un `@RestController` propio (`HealthController`) que atiende `GET /health` y devuelve HTTP 200 y `{"status":"ok","aplicacion":"lista-de-tareas","parte":"servidor","version":"1"}` (el estado, el nombre de la aplicación, la parte que responde en `parte` y la versión de la API en `version`). Sin Actuator.
 
 **Alternativas descartadas:** Spring Boot Actuator (`/actuator/health`): introduce complejidad y dependencias que el esqueleto no necesita.
 
