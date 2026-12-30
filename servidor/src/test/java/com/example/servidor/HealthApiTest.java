@@ -30,8 +30,5 @@ class HealthApiTest {
 
         assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(respuesta.getBody()).containsEntry("status", "ok");
-        assertThat(respuesta.getBody()).containsEntry("aplicacion", "lista-de-tareas");
-        assertThat(respuesta.getBody()).containsEntry("parte", "servidor");
-        assertThat(respuesta.getBody()).containsEntry("version", "1");
     }
 }
