@@ -41,7 +41,7 @@ No se pega nunca en un chat, un issue ni un fichero. El secreto `OPENCODE_API_KE
 
 ## Qué comprueba
 
-Tras subir los commits, en otra máquina: `just build`, `just test-offline-fast`, `just start`, `just info` y `just test-online-slow` (ver [Desarrollo](desarrollo.md)). Si algo falla, la ejecución sale en rojo, pero los cambios siguen en la rama. Si se cambia el nombre o el comportamiento de estas recetas hay que tener en cuenta que agent-cloud las usa.
+Tras subir los commits, en otra máquina: `just setup`, `just build`, `just test-offline-fast`, `just start`, `just info` y `just test-online-slow` (ver [Desarrollo](desarrollo.md)). Si algo falla, la ejecución sale en rojo, pero los cambios siguen en la rama. Si se cambia el nombre o el comportamiento de estas recetas hay que tener en cuenta que agent-cloud las usa.
 
 ## Tests e2e y web
 

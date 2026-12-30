@@ -10,10 +10,12 @@ El proyecto se compila, se prueba, se arranca y se para con `just <receta>`, des
 
 | Receta | Qué hace |
 |--------|----------|
+| `just setup` | Instala las dependencias del servidor y del cliente y el Chromium de Playwright. Se lanza al clonar el proyecto y cuando cambian las dependencias; se puede repetir |
 | `just build` | Empaqueta el servidor sin pasar sus tests y hace el build de producción del cliente |
 | `just start` | Arranca el servidor y el cliente en segundo plano y vuelve cuando los dos responden. Antes hay que haber lanzado `just build` |
 | `just stop` | Para lo que arrancó `just start`, y nada más |
 | `just info` | La URL de cada servicio y si está arrancado, en JSON |
+| `just reset-database-develop` | No hace nada: la app no tiene base de datos. Lo dice y acaba bien |
 | `just test-offline-fast` | Pasa a la vez los tests del servidor y los del cliente, sin necesidad de arrancar la app |
 | `just test-online-slow` | Pasa los tests e2e contra la app arrancada y graba sus vídeos (ver [Tests e2e](#tests-e2e)) |
 
@@ -29,11 +31,13 @@ El cliente está en Angular 21 y necesita Node `^20.19`, `^22.12` o `>=24` (ADR-
 
 Los tests del cliente usan Karma con Google Chrome sin ventana.
 
+`just setup` no instala el JDK, Node ni Google Chrome: si falta alguno, falla y dice cuál.
+
 ## Tests e2e
 
 Son de Playwright y están en `cliente/e2e/`, con la configuración en `cliente/playwright.config.ts`. En `cliente/e2e/tareas/` van juntos el guion de cada test (`test-NNN-<slug>.guion.md`) y su `.spec.ts`. Los `.spec.ts` importan `test` y `expect` de `cliente/e2e/fixtures.ts`, que hace fallar el test si hay un `console.error` o una respuesta 5xx que no espera. `cliente/e2e/seed.spec.ts` solo abre el inicio y comprueba que ha cargado.
 
-La primera vez hay que instalar el navegador, desde `cliente/`, con `npx playwright install chromium`. Con la app arrancada (`just start`), se lanzan con `just test-online-slow`, que le pasa a Playwright la URL del cliente en `E2E_BASE_URL`. Se ejecutan de uno en uno y sin reintentos.
+El navegador lo instala `just setup`; si le faltan librerías del sistema y no puede instalarlas sin contraseña, falla y dice la orden que hay que lanzar. Con la app arrancada (`just start`), se lanzan con `just test-online-slow`, que le pasa a Playwright la URL del cliente en `E2E_BASE_URL`. Se ejecutan de uno en uno y sin reintentos.
 
 El vídeo se graba siempre, con el cursor, el nombre de cada acción y 0,8 s por acción, para poder seguirlo al verlo. Quedan en `.run/videos/`, un `.webm` por test, solo los de la última ejecución.
 
